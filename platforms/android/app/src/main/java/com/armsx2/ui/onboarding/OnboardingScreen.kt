@@ -124,6 +124,30 @@ fun OnboardingScreen(viewModel: OnboardingViewModel = viewModel()) {
 
     LaunchedEffect(Unit) { viewModel.load() }
 
+    // Nexus2: the presentation comes once, before the first setup. Not when setup is reopened
+    // from the app, and not again after it was seen (the wizard itself is unchanged).
+    var showIntro by androidx.compose.runtime.saveable.rememberSaveable {
+        androidx.compose.runtime.mutableStateOf(
+            !com.armsx2.runtime.MainActivityRuntime.setupEditorVisible.value &&
+                !com.armsx2.runtime.MainActivityRuntime.prefs.getBoolean(NexusIntro.SeenKey, false),
+        )
+    }
+    var introLicenses by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (showIntro) {
+        if (introLicenses) {
+            com.armsx2.ui.about.LicensesCreditsScreen(onBack = { introLicenses = false })
+        } else {
+            NexusIntroScreen(
+                onStart = {
+                    com.armsx2.runtime.MainActivityRuntime.prefs.edit().putBoolean(NexusIntro.SeenKey, true).apply()
+                    showIntro = false
+                },
+                onLicenses = { introLicenses = true },
+            )
+        }
+        return
+    }
+
     ArmsBackdrop {
         BoxWithConstraints(
             Modifier

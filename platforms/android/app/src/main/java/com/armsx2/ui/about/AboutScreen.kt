@@ -1,343 +1,164 @@
 package com.armsx2.ui.about
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.armsx2.R
 import com.armsx2.i18n.str
-import com.armsx2.ui.common.ArmsBackdrop
-import com.armsx2.ui.common.ArmsLogo
-import com.armsx2.ui.common.ArmsTopBar
-import com.armsx2.ui.common.GlassPanel
-import com.armsx2.ui.common.RoundAction
-import com.armsx2.ui.settings.ControllerAutoScroll
-import com.armsx2.ui.settings.LocalSettingsScrollState
-import com.armsx2.ui.settings.controllerFocusable
+import com.armsx2.navigation.AppRoute
+import com.armsx2.navigation.UiNavigator
+import com.armsx2.ui.common.rememberInitialFocusRequester
+import com.armsx2.ui.nexus.NexusDivider
+import com.armsx2.ui.nexus.NexusIconButton
+import com.armsx2.ui.nexus.NexusRow
+import com.armsx2.ui.nexus.NexusSectionHeader
 
-private const val RepositoryUrl = "https://github.com/ARMSX2/ARMSX2"
-private const val Pcsx2RepositoryUrl = "https://github.com/PCSX2/pcsx2"
-private const val NexusSourceUrl = "https://github.com/thiagopacheco667-gif/Ps2"
-
+/**
+ * Ajustes → Sobre o Nexus2. Nexus2 layout (header with back, rows split by hairlines) in place of
+ * the inherited glass panels. Same information as before: what Nexus2 is and what it is built on,
+ * this build's versions, the device's hardware, and the way to licenses, credits and source.
+ */
 @Composable
 fun AboutScreen(onBack: () -> Unit, viewModel: AboutViewModel = viewModel()) {
     val state = viewModel.state.value
-    val uriHandler = LocalUriHandler.current
+    val colors = MaterialTheme.colorScheme
+    val uri = LocalUriHandler.current
     LaunchedEffect(Unit) { viewModel.load() }
-    var showLicense by remember { mutableStateOf(false) }
-    var showOpenSource by remember { mutableStateOf(false) }
-    // The cards are controller rows, so the page scrolls to whichever one is selected.
-    val scroll = rememberScrollState()
-    ControllerAutoScroll(scroll)
+    val first = rememberInitialFocusRequester()
 
-    ArmsBackdrop {
-        CompositionLocalProvider(LocalSettingsScrollState provides scroll) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
-                ArmsTopBar(
-                    title = str("about.title"),
-                    leading = { RoundAction("←", str("action.back"), onBack) },
-                )
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val compact = maxWidth < 760.dp
-                    val overview: @Composable (Modifier) -> Unit = { panelModifier ->
-                        GlassPanel(panelModifier) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                ArmsLogo(showWordmark = true)
-                                Spacer(Modifier.height(12.dp))
-                                Text(
-                                    str("about.tagline"),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-                    val information: @Composable (Modifier) -> Unit = { panelModifier ->
-                        GlassPanel(panelModifier) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                PanelTitle(str("about.build.title"))
-                                InfoRow(str("about.appVersion"), state.appVersion)
-                                InfoRow(str("about.coreVersion"), state.coreVersion)
-                            }
-                        }
-                    }
-                    val hardware: @Composable (Modifier) -> Unit = { panelModifier ->
-                        GlassPanel(panelModifier) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                PanelTitle(str("about.hardware.title"))
-                                InfoRow(str("about.device"), state.device)
-                                InfoRow(str("about.androidVersion"), state.androidVersion)
-                                InfoRow(str("about.soc"), state.soc)
-                                InfoRow(str("about.gpu"), state.gpu)
-                                InfoRow(str("about.cpuCores"), state.cpu)
-                                InfoRow(str("about.memory"), state.memory)
-                                InfoRow(str("about.display"), state.display)
-                                InfoRow(str("about.architecture"), state.architecture)
-                                InfoRow(str("about.pageSize"), state.pageSize)
-                            }
-                        }
-                    }
-                    Column(
-                        Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        if (compact) {
-                            overview(Modifier.fillMaxWidth())
-                            information(Modifier.fillMaxWidth())
-                            hardware(Modifier.fillMaxWidth())
-                        } else {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                overview(Modifier.weight(1f))
-                                information(Modifier.weight(1f))
-                            }
-                            hardware(Modifier.fillMaxWidth())
-                        }
-                        // Nexus2: what this app is, what it is built on, and that it is independent.
-                        GlassPanel(Modifier.fillMaxWidth()) {
-                            Column {
-                                PanelTitle(str("nexus.about.title"))
-                                Text(str("nexus.about.body"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Spacer(Modifier.height(12.dp))
-                                InfoRow(str("nexus.about.engine"), str("nexus.about.engine.value"))
-                                InfoRow(str("nexus.about.origin"), str("nexus.about.origin.value"))
-                                Spacer(Modifier.height(12.dp))
-                                Text(str("nexus.about.independent"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                        // GPL-3.0: the corresponding source of this build (engine changes and the app) is public.
-                        ProjectCard(
-                            title = str("nexus.about.source.title"),
-                            repository = "thiagopacheco667-gif/Ps2",
-                            description = str("nexus.about.source.desc"),
-                            glyph = "N",
-                            controllerId = "about.nexusSource",
-                            onOpen = { uriHandler.openUri(NexusSourceUrl) },
-                        )
-                        if (compact) {
-                            ProjectCard(
-                                title = str("about.repository.title"),
-                                repository = "ARMSX2/ARMSX2",
-                                description = str("about.repository.description"),
-                                glyph = "⌘",
-                                controllerId = "about.repository",
-                                onOpen = { uriHandler.openUri(RepositoryUrl) },
-                            )
-                            ProjectCard(
-                                title = str("about.pcsx2.title"),
-                                repository = "PCSX2/pcsx2",
-                                description = str("about.pcsx2.description"),
-                                glyph = "PS2",
-                                secondary = true,
-                                controllerId = "about.pcsx2",
-                                onOpen = { uriHandler.openUri(Pcsx2RepositoryUrl) },
-                            )
-                        } else {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                ProjectCard(
-                                    title = str("about.repository.title"),
-                                    repository = "ARMSX2/ARMSX2",
-                                    description = str("about.repository.description"),
-                                    glyph = "⌘",
-                                    modifier = Modifier.weight(1f),
-                                    controllerId = "about.repository",
-                                    onOpen = { uriHandler.openUri(RepositoryUrl) },
-                                )
-                                ProjectCard(
-                                    title = str("about.pcsx2.title"),
-                                    repository = "PCSX2/pcsx2",
-                                    description = str("about.pcsx2.description"),
-                                    glyph = "PS2",
-                                    modifier = Modifier.weight(1f),
-                                    secondary = true,
-                                    controllerId = "about.pcsx2",
-                                    onOpen = { uriHandler.openUri(Pcsx2RepositoryUrl) },
-                                )
-                            }
-                        }
-                        // The GPL asks for ARMSX2's own license in the app (copyright, no warranty, where to
-                        // read it), and the libraries' licenses ask for their notices to come with it.
-                        PanelTitle(str("nexus.about.licenses"))
-                        val license: @Composable (Modifier) -> Unit = { cardModifier ->
-                            ProjectCard(
-                                title = str("about.license.title"),
-                                repository = str("about.license.name"),
-                                description = ArmsCopyright + ". " + str("about.license.description"),
-                                glyph = "§",
-                                modifier = cardModifier,
-                                controllerId = "about.license",
-                                trailing = "›",
-                                onOpen = { showLicense = true },
-                            )
-                        }
-                        val openSource: @Composable (Modifier) -> Unit = { cardModifier ->
-                            ProjectCard(
-                                title = str("about.oss.title"),
-                                repository = str("about.oss.subtitle"),
-                                description = str("about.oss.description"),
-                                glyph = "{ }",
-                                modifier = cardModifier,
-                                secondary = true,
-                                controllerId = "about.oss",
-                                trailing = "›",
-                                onOpen = { showOpenSource = true },
-                            )
-                        }
-                        if (compact) {
-                            license(Modifier)
-                            openSource(Modifier)
-                        } else {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                license(Modifier.weight(1f))
-                                openSource(Modifier.weight(1f))
-                            }
-                        }
-                        // The library music is CC0; the credit is voluntary, at the author's request.
-                        Text(
-                            str("app.credits.music"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        )
-                        // The Icon Museum's track asks for attribution; this and MC Icon Info give it.
-                        Text(
-                            str("app.credits.museumMusic"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        )
-                        // The texture screen's track is The Cynic Project's too, and asks for the same credit.
-                        Text(
-                            str("app.credits.texturesMusic"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        )
-                        // Bundled menu sound effects — also CC0, credited voluntarily.
-                        Text(
-                            str("app.credits.sfx"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-    if (showLicense) GplPanel(onClose = { showLicense = false })
-    if (showOpenSource) OpenSourceLicensesPanel(onClose = { showOpenSource = false })
-}
-
-@Composable
-private fun ProjectCard(
-    title: String,
-    repository: String,
-    description: String,
-    glyph: String,
-    modifier: Modifier = Modifier,
-    secondary: Boolean = false,
-    controllerId: String,
-    // ↗ leaves the app (a link); › opens a panel in it.
-    trailing: String = "↗",
-    onOpen: () -> Unit,
-) {
-    val accent = if (secondary) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(20.dp)
-    Surface(
-        onClick = onOpen,
-        modifier = modifier.fillMaxWidth().controllerFocusable(controllerId, shape, onConfirm = onOpen),
-        shape = shape,
-        color = accent.copy(alpha = 0.10f),
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.46f)),
+    Box(
+        Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.statusBars),
+        contentAlignment = Alignment.TopCenter,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 15.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                modifier = Modifier.size(48.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = accent.copy(alpha = 0.14f),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(glyph, color = accent, fontSize = if (glyph.length > 2) 13.sp else 22.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.fillMaxSize().widthIn(max = 840.dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                NexusIconButton(R.drawable.ic_nx_back, str("nexus.common.back"), onClick = onBack)
+                Spacer(Modifier.size(14.dp))
+                Text(str("about.title"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+            }
+
+            // Identity.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painterResource(R.drawable.nexus_logo),
+                    contentDescription = null,
+                    modifier = Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)),
+                )
+                Spacer(Modifier.size(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "NEXUS2",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 3.sp,
+                        color = colors.onBackground,
+                    )
+                    Text(str("nexus.intro.tagline"), fontSize = 14.sp, color = colors.onSurfaceVariant)
                 }
             }
-            Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    repository,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = accent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Text(trailing, color = accent, fontSize = 22.sp)
+            Text(
+                str("nexus.about.body"),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+            NexusRow(str("nexus.about.engine"), value = "ARMSX2")
+            NexusDivider()
+            NexusRow(str("nexus.about.origin"), value = "PCSX2")
+
+            NexusSectionHeader(str("nexus.credits.section"))
+            NexusRow(
+                str("nexus.about.licenses"),
+                Modifier.focusRequester(first),
+                description = str("nexus.credits.row.desc"),
+                icon = R.drawable.ic_nx_info,
+                chevron = true,
+                onClick = { UiNavigator.openFrom(AppRoute.Licenses) },
+            )
+            NexusDivider(inset = 74.dp)
+            NexusRow(
+                str("nexus.about.source.title"),
+                description = str("nexus.about.source.desc"),
+                icon = R.drawable.ic_nx_folder,
+                onClick = { runCatching { uri.openUri(NexusRepoUrl) } },
+            )
+
+            NexusSectionHeader(str("about.build.title"))
+            InfoLine(str("about.appVersion"), state.appVersion)
+            InfoLine(str("about.coreVersion"), state.coreVersion)
+
+            NexusSectionHeader(str("about.hardware.title"))
+            InfoLine(str("about.device"), state.device)
+            InfoLine(str("about.androidVersion"), state.androidVersion)
+            InfoLine(str("about.soc"), state.soc)
+            InfoLine(str("about.gpu"), state.gpu)
+            InfoLine(str("about.cpuCores"), state.cpu)
+            InfoLine(str("about.memory"), state.memory)
+            InfoLine(str("about.display"), state.display)
+            InfoLine(str("about.architecture"), state.architecture)
+            InfoLine(str("about.pageSize"), state.pageSize)
+
+            Spacer(Modifier.height(16.dp))
+            Text(
+                str("nexus.about.independent"),
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = colors.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
         }
     }
 }
 
+/** Label on the left, value on the right; long values wrap under the label instead of clipping. */
 @Composable
-private fun PanelTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
-    )
-}
-
-@Composable
-private fun InfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun InfoLine(label: String, value: String) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(label, fontSize = 14.sp, color = colors.onSurfaceVariant, modifier = Modifier.weight(0.42f))
         Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            value.ifBlank { "…" },
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
+            value.ifBlank { str("bench.na") },
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = colors.onSurface,
+            modifier = Modifier.weight(0.58f),
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1.15f),
         )
     }
 }

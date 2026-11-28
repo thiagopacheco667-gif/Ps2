@@ -46,6 +46,8 @@ sealed interface AppRoute {
     // can be hosted.
     data object RemotePlay : AppRoute
     data object About : AppRoute
+    /** Nexus2: Ajustes → Sobre o Nexus2 → Licenças e créditos. */
+    data object Licenses : AppRoute
 }
 
 enum class SettingsCategory {
