@@ -391,4 +391,5 @@ private fun sameDestination(current: AppRoute, target: AppRoute): Boolean = when
     AppRoute.Friends -> current is AppRoute.Friends
     AppRoute.RemotePlay -> current is AppRoute.RemotePlay
     AppRoute.About -> current is AppRoute.About
+    AppRoute.Licenses -> current is AppRoute.Licenses
 }

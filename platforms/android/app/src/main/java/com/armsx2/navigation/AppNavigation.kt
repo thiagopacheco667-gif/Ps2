@@ -161,6 +161,7 @@ fun AppNavigation() {
                 AppRoute.Friends -> FriendsScreen(onBack = UiNavigator::home)
                 AppRoute.RemotePlay -> com.armsx2.remoteplay.RemotePlayScreen(onBack = UiNavigator::home)
                 AppRoute.About -> AboutScreen(onBack = UiNavigator::up)
+                AppRoute.Licenses -> com.armsx2.ui.about.LicensesCreditsScreen(onBack = UiNavigator::up)
             }
         }
 

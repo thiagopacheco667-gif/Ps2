@@ -161,6 +161,22 @@ fun str(key: String): String {
  */
 private val BASE_EN: Map<String, String> = mapOf(
     // --- Nexus2 ---
+    "nexus.intro.tagline" to "Your PlayStation 2 game hub for Android.",
+    "nexus.intro.tech" to "Nexus2 uses ARMSX2 as the technological base for its emulation system, adding its own interface, customisations and features.",
+    "nexus.intro.credit.engine" to "Emulation engine",
+    "nexus.intro.credit.origin" to "Original reference project",
+    "nexus.intro.independent" to "Nexus2 is an independent, unofficial project with no ties to the developers of ARMSX2, PCSX2 or Sony Interactive Entertainment.",
+    "nexus.intro.start" to "Start setup",
+    "nexus.credits.intro" to "The projects Nexus2 is built on, the licenses that cover them and the credits for the media the app uses.",
+    "nexus.credits.projects" to "Projects",
+    "nexus.credits.armsx2.desc" to "Emulation engine of Nexus2. Opens the original repository.",
+    "nexus.credits.pcsx2.desc" to "The PlayStation 2 emulator ARMSX2 derives from. Opens the original repository.",
+    "nexus.credits.licenses" to "Licenses",
+    "nexus.credits.media" to "Music and sounds",
+    "nexus.credits.notice" to "Notice",
+    "nexus.credits.section" to "Credits and source",
+    "nexus.credits.row.desc" to "ARMSX2, PCSX2, GPL-3.0 and third-party libraries",
+    "nexus.lib.layout" to "Change view",
     "nexus.touch.compact" to "Compact",
     "nexus.home.poweredBy" to "Emulation engine based on ARMSX2, an open-source project derived from PCSX2.",
     "nexus.about.title" to "About Nexus2",

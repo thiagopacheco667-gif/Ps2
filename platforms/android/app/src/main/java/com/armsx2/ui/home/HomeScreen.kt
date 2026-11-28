@@ -397,7 +397,7 @@ fun HomeScreen(
                 val sel = state.selectedIndex
                 if (sel < 0 || state.visibleGames.isEmpty()) return@LaunchedEffect
                 val leading = 1 + // toolbar
-                    (if (state.initialized && showSearch) 1 else 0) + // search field
+                    (if (state.initialized && showSearch && ToolbarPositionPreferences.atBottom.value) 1 else 0) + // search field (own row only with the header at the bottom)
                     (if (shownRecents.isNotEmpty()) 1 else 0) + // recents section
                     (if (allGamesHeaderShown) 1 else 0) // All Games header
                 val cols = estimatedColumns.coerceAtLeast(1)
@@ -433,92 +433,57 @@ fun HomeScreen(
                 // Register the toolbar button actions (left→right order) so the
                 // controller's toolbar zone can fire them, and read the highlight
                 // state so the focused button lights up.
+                // Order = left→right on screen (side menu last: it sits above the options button).
                 HomeInputController.setToolbarActions(
                     listOf(
-                        onOpenMenu,
                         { viewModel.refresh() },
                         { viewModel.toggleLayout() },
                         { overflowMenu = true },
+                        onOpenMenu,
                     ),
                 )
                 // Highlights only while the pad drives the library: under touch the zones and the
                 // grid's index still exist (0 from the start), but nobody chose them.
                 val tb = HomeInputController.zone.value == HomeZone.Toolbar && com.armsx2.ui.common.PadInput.active.value
                 val tbi = HomeInputController.toolbarIndex.intValue
-                ArmsTopBar(
+                val searchFocused = HomeInputController.zone.value == HomeZone.Search && com.armsx2.ui.common.PadInput.active.value
+                val searchSlot: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? =
+                    if (!bottomEdge && state.initialized && showSearch) {
+                        {
+                            NexusSearchSegment(
+                                value = state.query,
+                                placeholder = searchPlaceholder,
+                                focused = searchFocused,
+                                onClick = { LibraryKeyboard.open(viewModel.state.value.query, viewModel::setQuery, searchPlaceholder) },
+                            )
+                        }
+                    } else null
+                NexusLibraryHeader(
                     title = str("games.section.library"),
-                    subtitle = if (state.scanning) {
-                        str("games.scanningRoms")
-                    } else if (com.armsx2.ArcadeOnly.enabled.value) {
+                    subtitle = when {
+                        state.scanning -> str("games.scanningRoms")
                         // Arcade games only says so where the game count is, so the rest of the
                         // library is never just missing.
-                        "${str("games.library.arcadeGames")}: ${state.allGames.count(com.armsx2.ArcadeOnly::isArcade)}"
-                    } else {
-                        "${str("games.library.totalGames")}: ${state.allGames.size}"
+                        com.armsx2.ArcadeOnly.enabled.value ->
+                            "${str("games.library.arcadeGames")}: ${state.allGames.count(com.armsx2.ArcadeOnly::isArcade)}"
+                        state.initialized -> str("nexus.lib.count")
+                            .replace("{n}", state.visibleGames.size.toString())
+                            .replace("{sort}", str(if (state.sort == HomeSort.RecentlyPlayed) "nexus.lib.sort.recent" else "nexus.lib.sort.title"))
+                        else -> ""
                     },
-                    leading = {
-                        RoundAction(
-                            "☰",
-                            str("games.overflow.openNavigation"),
-                            onOpenMenu,
-                            selected = tb && tbi == 0,
-                            framed = true,
-                            buttonSize = 44.dp,
-                            buttonShape = RoundedCornerShape(14.dp),
-                            subtleFrame = true,
-                        )
-                    },
-                    actions = {
-                        // Clock + battery, ahead of the buttons so it reads as status rather than
-                        // as another control. Deliberately NOT controllerFocusable — it isn't
-                        // interactive, and registering it would put a dead stop in the pad's path
-                        // through the toolbar.
-                        com.armsx2.ui.common.LibraryStatusCluster(
-                            // align(): the title block makes the bar taller than this two-line
-                            // cluster, so without it the pair sits high relative to the buttons.
-                            Modifier.align(Alignment.CenterVertically).padding(end = 6.dp),
-                            // Portrait: single compact row so the narrow bar doesn't cram it.
-                            compact = LocalConfiguration.current.orientation ==
-                                android.content.res.Configuration.ORIENTATION_PORTRAIT,
-                        )
-                        RoundAction(
-                            "↻",
-                            str("games.card.refresh"),
-                            viewModel::refresh,
-                            selected = tb && tbi == 1,
-                            framed = false,
-                        )
-                        RoundAction(
-                            when (state.layout) {
-                                LibraryLayout.Grid -> "☷"
-                                LibraryLayout.List -> "▦"
-                                LibraryLayout.Shelf -> "▤"
-                            },
-                            str("games.toolbar.rows"),
-                            viewModel::toggleLayout,
-                            selected = tb && tbi == 2,
-                            framed = false,
-                        )
-                        var overflowAnchor by remember {
-                            mutableStateOf(androidx.compose.ui.geometry.Offset.Zero)
-                        }
-                        Box(
-                            Modifier.onGloballyPositioned {
-                                // Bottom-left of the button: the panel hangs below it, the way
-                                // the dropdown it replaces did.
-                                val p = it.positionInRoot()
-                                overflowAnchor = androidx.compose.ui.geometry.Offset(
-                                    p.x, p.y + it.size.height,
-                                )
-                            },
-                        ) {
-                            RoundAction(
-                                "⋮",
-                                str("games.toolbar.more"),
-                                { overflowMenu = true },
-                                selected = overflowMenu || tb && tbi == 3,
-                                framed = false,
-                            )
+                    scanning = state.scanning,
+                    layout = state.layout,
+                    toolbarFocus = if (tb) tbi else -1,
+                    overflowOpen = overflowMenu,
+                    // Search joins the command bar when the header is at the top; at the bottom it
+                    // stays its own bar at the top of the list (below).
+                    search = searchSlot,
+                    onRefresh = viewModel::refresh,
+                    onToggleLayout = viewModel::toggleLayout,
+                    onOverflow = { overflowMenu = true },
+                    onOpenNavigation = onOpenMenu,
+                    bottomEdge = bottomEdge,
+                    overflow = { overflowAnchor ->
                             LibraryOverflowMenu(
                                 expanded = overflowMenu,
                                 selectedSort = state.sort,
@@ -561,10 +526,7 @@ fun HomeScreen(
                                     onDismiss = { showExitConfirm = false },
                                 )
                             }
-                        }
                     },
-                    horizontalPadding = 0.dp,
-                    bottomEdge = bottomEdge,
                 )
             }
             LazyVerticalGrid(
@@ -583,14 +545,13 @@ fun HomeScreen(
                 if (!toolbarBottom) {
                     item(span = { GridItemSpan(maxLineSpan) }) { libraryToolbar(false) }
                 }
-                if (state.initialized && showSearch) {
+                if (state.initialized && showSearch && toolbarBottom) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        SearchField(
+                        NexusSearchBar(
                             value = state.query,
-                            onClick = { LibraryKeyboard.open(viewModel.state.value.query, viewModel::setQuery, searchPlaceholder) },
                             placeholder = searchPlaceholder,
-                            modifier = Modifier.fillMaxWidth(),
-                            selected = HomeInputController.zone.value == HomeZone.Search && com.armsx2.ui.common.PadInput.active.value,
+                            focused = HomeInputController.zone.value == HomeZone.Search && com.armsx2.ui.common.PadInput.active.value,
+                            onClick = { LibraryKeyboard.open(viewModel.state.value.query, viewModel::setQuery, searchPlaceholder) },
                         )
                     }
                 }
@@ -598,12 +559,12 @@ fun HomeScreen(
                 // Nexus2: filter chips (All / Favourites / regions present) and the count line.
                 if (state.initialized) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "nexus-filters") {
-                        LibraryFilterRow(
+                        // The game count moved into the header (one place, not two).
+                        NexusLibraryFilters(
                             selected = state.filter,
                             region = state.regionFilter,
                             regions = state.regions,
-                            count = state.visibleGames.size,
-                            sortLabel = str(if (state.sort == HomeSort.RecentlyPlayed) "nexus.lib.sort.recent" else "nexus.lib.sort.title"),
+                            regionLabel = { regionLabel(it) },
                             onSelect = viewModel::setFilter,
                             onRegion = viewModel::setRegionFilter,
                         )
@@ -2744,56 +2705,6 @@ private fun ShelfGameCard(game: GameInfo, width: Dp, reflectionHeight: Dp, selec
 
 /** Nexus2: one row of filter chips (Todos / Favoritos / one chip per region in the library)
  *  and "N games · Sorted by …" under the search field. Recently played lives on Home only. */
-@Composable
-private fun LibraryFilterRow(
-    selected: LibraryFilter,
-    region: String?,
-    regions: List<String>,
-    count: Int,
-    sortLabel: String,
-    onSelect: (LibraryFilter) -> Unit,
-    onRegion: (String?) -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    @Composable
-    fun Chip(label: String, active: Boolean, onClick: () -> Unit) {
-        val shape = RoundedCornerShape(20.dp)
-        Text(
-            label,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            color = if (active) colors.onPrimary else colors.onSurface,
-            modifier = Modifier
-                .padFocusRing(shape)
-                .clip(shape)
-                .background(if (active) colors.primary else colors.surface)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-        )
-    }
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Chip(str("nexus.lib.all"), region == null && selected != LibraryFilter.Favorites) { onSelect(LibraryFilter.All) }
-            Chip(str("nexus.lib.favorites"), region == null && selected == LibraryFilter.Favorites) { onSelect(LibraryFilter.Favorites) }
-            // Only when the library spans more than one region — a single chip would filter nothing.
-            if (regions.size > 1) regions.forEach { r ->
-                val label = (com.armsx2.regionFlagFor(r)?.let { "$it " } ?: "") + regionLabel(r)
-                Chip(label, region == r) { onRegion(if (region == r) null else r) }
-            }
-        }
-        Text(
-            str("nexus.lib.count").replace("{n}", count.toString()).replace("{sort}", sortLabel),
-            fontSize = 13.sp,
-            color = colors.onSurfaceVariant,
-            modifier = Modifier.padding(top = 10.dp, start = 2.dp),
-        )
-    }
-}
-
 /** Nexus2: localized region name; unknown regions keep the GameDB label. */
 @Composable
 private fun regionLabel(region: String): String {

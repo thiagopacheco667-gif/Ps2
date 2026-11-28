@@ -83,3 +83,12 @@ baseado no [PCSX2](https://pcsx2.net). Importado sem modificações do commit `4
 - Yakuza (SLUS-21348), mesma cena: 2x Médio 99,2% (10% do tempo <97%, mín 89%); 2x Básico 100%/0%; 1x Mínimo 100%, GPU 24%. Jogo fixo em 30 FPS.
 - Tony Hawk's Downhill Jam (SLUS-21456): MTVU off 53,7 FPS do jogo; MTVU on 37,5 (2x Básico) e 36,3 (1x Mínimo). EE 91% com MTVU off, 55% com on.
 - Decisões: MTVU saiu dos perfis (decidido por jogo); "Otimizar este jogo" testa uma variável por vez (MTVU, blending→Básico, resolução ±1) na mesma cena e aplica só o vencedor no jogo, com Desfazer; padrão global Mali = blending Básico (botão, reversível). Rótulos corrigidos: getVPS() = FPS interno do jogo.
+
+## Identidade própria (reformulação 4)
+
+Regra: só a camada visual muda. Motor, opções, valores, chaves de configuração, ordem/categorias dos ajustes e lógica de entrada ficam como estão.
+
+- [~] Etapa 1: apresentação na primeira abertura (`ui/onboarding/NexusIntroScreen.kt`, uma vez, chave `nexus.introSeen`; não aparece ao reabrir o assistente pelo app) → assistente original sem mudanças. Página "Licenças e créditos" (`ui/about/LicensesCreditsScreen.kt`, rota `AppRoute.Licenses`) juntando ARMSX2/PCSX2 com links, GPL-3.0 + aviso de copyright, código-fonte do Nexus2, licenças de terceiros e créditos de música/sons que já existiam. Sobre o Nexus2 no visual Nexus (linhas) em vez dos painéis herdados. Biblioteca: cabeçalho novo (`ui/home/NexusLibraryHeader.kt`) em três níveis — título + contagem com o menu lateral à direita; barra de comando (busca, se ligada em Ajustes → App, + atualizar, visualização, opções); filtros como abas com sublinhado violeta. Relógio/bateria saíram (o Android já mostra). A posição "barra embaixo" e a cor personalizada da barra continuam funcionando. Controle: zona da barra na ordem atualizar → visualização → opções → menu lateral.
+- [ ] Etapa 2: menu de opções da biblioteca agrupado (Biblioteca / Aparência / Experiência), sem remover itens; Ajustes gerais só no visual.
+- [ ] Etapa 3: menu durante o jogo e ajustes por jogo (mesmas abas e opções, nova apresentação).
+- [ ] Etapa 4: controles virtuais, Saves, diálogos (PadModal/ConfirmOverlay) e restos herdados (menu lateral, gerenciadores).
