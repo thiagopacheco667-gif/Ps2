@@ -1,9 +1,12 @@
 package com.armsx2.ui.about
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +17,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,18 +29,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.armsx2.R
 import com.armsx2.i18n.str
+import com.armsx2.ui.common.padFocusRing
 import com.armsx2.ui.common.rememberInitialFocusRequester
+import com.armsx2.ui.nexus.NexusColors
 import com.armsx2.ui.nexus.NexusDivider
 import com.armsx2.ui.nexus.NexusIconButton
 import com.armsx2.ui.nexus.NexusRow
-import com.armsx2.ui.nexus.NexusSectionHeader
 
 internal const val ArmsRepositoryUrl = "https://github.com/ARMSX2/ARMSX2"
 internal const val Pcsx2RepoUrl = "https://github.com/PCSX2/pcsx2"
@@ -44,10 +54,10 @@ internal const val NexusRepoUrl = "https://github.com/thiagopacheco667-gif/Ps2"
 /**
  * Ajustes → Sobre o Nexus2 → Licenças e créditos. Also opened from the first-run presentation.
  *
- * Everything here is what the app already shipped (About's license cards and credit lines, the
- * GPL text and the third-party notices in assets/licenses); this page only gathers it in one place:
- * the projects Nexus2 is built on (with their repositories), the license and copyright notice that
- * cover the engine, the source of this build, the libraries' own licenses, and the media credits.
+ * Written to be read by anyone: a plain-language summary first, then where the app comes from
+ * (PCSX2 → ARMSX2 → Nexus2, each opening its repository), what the GPL-3.0 allows, and only then
+ * the full texts (the GPL with the original copyright notice, the third-party licenses) and the
+ * media credits. Nothing here is new information: it is what the app already shipped, in order.
  */
 @Composable
 fun LicensesCreditsScreen(onBack: () -> Unit) {
@@ -68,68 +78,81 @@ fun LicensesCreditsScreen(onBack: () -> Unit) {
                 Spacer(Modifier.size(14.dp))
                 Text(str("nexus.about.licenses"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
             }
+
+            // In a few words.
+            Column(
+                Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(colors.surface).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(str("nexus.credits.summary.title"), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = colors.primary)
+                Text(str("nexus.credits.summary.1"), fontSize = 15.sp, lineHeight = 21.sp, color = colors.onSurface)
+                Text(str("nexus.credits.summary.2"), fontSize = 14.sp, lineHeight = 20.sp, color = colors.onSurfaceVariant)
+            }
+
+            // Where it comes from.
+            SectionTitle(str("nexus.credits.origin.title"))
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                OriginTile("PCSX2", str("nexus.credits.origin.pcsx2"), highlight = false, focus = first) {
+                    runCatching { uri.openUri(Pcsx2RepoUrl) }
+                }
+                Arrow()
+                OriginTile("ARMSX2", str("nexus.credits.origin.armsx2"), highlight = false) {
+                    runCatching { uri.openUri(ArmsRepositoryUrl) }
+                }
+                Arrow()
+                OriginTile("Nexus2", str("nexus.credits.origin.nexus"), highlight = true) {
+                    runCatching { uri.openUri(NexusRepoUrl) }
+                }
+            }
             Text(
-                str("nexus.credits.intro"),
-                fontSize = 14.sp,
-                lineHeight = 20.sp,
+                str("nexus.credits.origin.hint"),
+                fontSize = 12.sp,
                 color = colors.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 20.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp),
             )
 
-            NexusSectionHeader(str("nexus.credits.projects"))
-            NexusRow(
-                "ARMSX2",
-                Modifier.focusRequester(first),
-                description = str("nexus.credits.armsx2.desc"),
-                value = "GPL-3.0",
-                icon = R.drawable.ic_nx_disc,
-                onClick = { runCatching { uri.openUri(ArmsRepositoryUrl) } },
-            )
-            NexusDivider(inset = 74.dp)
-            NexusRow(
-                "PCSX2",
-                description = str("nexus.credits.pcsx2.desc"),
-                value = "GPL-3.0",
-                icon = R.drawable.ic_nx_disc,
-                onClick = { runCatching { uri.openUri(Pcsx2RepoUrl) } },
-            )
-            NexusDivider(inset = 74.dp)
-            NexusRow(
-                str("nexus.about.source.title"),
-                description = str("nexus.about.source.desc"),
-                icon = R.drawable.ic_nx_folder,
-                onClick = { runCatching { uri.openUri(NexusRepoUrl) } },
-            )
+            // What the license allows.
+            SectionTitle(str("nexus.credits.gpl.title"))
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Point("✓", NexusColors.Ok, str("nexus.credits.gpl.use"))
+                Point("✓", NexusColors.Ok, str("nexus.credits.gpl.modify"))
+                Point("✓", NexusColors.Ok, str("nexus.credits.gpl.source"))
+                Point("!", NexusColors.Warn, str("nexus.credits.gpl.warranty"))
+            }
 
-            NexusSectionHeader(str("nexus.credits.licenses"))
+            // The full texts.
+            SectionTitle(str("nexus.credits.full"))
             NexusRow(
-                str("about.license.name"),
-                description = ArmsCopyright + ". " + str("about.license.description"),
-                icon = R.drawable.ic_nx_info,
+                str("nexus.credits.gpl.row"),
+                description = ArmsCopyright,
                 chevron = true,
                 onClick = { showGpl = true },
             )
-            NexusDivider(inset = 74.dp)
+            NexusDivider()
             NexusRow(
-                str("about.oss.title"),
-                description = str("about.oss.description"),
-                icon = R.drawable.ic_nx_patch,
+                str("nexus.credits.oss.row"),
+                description = str("nexus.credits.oss.desc"),
                 chevron = true,
                 onClick = { showOss = true },
             )
 
-            NexusSectionHeader(str("nexus.credits.media"))
+            SectionTitle(str("nexus.credits.media"))
             listOf("app.credits.music", "app.credits.museumMusic", "app.credits.texturesMusic", "app.credits.sfx").forEach { key ->
                 Text(
                     str(key),
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
                     color = colors.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 5.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
                 )
             }
 
-            NexusSectionHeader(str("nexus.credits.notice"))
+            SectionTitle(str("nexus.credits.notice"))
             Text(
                 str("nexus.about.independent"),
                 fontSize = 13.sp,
@@ -141,4 +164,52 @@ fun LicensesCreditsScreen(onBack: () -> Unit) {
     }
     if (showGpl) GplPanel(onClose = { showGpl = false })
     if (showOss) OpenSourceLicensesPanel(onClose = { showOss = false })
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        fontSize = 17.sp,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 10.dp),
+    )
+}
+
+@Composable
+private fun RowScope.OriginTile(name: String, role: String, highlight: Boolean, focus: FocusRequester? = null, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        Modifier.weight(1f)
+            .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
+            .padFocusRing(shape)
+            .clip(shape)
+            .background(if (highlight) colors.primaryContainer else colors.surface)
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (highlight) colors.onPrimaryContainer else colors.onSurface, maxLines = 1)
+        Text(role, fontSize = 11.sp, lineHeight = 14.sp, color = if (highlight) colors.onPrimaryContainer else colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Arrow() {
+    Icon(
+        painterResource(R.drawable.ic_nx_chevron),
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(16.dp),
+    )
+}
+
+@Composable
+private fun Point(mark: String, color: Color, text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(mark, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = color)
+        Text(text, fontSize = 14.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurface)
+    }
 }

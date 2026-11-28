@@ -161,6 +161,23 @@ fun str(key: String): String {
  */
 private val BASE_EN: Map<String, String> = mapOf(
     // --- Nexus2 ---
+    "nexus.credits.summary.title" to "IN A FEW WORDS",
+    "nexus.credits.summary.1" to "Nexus2 is free software. The engine that runs the games comes from ARMSX2, which in turn comes from PCSX2.",
+    "nexus.credits.summary.2" to "That engine's code belongs to the PCSX2 and ARMSX2 teams. Nexus2 uses it under their license.",
+    "nexus.credits.origin.title" to "Where Nexus2 comes from",
+    "nexus.credits.origin.pcsx2" to "Original emulator",
+    "nexus.credits.origin.armsx2" to "Android version",
+    "nexus.credits.origin.nexus" to "This app",
+    "nexus.credits.origin.hint" to "Tap a project to open its source code.",
+    "nexus.credits.gpl.title" to "What the GPL-3.0 license allows",
+    "nexus.credits.gpl.use" to "You can use and share the app.",
+    "nexus.credits.gpl.modify" to "You can study and change the code.",
+    "nexus.credits.gpl.source" to "Nexus2's source code is public.",
+    "nexus.credits.gpl.warranty" to "The app comes with no warranty.",
+    "nexus.credits.full" to "Full texts",
+    "nexus.credits.gpl.row" to "GPL-3.0 license",
+    "nexus.credits.oss.row" to "Third-party libraries",
+    "nexus.credits.oss.desc" to "Each with its own license",
     "nexus.lib.options" to "Library options",
     "nexus.lib.opt.library" to "Library",
     "nexus.lib.opt.library.desc" to "Order and which games appear in the list.",
