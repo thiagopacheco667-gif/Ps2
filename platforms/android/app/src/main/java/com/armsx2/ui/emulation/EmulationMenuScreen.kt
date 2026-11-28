@@ -1,5 +1,6 @@
 package com.armsx2.ui.emulation
 
+import com.armsx2.ui.nexus.withGameAccent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseIn
@@ -185,6 +186,11 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
         )
     }
 
+    // Nexus2: the menu takes the running game's colour (from its cover, computed once per game).
+    val gameAccent = com.armsx2.ui.nexus.rememberGameAccent(MainActivityRuntime.currentGame.value)
+    val baseScheme = MaterialTheme.colorScheme
+    val menuScheme = androidx.compose.runtime.remember(baseScheme, gameAccent) { baseScheme.withGameAccent(gameAccent) }
+    MaterialTheme(colorScheme = menuScheme) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 700.dp
         // The one place the layout is chosen is the one place that tells the pad which way it
@@ -224,10 +230,9 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                         .fillMaxHeight()
                         .fillMaxWidth(0.96f)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
-                    shape = if (menuLeft) RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
-                        else RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                    shape = if (menuLeft) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+                        else RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
                     shadowElevation = 22.dp,
                 ) {
                     MenuPage(
@@ -236,47 +241,40 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                         compact = true,
                         modifier = Modifier.fillMaxSize(),
                         onOpenFriends = { friendsOpen = true },
+                        onResume = closeMenu,
                     )
                 }
             } else {
-                Row(
+                // Nexus2: one panel glued to the screen edge, the tab column inside it (still on the
+                // content's right, where the pad expects it), instead of two floating cards.
+                Surface(
                     modifier = Modifier
                         .fillMaxHeight()
                         .fillMaxWidth(0.64f)
-                        .widthIn(max = 900.dp)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
-                        .padding(
-                            top = 14.dp,
-                            start = if (menuLeft) 12.dp else 0.dp,
-                            end = if (menuLeft) 0.dp else 12.dp,
-                            bottom = 14.dp,
-                        ),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .widthIn(max = 900.dp),
+                    shape = if (menuLeft) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+                        else RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                    shadowElevation = 22.dp,
                 ) {
-                    Surface(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                        shadowElevation = 22.dp,
+                    Row(
+                        Modifier.fillMaxSize()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
                     ) {
                         MenuPage(
                             state = state,
                             viewModel = viewModel,
                             compact = false,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                             onOpenFriends = { friendsOpen = true },
+                            onResume = closeMenu,
                         )
-                    }
-                    Surface(
-                        // Nexus2: wide enough for each tab's name under its icon.
-                        modifier = Modifier.width(108.dp).fillMaxHeight(),
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.94f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-                        shadowElevation = 18.dp,
-                    ) {
-                        MenuRail(state.tab, viewModel::selectTab)
+                        Box(
+                            Modifier.width(100.dp).fillMaxHeight()
+                                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.55f)),
+                        ) {
+                            MenuRail(state.tab, viewModel::selectTab)
+                        }
                     }
                 }
             }
@@ -357,6 +355,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
             }
         }
     }
+    }
 }
 
 @Composable
@@ -366,6 +365,7 @@ private fun MenuPage(
     compact: Boolean,
     modifier: Modifier,
     onOpenFriends: () -> Unit,
+    onResume: () -> Unit,
 ) {
     val tabScrollStates = remember {
         EmulationMenuTab.entries.associateWith {
@@ -393,10 +393,10 @@ private fun MenuPage(
                 .padding(bottom = 18.dp),
         ) {
             if (compact) CompactMenuTabs(state.tab, viewModel::selectTab)
-            MenuHeader(compact, state.hardcore, state.richPresence, state.gameCRC, onOpenFriends)
+            MenuHeader(compact, state.hardcore, state.richPresence, state.gameCRC, onOpenFriends, onResume)
             HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.34f),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
             )
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
@@ -472,27 +472,32 @@ private fun MenuRailTab(tab: EmulationMenuTab, active: Boolean, onSelect: (Emula
     val bring = remember { BringIntoViewRequester() }
     val label = str(tab.titleKey)
     LaunchedEffect(active) { if (active) runCatching { bring.bringIntoView() } }
-    // Nexus2: icon AND name, so the rail reads without guessing; the selected tab is filled.
+    // Nexus2: icon AND name; the selected tab gets the game's colour: a short bar on top and a fill.
     Surface(
         onClick = { onSelect(tab) },
-        modifier = Modifier.width(92.dp).bringIntoViewRequester(bring).semantics { contentDescription = label },
-        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.width(84.dp).bringIntoViewRequester(bring).semantics { contentDescription = label },
+        shape = RoundedCornerShape(14.dp),
         color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
     ) {
         Column(
-            Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+            Modifier.padding(top = 7.dp, bottom = 9.dp, start = 4.dp, end = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Box(
+                Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp))
+                    .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent),
+            )
+            Spacer(Modifier.height(6.dp))
             androidx.compose.material3.Icon(
                 androidx.compose.ui.res.painterResource(tabIcon(tab)),
                 contentDescription = null,
                 tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.height(5.dp))
             Text(
                 label,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                 color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -511,50 +516,36 @@ private fun MenuTab(tab: EmulationMenuTab, active: Boolean, onSelect: (Emulation
     // horizontal strip.
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(active) { if (active) runCatching { bring.bringIntoView() } }
-    Surface(
-        onClick = { onSelect(tab) },
-        modifier = Modifier
-            .widthIn(min = 132.dp, max = 210.dp)
-            .padding(vertical = 3.dp)
-            .bringIntoViewRequester(bring),
-        shape = RoundedCornerShape(14.dp),
-        color = if (active) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.56f),
-        border = BorderStroke(
-            if (active) 1.5.dp else 1.dp,
-            if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
-            else MaterialTheme.colorScheme.outline.copy(alpha = 0.32f),
-        ),
+    // Nexus2: a tab strip (icon + name, the game's colour under the selected one) instead of
+    // the inherited bordered pills.
+    Column(
+        Modifier
+            .bringIntoViewRequester(bring)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onSelect(tab) }
+            .padding(start = 10.dp, end = 10.dp, top = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Surface(
-                modifier = Modifier.size(30.dp),
-                shape = RoundedCornerShape(9.dp),
-                color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                else MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    androidx.compose.material3.Icon(
-                        androidx.compose.ui.res.painterResource(tabIcon(tab)),
-                        contentDescription = null,
-                        tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(tabIcon(tab)),
+                contentDescription = null,
+                tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
             Text(
                 text = str(tab.titleKey),
-                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
             )
         }
+        Spacer(Modifier.height(8.dp))
+        Box(
+            Modifier.height(3.dp).width(24.dp).clip(RoundedCornerShape(2.dp))
+                .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent),
+        )
     }
 }
 
@@ -592,6 +583,7 @@ private fun MenuHeader(
     richPresence: String,
     gameCRC: String,
     onOpenFriends: () -> Unit,
+    onResume: () -> Unit,
 ) {
     val game = MainActivityRuntime.currentGame.value
     Row(
@@ -653,6 +645,25 @@ private fun MenuHeader(
             Modifier.align(Alignment.CenterVertically),
         )
 
+        // Nexus2: Continue, the one action everyone opens this menu to come back from, in the game's
+        // colour. Same call as Geral › Continuar.
+        Spacer(Modifier.width(8.dp))
+        Surface(
+            onClick = onResume,
+            modifier = Modifier.controllerFocusable("menu.resume", RoundedCornerShape(12.dp), onConfirm = onResume),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.primary,
+        ) {
+            Text(
+                str("action.resume"),
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                color = MaterialTheme.colorScheme.onPrimary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+                maxLines = 1,
+            )
+        }
+
         // Friends, in the header where it is always visible, with the online count on it. Shown
         // even where Discord is not available: remote play hosting lives behind it too, and
         // hosting does not need Discord. The Discord parts inside hide themselves there.
@@ -664,9 +675,8 @@ private fun MenuHeader(
                 RoundedCornerShape(14.dp),
                 onConfirm = onOpenFriends,
             ),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
         ) {
             Box(Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
                 com.armsx2.ui.friends.FriendsGlyphWithBadge(
@@ -967,6 +977,7 @@ private fun GraphicsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
         selected = settings.output.renderer,
         onSelect = viewModel::setRenderer,
         field = "renderer",
+        restart = true,
     )
     // GPU driver manager (download/import/select) — Vulkan only — plus Apply &
     // Restart, since renderer + driver changes only take effect on renderer init.
@@ -987,6 +998,7 @@ private fun GraphicsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
         settings.display.gsBackThreadMode != 0,
         description = str("renderer.gsBackThread.description"),
         field = "gsBackThreadMode",
+        restart = true,
     ) { on ->
         viewModel.updateSettings { it.copy(display = it.display.copy(gsBackThreadMode = if (on) 1 else 0)) }
     }
@@ -1912,20 +1924,26 @@ private fun ActionGrid(actions: List<MenuAction>) {
 }
 
 @Composable
-internal fun SectionCard(title: String, field: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun SectionCard(title: String, field: String? = null, restart: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     // Nexus2: a titled group on a hairline, not a bordered card: the menu lists groups, not tiles.
     val tint = com.armsx2.ui.settings.rowTint(field, fillAlpha = 0.42f, outlineAlpha = 0.34f)
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
         Spacer(Modifier.height(10.dp))
-        Text(
-            title.uppercase(),
-            modifier = Modifier.padding(horizontal = 4.dp).overrideMarker(tint, MaterialTheme.typography.labelMedium.lineHeight),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title.uppercase(),
+                modifier = Modifier.padding(horizontal = 4.dp).overrideMarker(tint, MaterialTheme.typography.labelMedium.lineHeight),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (restart) {
+                Spacer(Modifier.width(6.dp))
+                RestartBadge()
+            }
+        }
         Spacer(Modifier.height(8.dp))
         content()
     }
@@ -1938,8 +1956,9 @@ private fun <T> HorizontalOptions(
     selected: T,
     onSelect: (T) -> Unit,
     field: String? = null,
+    restart: Boolean = false,
 ) {
-    SectionCard(title, field) {
+    SectionCard(title, field, restart) {
         HorizontalOptionRow(options, selected, keyPrefix = title, onSelect = onSelect)
     }
 }
@@ -2005,8 +2024,8 @@ private fun OptionChip(label: String, selected: Boolean, controllerId: String? =
         onClick = onClick,
         modifier = Modifier.controllerFocusable(controllerId, RoundedCornerShape(12.dp), onConfirm = onClick),
         shape = RoundedCornerShape(12.dp),
-        color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.17f)
-        else MaterialTheme.colorScheme.surface,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer
+        else Color.Transparent,
         border = BorderStroke(
             1.dp,
             if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.38f),
@@ -2015,7 +2034,7 @@ private fun OptionChip(label: String, selected: Boolean, controllerId: String? =
         Text(
             label,
             modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 2,
@@ -2030,9 +2049,12 @@ private fun MenuSwitchRow(
     enabled: Boolean = true,
     description: String? = null,
     field: String? = null,
+    restart: Boolean = false,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val tint = com.armsx2.ui.settings.rowTint(field, fillAlpha = if (enabled) 0.42f else 0.24f, outlineAlpha = 0.34f)
+    // Nexus2: a plain line unless the value is this game's own (then the override tint shows).
+    val flat = tint.mark == com.armsx2.ui.settings.OverrideMark.None
     Surface(
         onClick = { if (enabled) onCheckedChange(!checked) },
         modifier = Modifier
@@ -2042,22 +2064,28 @@ private fun MenuSwitchRow(
                 onConfirm = { if (enabled) onCheckedChange(!checked) },
             ),
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
-        color = tint.container,
-        border = BorderStroke(1.dp, tint.border),
+        shape = RoundedCornerShape(14.dp),
+        color = if (flat) Color.Transparent else tint.container,
+        border = if (flat) null else BorderStroke(1.dp, tint.border),
     ) {
         Row(
             Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(
-                    title,
-                    modifier = Modifier.overrideMarker(tint, MaterialTheme.typography.titleSmall.lineHeight),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title,
+                        modifier = Modifier.weight(1f, fill = false).overrideMarker(tint, MaterialTheme.typography.titleSmall.lineHeight),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                    )
+                    if (restart) {
+                        Spacer(Modifier.width(8.dp))
+                        RestartBadge()
+                    }
+                }
                 if (description != null) {
                     Text(
                         description,
@@ -2085,6 +2113,7 @@ private fun MenuCycleRow(
     onStep: (Int) -> Unit,
 ) {
     val tint = com.armsx2.ui.settings.rowTint(field, fillAlpha = 0.42f, outlineAlpha = 0.34f)
+    val flat = tint.mark == com.armsx2.ui.settings.OverrideMark.None
     Surface(
         onClick = { onStep(1) },
         modifier = Modifier
@@ -2095,9 +2124,9 @@ private fun MenuCycleRow(
                 onLeft = { onStep(-1) },
                 onRight = { onStep(1) },
             ),
-        shape = RoundedCornerShape(16.dp),
-        color = tint.container,
-        border = BorderStroke(1.dp, tint.border),
+        shape = RoundedCornerShape(14.dp),
+        color = if (flat) Color.Transparent else tint.container,
+        border = if (flat) null else BorderStroke(1.dp, tint.border),
     ) {
         Row(
             Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
@@ -2118,6 +2147,21 @@ private fun MenuCycleRow(
             )
         }
     }
+}
+
+/** Nexus2: marks a setting that only takes effect after the game restarts. */
+@Composable
+private fun RestartBadge() {
+    Text(
+        str("nexus.ingame.restartBadge"),
+        modifier = Modifier.clip(RoundedCornerShape(6.dp))
+            .background(com.armsx2.ui.nexus.NexusColors.Warn.copy(alpha = 0.14f))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        color = com.armsx2.ui.nexus.NexusColors.Warn,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        maxLines = 1,
+    )
 }
 
 @Composable

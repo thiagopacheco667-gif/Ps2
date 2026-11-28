@@ -161,6 +161,7 @@ fun str(key: String): String {
  */
 private val BASE_EN: Map<String, String> = mapOf(
     // --- Nexus2 ---
+    "nexus.ingame.restartBadge" to "Restarts the game",
     "nexus.credits.summary.title" to "IN A FEW WORDS",
     "nexus.credits.summary.1" to "Nexus2 is free software. The engine that runs the games comes from ARMSX2, which in turn comes from PCSX2.",
     "nexus.credits.summary.2" to "That engine's code belongs to the PCSX2 and ARMSX2 teams. Nexus2 uses it under their license.",
