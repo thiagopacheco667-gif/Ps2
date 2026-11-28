@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import com.armsx2.ui.nexus.withGameAccent
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -108,6 +109,27 @@ fun SettingsScreen(
      *  in-game and legacy entries). */
     group: String? = null,
     viewModel: SettingsViewModel = viewModel(),
+) {
+    // Nexus2: a game's own settings take that game's colour (from its cover), like its in-game
+    // menu. Global settings keep the app's palette.
+    val accent = com.armsx2.ui.nexus.rememberGameAccent(game)
+    val base = MaterialTheme.colorScheme
+    val scheme = androidx.compose.runtime.remember(base, accent) {
+        base.withGameAccent(accent)
+    }
+    MaterialTheme(colorScheme = scheme) {
+        SettingsScreenBody(initialCategory, game, onBack, onOpenAbout, group, viewModel)
+    }
+}
+
+@Composable
+private fun SettingsScreenBody(
+    initialCategory: SettingsCategory,
+    game: GameInfo?,
+    onBack: () -> Unit,
+    onOpenAbout: () -> Unit,
+    group: String?,
+    viewModel: SettingsViewModel,
 ) {
     val onlyGroup = group?.let { g -> SettingsGroup.entries.firstOrNull { it.name == g } }
     // Effective settings scope. Starts on the scope we were opened for (per-game when a game was
