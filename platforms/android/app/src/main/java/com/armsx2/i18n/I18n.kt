@@ -161,6 +161,13 @@ fun str(key: String): String {
  */
 private val BASE_EN: Map<String, String> = mapOf(
     // --- Nexus2 ---
+    "nexus.lib.options" to "Library options",
+    "nexus.lib.opt.library" to "Library",
+    "nexus.lib.opt.library.desc" to "Order and which games appear in the list.",
+    "nexus.lib.opt.appearance" to "Appearance",
+    "nexus.lib.opt.appearance.desc" to "How covers, names and the background are shown.",
+    "nexus.lib.opt.experience" to "Experience",
+    "nexus.lib.opt.experience.desc" to "Screensaver and the memory card icon features.",
     "nexus.intro.tagline" to "Your PlayStation 2 game hub for Android.",
     "nexus.intro.tech" to "Nexus2 uses ARMSX2 as the technological base for its emulation system, adding its own interface, customisations and features.",
     "nexus.intro.credit.engine" to "Emulation engine",

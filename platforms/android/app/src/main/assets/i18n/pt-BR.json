@@ -1,4 +1,11 @@
 {
+ "nexus.lib.options": "Opções da biblioteca",
+ "nexus.lib.opt.library": "Biblioteca",
+ "nexus.lib.opt.library.desc": "Ordem e quais jogos aparecem na lista.",
+ "nexus.lib.opt.appearance": "Aparência",
+ "nexus.lib.opt.appearance.desc": "Como capas, nomes e fundo são mostrados.",
+ "nexus.lib.opt.experience": "Experiência",
+ "nexus.lib.opt.experience.desc": "Proteção de tela e os recursos de ícones de memory card.",
  "nexus.intro.tagline": "Sua central de jogos PlayStation 2 para Android.",
  "nexus.intro.tech": "O Nexus2 utiliza o ARMSX2 como base tecnológica para seu sistema de emulação, incorporando uma interface, personalizações e funcionalidades próprias.",
  "nexus.intro.credit.engine": "Motor de emulação",

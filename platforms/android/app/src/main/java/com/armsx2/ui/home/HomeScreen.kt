@@ -1616,225 +1616,267 @@ private fun LibraryOverflowMenu(
         action()
     }
 
+    // Nexus2: a sheet of three groups (Library / Appearance / Experience) instead of one long list.
+    // Every row of the old menu is here, with the same action, label and conditions; only the
+    // grouping and the look changed. Exit stays at the bottom of every group.
+    var group by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     if (!expanded) return
-    // Anchored under its own ⋮ button, so it still reads as that button's menu rather than a
-    // prompt about the whole screen. Was a DropdownMenu, which is its own focused Android
-    // window and therefore had no controller route to any of these rows.
+    val groups = listOf("nexus.lib.opt.library", "nexus.lib.opt.appearance", "nexus.lib.opt.experience")
     com.armsx2.ui.common.PadModal(
         key = "library-overflow",
         onDismiss = onDismiss,
-        anchor = anchor,
-        // A menu belonging to one button should not black out the library behind it.
-        scrimAlpha = 0.32f,
+        alignment = Alignment.BottomCenter,
+        scrimAlpha = 0.55f,
     ) {
       Surface(
-        modifier = Modifier.widthIn(min = 320.dp, max = 380.dp),
-        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 8.dp,
-        shadowElevation = 14.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
       ) {
+        Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 16.dp)) {
+        Box(
+            Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp)
+                .clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
+        )
+        Text(
+            text = str("nexus.lib.options"),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 12.dp),
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        // Group switch. Left/right on the pad also moves between groups.
+        Row(
+            Modifier.padding(horizontal = 20.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                .background(MaterialTheme.colorScheme.background).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            groups.forEachIndexed { i, key ->
+                val active = i == group
+                val shape = RoundedCornerShape(10.dp)
+                Box(
+                    Modifier.weight(1f).height(40.dp)
+                        .controllerFocusable(
+                            controllerId = "library-overflow-group:$i",
+                            shape = shape,
+                            onConfirm = { group = i },
+                            onLeft = { group = (group - 1).coerceAtLeast(0) },
+                            onRight = { group = (group + 1).coerceAtMost(groups.lastIndex) },
+                        )
+                        .clip(shape)
+                        .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent)
+                        .clickable { group = i },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        str(key),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        Text(
+            text = str(groups[group] + ".desc"),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         // Plain Column, never Lazy — the registry only sees composed rows.
-        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-        Text(
-            text = str("games.section.library"),
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold,
-        )
-        LibraryOverflowItem(
-            glyph = "A–Z",
-            label = str("games.overflow.sortTitle"),
-            selected = selectedSort == HomeSort.Title,
-        ) {
-            closeThen { onSort(HomeSort.Title) }
-        }
-        LibraryOverflowItem(
-            glyph = "⇅",
-            label = str("games.overflow.sortRecent"),
-            selected = selectedSort == HomeSort.RecentlyPlayed,
-        ) {
-            closeThen { onSort(HomeSort.RecentlyPlayed) }
-        }
-        OverflowSeparator()
-        Text(
-            text = str("games.section.memcardCovers"),
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Bold,
-        )
-        run {
-            val coversCtx = androidx.compose.ui.platform.LocalContext.current
-            remember { com.armsx2.memcard.MemcardCovers.load() }
-            val on = com.armsx2.memcard.MemcardCovers.enabled.value
-            val animated = com.armsx2.memcard.MemcardCovers.animate.value
+        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+        when (group) {
+            0 -> {
             LibraryOverflowItem(
-                glyph = "▤",
-                label = str("games.overflow.memcardCovers"),
-                trailing = when {
-                    !on -> str("common.off")
-                    animated -> str("games.overflow.memcardCovers.animated")
-                    else -> str("games.overflow.memcardCovers.still")
-                },
+                glyph = "A–Z",
+                label = str("games.overflow.sortTitle"),
+                selected = selectedSort == HomeSort.Title,
             ) {
-                closeThen {
-                    when {
-                        !on -> {
-                            com.armsx2.memcard.MemcardCovers.setAnimate(true)
-                            com.armsx2.memcard.MemcardCovers.setEnabled(coversCtx, true)
-                        }
-                        animated -> com.armsx2.memcard.MemcardCovers.setAnimate(false)
-                        else -> com.armsx2.memcard.MemcardCovers.setEnabled(coversCtx, false)
+                closeThen { onSort(HomeSort.Title) }
+            }
+            LibraryOverflowItem(
+                glyph = "⇅",
+                label = str("games.overflow.sortRecent"),
+                selected = selectedSort == HomeSort.RecentlyPlayed,
+            ) {
+                closeThen { onSort(HomeSort.RecentlyPlayed) }
+            }
+            // Nexus2: favourites / duplicates filters.
+            LibraryOverflowItem(
+                glyph = "♥",
+                label = str("nexus.fav.only"),
+                trailing = if (favoritesOnly) str("common.on") else str("common.off"),
+            ) {
+                closeThen(onToggleFavoritesOnly)
+            }
+            if (duplicateCount > 0 || duplicatesOnly) {
+                LibraryOverflowItem(
+                    glyph = "2×",
+                    label = str("nexus.dup.only").replace("{count}", duplicateCount.toString()),
+                    trailing = if (duplicatesOnly) str("common.on") else str("common.off"),
+                ) {
+                    closeThen(onToggleDuplicatesOnly)
+                }
+            }
+            LibraryOverflowItem(
+                glyph = "◍",
+                label = str("games.overflow.showHidden"),
+                trailing = if (showHidden) str("common.on") else str("common.off"),
+            ) {
+                closeThen(onToggleShowHidden)
+            }
+            // Only the arcade games (Namco System 246/256), or every game; the drawer's red arcade logo,
+            // in its own colour.
+            LibraryOverflowItem(
+                glyph = "◍",
+                label = str("games.overflow.arcadeOnly"),
+                trailing = if (arcadeOnly) str("common.on") else str("common.off"),
+                iconRes = com.armsx2.R.drawable.ic_arcade,
+                iconTint = Color.Unspecified,
+            ) {
+                closeThen(onToggleArcadeOnly)
+            }
+            }
+            1 -> {
+            LibraryOverflowItem(
+                glyph = if (use3dCovers) "3D" else "2D",
+                label = str("games.overflow.coverStyle"),
+                trailing = if (use3dCovers) "3D" else "2D",
+            ) {
+                closeThen(onToggleCoverStyle)
+            }
+            LibraryOverflowItem(
+                glyph = "Aa",
+                label = str("games.overflow.customNames"),
+                trailing = if (customNames) str("common.on") else str("common.off"),
+            ) {
+                closeThen(onToggleCustomNames)
+            }
+            // Cover region: show another region's box art. Cycles Disc -> USA -> Europe -> Japan.
+            // The lookup needs the GameDB index, so building it is kicked off the first time anyone
+            // leaves "Disc" — a user who never touches this never pays for the parse.
+            run {
+                val regionCtx = androidx.compose.ui.platform.LocalContext.current
+                val r = com.armsx2.CoverRegionIndex.region.intValue
+                LibraryOverflowItem(
+                    glyph = "A/あ",
+                    label = str("games.overflow.coverRegion"),
+                    trailing = str(
+                        when (r) {
+                            1 -> "games.overflow.coverRegion.usa"
+                            2 -> "games.overflow.coverRegion.eur"
+                            3 -> "games.overflow.coverRegion.jpn"
+                            else -> "games.overflow.coverRegion.disc"
+                        },
+                    ),
+                ) {
+                    closeThen {
+                        val next = (r + 1) % 4
+                        com.armsx2.CoverRegionIndex.set(next)
+                        if (next != 0) com.armsx2.CoverRegionIndex.ensureBuilt(regionCtx)
                     }
                 }
             }
-        }
-        LibraryOverflowItem(
-            glyph = "🏛",
-            label = str("games.overflow.iconViewer"),
-            iconRes = com.armsx2.R.drawable.ic_museum,
-        ) {
-            closeThen { MemcardIconViewerState.open.value = true }
-        }
-        // Spin or No spin: whether moving icons turn, in the library, the Icon Museum and the
-        // screensaver. Their own animations play either way.
-        run {
-            val spin = com.armsx2.memcard.MemcardCovers.spin.value
-            LibraryOverflowItem(
-                glyph = "↻",
-                label = str("games.overflow.iconMotion"),
-                trailing = if (spin) str("games.overflow.iconMotion.spin") else str("games.overflow.iconMotion.noSpin"),
-            ) {
-                closeThen { com.armsx2.memcard.MemcardCovers.setSpin(!spin) }
-            }
-        }
-        run {
-            remember { LibraryScreensaver.load() }
-            LibraryOverflowItem(
-                glyph = "☾",
-                label = str("games.overflow.screensaver"),
-                trailing = if (LibraryScreensaver.enabled.value) {
-                    str("screensaver.minutes").replace("%d", LibraryScreensaver.minutes.intValue.toString())
-                } else str("common.off"),
-            ) {
-                closeThen { MemcardIconViewerState.screensaver.value = true }
-            }
-        }
-        // Online Icons: PS2IODB's icons to browse and download; the row shows how far a download
-        // is, else how many are on the device.
-        run {
-            val onlineStatus = com.armsx2.memcard.OnlineIcons.status.value
-            val onlineCount = remember(com.armsx2.memcard.OnlineIcons.generation.intValue) { com.armsx2.memcard.OnlineIcons.installedHashes().size }
-            LibraryOverflowItem(
-                glyph = "⇩",
-                label = str("games.overflow.onlineIcons"),
-                trailing = when {
-                    onlineStatus is com.armsx2.memcard.OnlineIcons.Status.Working && onlineStatus.total > 0 ->
-                        "${(onlineStatus.done * 100 / onlineStatus.total).toInt()}%"
-                    onlineCount > 0 -> "%,d".format(onlineCount)
-                    else -> null
-                },
-                iconRes = com.armsx2.R.drawable.ic_download,
-            ) {
-                closeThen { MemcardIconViewerState.online.value = true }
-            }
-        }
-        LibraryOverflowItem(glyph = "?", label = str("games.overflow.memcardInfo")) {
-            closeThen { MemcardIconViewerState.info.value = true }
-        }
-        OverflowSeparator()
-        LibraryOverflowItem(
-            glyph = if (use3dCovers) "3D" else "2D",
-            label = str("games.overflow.coverStyle"),
-            trailing = if (use3dCovers) "3D" else "2D",
-        ) {
-            closeThen(onToggleCoverStyle)
-        }
-        LibraryOverflowItem(
-            glyph = "Aa",
-            label = str("games.overflow.customNames"),
-            trailing = if (customNames) str("common.on") else str("common.off"),
-        ) {
-            closeThen(onToggleCustomNames)
-        }
-        // Cover region: show another region's box art. Cycles Disc -> USA -> Europe -> Japan.
-        // The lookup needs the GameDB index, so building it is kicked off the first time anyone
-        // leaves "Disc" — a user who never touches this never pays for the parse.
-        run {
-            val regionCtx = androidx.compose.ui.platform.LocalContext.current
-            val r = com.armsx2.CoverRegionIndex.region.intValue
             LibraryOverflowItem(
                 glyph = "A/あ",
-                label = str("games.overflow.coverRegion"),
-                trailing = str(
-                    when (r) {
-                        1 -> "games.overflow.coverRegion.usa"
-                        2 -> "games.overflow.coverRegion.eur"
-                        3 -> "games.overflow.coverRegion.jpn"
-                        else -> "games.overflow.coverRegion.disc"
-                    },
-                ),
+                label = str("games.overflow.englishTitles"),
+                trailing = if (englishTitles) str("common.on") else str("common.off"),
             ) {
-                closeThen {
-                    val next = (r + 1) % 4
-                    com.armsx2.CoverRegionIndex.set(next)
-                    if (next != 0) com.armsx2.CoverRegionIndex.ensureBuilt(regionCtx)
+                closeThen(onToggleEnglishTitles)
+            }
+            run {
+                val coversCtx = androidx.compose.ui.platform.LocalContext.current
+                remember { com.armsx2.memcard.MemcardCovers.load() }
+                val on = com.armsx2.memcard.MemcardCovers.enabled.value
+                val animated = com.armsx2.memcard.MemcardCovers.animate.value
+                LibraryOverflowItem(
+                    glyph = "▤",
+                    label = str("games.overflow.memcardCovers"),
+                    trailing = when {
+                        !on -> str("common.off")
+                        animated -> str("games.overflow.memcardCovers.animated")
+                        else -> str("games.overflow.memcardCovers.still")
+                    },
+                ) {
+                    closeThen {
+                        when {
+                            !on -> {
+                                com.armsx2.memcard.MemcardCovers.setAnimate(true)
+                                com.armsx2.memcard.MemcardCovers.setEnabled(coversCtx, true)
+                            }
+                            animated -> com.armsx2.memcard.MemcardCovers.setAnimate(false)
+                            else -> com.armsx2.memcard.MemcardCovers.setEnabled(coversCtx, false)
+                        }
+                    }
                 }
             }
-        }
-        LibraryOverflowItem(
-            glyph = "A/あ",
-            label = str("games.overflow.englishTitles"),
-            trailing = if (englishTitles) str("common.on") else str("common.off"),
-        ) {
-            closeThen(onToggleEnglishTitles)
-        }
-        // Nexus2: favourites / duplicates filters.
-        LibraryOverflowItem(
-            glyph = "♥",
-            label = str("nexus.fav.only"),
-            trailing = if (favoritesOnly) str("common.on") else str("common.off"),
-        ) {
-            closeThen(onToggleFavoritesOnly)
-        }
-        if (duplicateCount > 0 || duplicatesOnly) {
+            // Spin or No spin: whether moving icons turn, in the library, the Icon Museum and the
+            // screensaver. Their own animations play either way.
+            run {
+                val spin = com.armsx2.memcard.MemcardCovers.spin.value
+                LibraryOverflowItem(
+                    glyph = "↻",
+                    label = str("games.overflow.iconMotion"),
+                    trailing = if (spin) str("games.overflow.iconMotion.spin") else str("games.overflow.iconMotion.noSpin"),
+                ) {
+                    closeThen { com.armsx2.memcard.MemcardCovers.setSpin(!spin) }
+                }
+            }
+            LibraryOverflowItem("▧", str("games.background.choose")) {
+                closeThen(onChooseBackground)
+            }
+            if (hasCustomBackground) {
+                LibraryOverflowItem("×", str("games.background.clear")) {
+                    closeThen(onClearBackground)
+                }
+            }
+            }
+            else -> {
+            run {
+                remember { LibraryScreensaver.load() }
+                LibraryOverflowItem(
+                    glyph = "☾",
+                    label = str("games.overflow.screensaver"),
+                    trailing = if (LibraryScreensaver.enabled.value) {
+                        str("screensaver.minutes").replace("%d", LibraryScreensaver.minutes.intValue.toString())
+                    } else str("common.off"),
+                ) {
+                    closeThen { MemcardIconViewerState.screensaver.value = true }
+                }
+            }
             LibraryOverflowItem(
-                glyph = "2×",
-                label = str("nexus.dup.only").replace("{count}", duplicateCount.toString()),
-                trailing = if (duplicatesOnly) str("common.on") else str("common.off"),
+                glyph = "🏛",
+                label = str("games.overflow.iconViewer"),
+                iconRes = com.armsx2.R.drawable.ic_museum,
             ) {
-                closeThen(onToggleDuplicatesOnly)
+                closeThen { MemcardIconViewerState.open.value = true }
+            }
+            // Online Icons: PS2IODB's icons to browse and download; the row shows how far a download
+            // is, else how many are on the device.
+            run {
+                val onlineStatus = com.armsx2.memcard.OnlineIcons.status.value
+                val onlineCount = remember(com.armsx2.memcard.OnlineIcons.generation.intValue) { com.armsx2.memcard.OnlineIcons.installedHashes().size }
+                LibraryOverflowItem(
+                    glyph = "⇩",
+                    label = str("games.overflow.onlineIcons"),
+                    trailing = when {
+                        onlineStatus is com.armsx2.memcard.OnlineIcons.Status.Working && onlineStatus.total > 0 ->
+                            "${(onlineStatus.done * 100 / onlineStatus.total).toInt()}%"
+                        onlineCount > 0 -> "%,d".format(onlineCount)
+                        else -> null
+                    },
+                    iconRes = com.armsx2.R.drawable.ic_download,
+                ) {
+                    closeThen { MemcardIconViewerState.online.value = true }
+                }
+            }
+            LibraryOverflowItem(glyph = "?", label = str("games.overflow.memcardInfo")) {
+                closeThen { MemcardIconViewerState.info.value = true }
+            }
             }
         }
-        LibraryOverflowItem(
-            glyph = "◍",
-            label = str("games.overflow.showHidden"),
-            trailing = if (showHidden) str("common.on") else str("common.off"),
-        ) {
-            closeThen(onToggleShowHidden)
-        }
-        // Only the arcade games (Namco System 246/256), or every game; the drawer's red arcade logo,
-        // in its own colour.
-        LibraryOverflowItem(
-            glyph = "◍",
-            label = str("games.overflow.arcadeOnly"),
-            trailing = if (arcadeOnly) str("common.on") else str("common.off"),
-            iconRes = com.armsx2.R.drawable.ic_arcade,
-            iconTint = Color.Unspecified,
-        ) {
-            closeThen(onToggleArcadeOnly)
-        }
-        OverflowSeparator()
-        LibraryOverflowItem("▧", str("games.background.choose")) {
-            closeThen(onChooseBackground)
-        }
-        if (hasCustomBackground) {
-            LibraryOverflowItem("×", str("games.background.clear")) {
-                closeThen(onClearBackground)
-            }
         }
         OverflowSeparator()
         // Exit, back where it used to live. It moved to the drawer, which put it below every other
@@ -1880,58 +1922,62 @@ private fun LibraryOverflowItem(
     iconTint: Color? = null,
     onClick: () -> Unit,
 ) {
-    DropdownMenuItem(
-        text = {
-            Text(
-                text = label,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 2,
-                lineHeight = 20.sp,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        onClick = onClick,
-        leadingIcon = {
-            Surface(
-                modifier = Modifier.size(34.dp),
-                shape = RoundedCornerShape(11.dp),
-                color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    if (iconRes != null) {
-                        androidx.compose.material3.Icon(
-                            painter = androidx.compose.ui.res.painterResource(iconRes),
-                            contentDescription = null,
-                            tint = iconTint ?: MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    } else {
-                        Text(
-                            text = glyph,
-                            fontSize = if (glyph.length > 2) 11.sp else 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
-        },
-        trailingIcon = {
-            when {
-                selected -> Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                trailing != null -> Text(trailing, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
-            }
-        },
-        modifier = Modifier
-            .padding(horizontal = 6.dp)
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
             // Labels are unique within this menu, so they make stable ids without threading an
-            // extra argument through all twelve call sites.
+            // extra argument through every call site.
             .controllerFocusable(
                 controllerId = "library-overflow:$label",
-                shape = RoundedCornerShape(12.dp),
+                shape = shape,
                 onConfirm = onClick,
-            ),
-    )
+            )
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            Modifier.size(32.dp).clip(RoundedCornerShape(10.dp))
+                .background(if (selected) colors.primaryContainer else colors.background),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (iconRes != null) {
+                androidx.compose.material3.Icon(
+                    painter = androidx.compose.ui.res.painterResource(iconRes),
+                    contentDescription = null,
+                    tint = iconTint ?: colors.onSurface,
+                    modifier = Modifier.size(18.dp),
+                )
+            } else {
+                Text(
+                    text = glyph,
+                    fontSize = if (glyph.length > 2) 10.sp else 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                )
+            }
+        }
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            fontSize = 15.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = colors.onSurface,
+            maxLines = 2,
+            lineHeight = 20.sp,
+            overflow = TextOverflow.Ellipsis,
+        )
+        when {
+            selected -> Text("✓", color = colors.primary, fontWeight = FontWeight.Bold)
+            trailing != null -> Text(trailing, color = colors.onSurfaceVariant, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
 }
 
 private enum class EmptyLibraryReason { Searching, NoFolders, Filtered, ScanFailed, NoGames }
