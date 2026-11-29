@@ -351,7 +351,6 @@
  "app.clearCache.done": "已清除 %s 缓存数据。",
  "app.clearCache.doneSmall": "已清除缓存数据。",
  "app.clearCache.empty": "缓存已为空。",
- "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
  "app.credits.museumMusic": "图标博物馆音乐：《Another August》，The Cynic Project / cynicmusic.com / pixelsphere.org",
  "app.keyboard.systemIme": "使用系统键盘",
  "app.keyboard.systemIme.desc": "搜索或重命名游戏时，使用手机自带的键盘而非内置键盘输入。如果你使用手柄游玩，建议使用内置键盘，因为它可以用方向键操作。",

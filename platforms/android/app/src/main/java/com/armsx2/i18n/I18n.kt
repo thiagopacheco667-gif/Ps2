@@ -795,7 +795,7 @@ private val BASE_EN: Map<String, String> = mapOf(
     "app.welcomeBack" to "Welcome Back!",
     "app.menuSfx.imported" to "Imported %d sound effect(s).",
     "app.menuSfx.importNone" to "No matching files. Name them select, back, menu, toggle_on, toggle_off, reset, or slider.",
-    "app.credits.music" to "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
+    "app.credits.music" to "Music: \"Nexus Night\", a dark ambient piece synthesized for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
     "app.credits.museumMusic" to "Icon Museum music: \"Another August\" by The Cynic Project / cynicmusic.com / pixelsphere.org",
     "app.credits.texturesMusic" to "Texture packs music: \"November Snow\" by The Cynic Project / cynicmusic.com / pixelsphere.org (CC0)",
     "app.credits.sfx" to "Menu sounds: synthesized for Nexus2, inspired by the feel of the PS2 interface, no samples (CC0)",

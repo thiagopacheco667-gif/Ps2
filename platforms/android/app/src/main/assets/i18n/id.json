@@ -351,7 +351,6 @@
   "app.clearCache.done": "%s data cache dibersihkan.",
   "app.clearCache.doneSmall": "Data cache dibersihkan.",
   "app.clearCache.empty": "Cache sudah kosong.",
-  "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
   "app.credits.museumMusic": "Musik Museum Ikon: \"Another August\" oleh The Cynic Project / cynicmusic.com / pixelsphere.org",
   "app.keyboard.systemIme": "Pakai keyboard sistem",
   "app.keyboard.systemIme.desc": "Mengetik dengan keyboard ponsel Anda sendiri alih-alih keyboard bawaan saat mencari atau mengganti nama game. Keyboard bawaan disarankan jika Anda bermain dengan controller, karena bisa dinavigasi dengan D-pad.",

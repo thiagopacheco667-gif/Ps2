@@ -78,45 +78,51 @@ def save(name, x):
 
 E5, G5, A5, B5, C6, D6, E6, G6, A6, B6 = 659.25, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5, 1567.98, 1760.0, 1975.5
 
-# Cursor ticks: tiny glass taps, two pitches alternating
-for nm, f in (("sfx_nav_a.wav", E6 * 2), ("sfx_nav_b.wav", G6 * 2)):
-    s = mix(0.12, (0, bell(f, 0.12, 0.025, 1.0)), (0, air(0.03, 3000, 12000, 0.0005, 0.006, 0.25)))
-    save(nm, finish(reverb(s, 0.22, 0.6, 0.35), -14))
-# Confirm: crystal bell + soft low body
-s = mix(0.6, (0, bell(E6, 0.6, 0.18)), (0.012, bell(B6, 0.5, 0.12, 0.45)), (0, sine(110, 0.15, 0.04, 0.6)))
-save("sfx_click.wav", finish(reverb(s, 0.35, 1.0, 0.9), -7))
-# Enter a screen: airy swell up into a two-note chime
-s = mix(0.9, (0, air(0.35, 500, 6000, 0.12, 0.10, 0.35)), (0.06, bell(B5, 0.6, 0.20, 0.8)), (0.13, bell(E6, 0.6, 0.22)))
-save("sfx_submenu.wav", finish(reverb(s, 0.4, 1.1, 1.1), -8))
-# Back: the same chime, falling and softer
-s = mix(0.8, (0, air(0.2, 400, 4000, 0.01, 0.06, 0.25)), (0.0, bell(E6, 0.5, 0.15, 0.7)), (0.08, bell(B5, 0.6, 0.20)))
-save("sfx_back.wav", finish(reverb(s, 0.38, 1.0, 1.0), -10))
-# Pause menu: deep shimmering chord
-chord = [220.0, 329.63, 493.88, 659.25]
-s = mix(1.6, *[(i * 0.03, sine(f, 1.5, 0.55, 0.5, a=0.06)) for i, f in enumerate(chord)],
-        (0.05, air(0.9, 2000, 9000, 0.25, 0.30, 0.18)), (0.12, bell(B6, 0.8, 0.3, 0.25)))
+def click(amp=1.0, lo=2500, hi=9000):  # 3 ms tactile transient
+    return air(0.004, lo, hi, 0.0002, 0.0012, amp)
+
+def pop(f0, f1, dur, amp=1.0):  # bubble: fast pitch drop + round body
+    return glide(f0, f1, dur, dur / 3, amp, a=0.001)
+
+# Cursor: tiny soft bubble pops, two pitches (tactile, short, no long tail)
+for nm, (a, b) in (("sfx_nav_a.wav", (1400, 900)), ("sfx_nav_b.wav", (1600, 1000))):
+    s = mix(0.08, (0, click(0.35)), (0, pop(a, b, 0.05, 1.0)))
+    save(nm, finish(reverb(s, 0.12, 0.5, 0.15), -15))
+# Tab: woody mallet "tok" (wood block: two inharmonic modes)
+s = mix(0.2, (0, click(0.5, 1500, 6000)), (0, bell(520, 0.16, 0.03, 1.0, partials=((1, 1), (2.32, .5), (4.25, .2)))), (0, sine(140, 0.08, 0.02, 0.5)))
+save("sfx_tab.wav", finish(reverb(s, 0.15, 0.6, 0.25), -11))
+# Confirm: firm press + bright glass bell (satisfying "clack-ting")
+s = mix(0.5, (0, click(0.9, 2000, 10000)), (0, sine(160, 0.1, 0.025, 1.0)), (0.008, bell(E6, 0.45, 0.10, 0.8)), (0.02, bell(B6, 0.35, 0.07, 0.35)))
+save("sfx_click.wav", finish(reverb(s, 0.25, 0.9, 0.6), -7))
+# Enter screen: quick swoosh up + soft chime
+s = mix(0.7, (0, air(0.18, 600, 5000, 0.12, 0.04, 0.4)), (0, glide(300, 900, 0.18, 0.1, 0.35)), (0.15, bell(E6, 0.5, 0.15, 0.7)))
+save("sfx_submenu.wav", finish(reverb(s, 0.3, 1.0, 0.8), -9))
+# Back: muffled reverse "thup" falling (feels like stepping back)
+s = mix(0.4, (0, click(0.4, 800, 4000)), (0, glide(700, 220, 0.14, 0.06, 1.0)), (0, air(0.12, 300, 2000, 0.005, 0.04, 0.3)))
+save("sfx_back.wav", finish(reverb(s, 0.2, 0.8, 0.4), -10))
+# Pause menu: deep warm chord swell (matches the dark music)
+chord = [87.31, 130.81, 207.65, 261.63, 311.13]
+s = mix(1.6, *[(i * 0.025, sine(f, 1.5, 0.6, 0.5, a=0.08)) for i, f in enumerate(chord)], (0.1, bell(E5, 0.8, 0.3, 0.2)))
 save("sfx_menu.wav", finish(reverb(s, 0.45, 1.3, 1.4), -8))
-# Toggles: short glass chirp up / down
-s = mix(0.4, (0, bell(B5, 0.3, 0.08, 0.7)), (0.055, bell(E6, 0.35, 0.11)))
-save("sfx_toggle_on.wav", finish(reverb(s, 0.3, 0.8, 0.6), -10))
-s = mix(0.4, (0, bell(E6, 0.3, 0.07, 0.7)), (0.055, bell(B5, 0.35, 0.09, 0.8)))
-save("sfx_toggle_off.wav", finish(reverb(s, 0.3, 0.8, 0.6), -11))
-# Reset: falling arpeggio
-s = mix(0.9, *[(i * 0.06, bell(f, 0.5, 0.14, 0.8)) for i, f in enumerate((E6, B5, G5, E5))])
-save("sfx_reset.wav", finish(reverb(s, 0.38, 1.0, 1.0), -9))
-# Popups: glass shimmer up / down
-s = mix(0.7, (0, glide(900, 1800, 0.25, 0.12, 0.5)), (0.04, air(0.3, 3000, 11000, 0.05, 0.08, 0.3)), (0.08, bell(A6, 0.4, 0.15, 0.6)))
-save("sfx_popup_open.wav", finish(reverb(s, 0.4, 1.0, 0.9), -10))
-s = mix(0.6, (0, glide(1700, 800, 0.22, 0.10, 0.5)), (0, air(0.2, 2000, 8000, 0.01, 0.06, 0.25)))
-save("sfx_popup_close.wav", finish(reverb(s, 0.35, 0.9, 0.8), -12))
-# Tab change: soft round "tok" with a little glass on top
-s = mix(0.3, (0, sine(392, 0.12, 0.035, 0.8)), (0, bell(G6, 0.15, 0.035, 0.35)), (0, air(0.02, 1500, 8000, 0.0005, 0.004, 0.2)))
-save("sfx_tab.wav", finish(reverb(s, 0.25, 0.7, 0.45), -11))
-# Wake / sleep: long ambient chords, rising / falling
-up = [(0.0, 329.63), (0.12, 493.88), (0.24, 659.25), (0.36, 987.77)]
-s = mix(2.2, *[(o, sine(f, 1.6, 0.6, 0.5, a=0.05)) for o, f in up], (0.0, air(1.2, 800, 7000, 0.4, 0.4, 0.15)), (0.4, bell(E6, 0.9, 0.35, 0.3)))
+# Toggles: switch "clack" + up/down pop
+s = mix(0.3, (0, click(0.7)), (0.005, pop(700, 1400, 0.07)), (0.04, bell(B5, 0.2, 0.05, 0.4)))
+save("sfx_toggle_on.wav", finish(reverb(s, 0.18, 0.7, 0.3), -10))
+s = mix(0.3, (0, click(0.6)), (0.005, pop(1100, 500, 0.07)))
+save("sfx_toggle_off.wav", finish(reverb(s, 0.18, 0.7, 0.3), -11))
+# Reset: three falling wood taps
+s = mix(0.6, *[(i * 0.07, bell(f, 0.2, 0.04, 0.8, partials=((1, 1), (2.32, .4)))) for i, f in enumerate((660, 520, 390))])
+save("sfx_reset.wav", finish(reverb(s, 0.25, 0.8, 0.5), -9))
+# Popups: soft glass open (rising) / close (falling)
+s = mix(0.6, (0, click(0.3)), (0, glide(500, 1000, 0.15, 0.08, 0.5)), (0.06, bell(A6 / 2, 0.4, 0.12, 0.6)))
+save("sfx_popup_open.wav", finish(reverb(s, 0.3, 0.9, 0.6), -11))
+s = mix(0.4, (0, click(0.3)), (0, glide(900, 400, 0.12, 0.06, 0.5)))
+save("sfx_popup_close.wav", finish(reverb(s, 0.25, 0.8, 0.4), -12))
+# Wake / sleep: slow warm chords
+up = [(0.0, 130.81), (0.15, 207.65), (0.3, 261.63), (0.45, 311.13)]
+s = mix(2.2, *[(o, sine(f, 1.6, 0.7, 0.5, a=0.06)) for o, f in up], (0.5, bell(E5, 0.9, 0.35, 0.25)))
 save("sfx_wake.wav", finish(reverb(s, 0.5, 1.4, 1.6), -9))
-down = [(0.0, 987.77), (0.14, 659.25), (0.28, 493.88), (0.42, 329.63)]
-s = mix(2.2, *[(o, sine(f, 1.6, 0.6, 0.5, a=0.05)) for o, f in down], (0.0, air(1.0, 500, 5000, 0.2, 0.4, 0.12)))
+down = list(reversed([(0.0, 311.13), (0.15, 261.63), (0.3, 207.65), (0.45, 130.81)]))
+down = [(i * 0.15, f) for i, (_, f) in enumerate(reversed(down))]
+s = mix(2.2, *[(o, sine(f, 1.6, 0.7, 0.5, a=0.06)) for o, f in down])
 save("sfx_sleep.wav", finish(reverb(s, 0.5, 1.4, 1.6), -10))
 print("ok")
