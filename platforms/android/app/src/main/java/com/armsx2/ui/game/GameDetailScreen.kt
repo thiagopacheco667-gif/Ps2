@@ -78,7 +78,7 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
     val context = LocalContext.current
     val forceEn = EnglishTitles.enabled.value
     // Nexus2: work out the game's colour now (once, cached), so its in-game menu opens in it.
-    androidx.compose.runtime.LaunchedEffect(game.uri) { com.armsx2.ui.nexus.GameAccent.load(context.applicationContext, game) }
+    androidx.compose.runtime.LaunchedEffect(game.uri) { com.armsx2.ui.nexus.GameAccent.prefetch(context, game) }
     PlayTime.revision.value
     Favorites.keys.value
     val favorite = Favorites.isFavorite(game)
