@@ -107,3 +107,8 @@ Regra: só a camada visual muda. Motor, opções, valores, chaves de configuraç
 - Toque com som onde antes era mudo: trocar de seção na barra inferior, voltar pelo botão da tela, filtros da biblioteca, grupos do menu ⋮ (novo evento `TAB`) e ferramentas do cabeçalho.
 
 - Revisão 2 (pedido do dono, com vídeo de referência): música da biblioteca trocada por faixa original "Nexus Night" (`tools/nexus_music_synth.py`): ambiente escura e abafada, acordes lentos em Fá menor, grave fundo, eco longo e chiado leve; perfil de frequência medido igual ao da referência (centroide ~410 Hz), loop sem emenda. Sons de toque refeitos com caráter próprio: cursor = bolha curta, aba = batida de madeira, confirmar = clique firme + sino, voltar = "thup" descendente, chave = estalo + bolha subindo/descendo, menu de pausa = acorde grave.
+
+## Economia de minutos do GitHub Actions
+
+- Antes: cada mudança compilava duas vezes (no PR e de novo no `main` após o merge). Agora `android-apk.yml` roda só em PR (e manual); `release-apk.yml` dispara quando o PR é mergeado e publica o APK do último build com sucesso daquele commit do PR. Metade dos minutos por atualização. Publicação manual por run id continua.
+- Motivo: em 29/11 a cota grátis acabou (orçamentos em US$ 0 bloqueiam cobrança; o build falha em ~50 s sem jobs).

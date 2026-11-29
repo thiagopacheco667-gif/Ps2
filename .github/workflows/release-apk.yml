@@ -1,14 +1,14 @@
 # Nexus2: publish an already-built APK as a GitHub Release, so it has a direct, resumable,
 # no-login download link: https://github.com/<owner>/<repo>/releases/latest/download/Nexus2.apk
 #
-# - Automatically after every successful "Android APK" build of main.
+# - Automatically when a pull request into main is merged: the APK already built for that PR's
+#   last commit is published (no second build of the same code after the merge).
 # - By hand (Actions > Release APK > Run workflow) for any earlier build, by its run id.
 name: Release APK
 
 on:
-  workflow_run:
-    workflows: ["Android APK"]
-    types: [completed]
+  pull_request:
+    types: [closed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -22,13 +22,25 @@ permissions:
 
 jobs:
   release:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
     steps:
+      - name: Find the build to publish
+        run: |
+          set -euo pipefail
+          if [ -n "${{ inputs.run_id }}" ]; then
+            id="${{ inputs.run_id }}"
+          else
+            sha="${{ github.event.pull_request.head.sha }}"
+            id="$(gh api "repos/$GH_REPO/actions/workflows/android-apk.yml/runs?head_sha=$sha&status=success&per_page=1" \
+              --jq '.workflow_runs[0].id // empty')"
+            [ -n "$id" ] || { echo "No successful Android APK build for $sha"; exit 1; }
+          fi
+          echo "RUN_ID=$id" >> "$GITHUB_ENV"
+
       - name: Download the build's APK
         uses: actions/download-artifact@v4
         with:
