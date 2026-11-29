@@ -227,7 +227,7 @@ object DiscordPresence {
 
         val badge = runCatching {
             val items = com.armsx2.ui.achievements.parseAchievementItems(
-                kr.co.iefriends.pcsx2.NativeApp.getAchievementsJSON().orEmpty(),
+                com.armsx2.AchievementsProgress.liveJson(),
             )
             if (items.isEmpty()) return@runCatching ""
             val hardcore = kr.co.iefriends.pcsx2.NativeApp.isHardcoreMode()

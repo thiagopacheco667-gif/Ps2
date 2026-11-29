@@ -65,7 +65,7 @@ private const val PREF_AVATAR = "nexus.ra.lastAvatar"
  *  no game booted) it falls back to the last values it reported, so the figures never invent. */
 private fun readAccount(): RaAccount {
     val prefs = MainActivityRuntime.prefs
-    val root = runCatching { JSONObject(kr.co.iefriends.pcsx2.NativeApp.getAchievementsJSON().orEmpty()) }.getOrNull()
+    val root = runCatching { JSONObject(com.armsx2.AchievementsProgress.liveJson().ifEmpty { "{}" }) }.getOrNull()
     val live = root?.optBoolean("loggedIn") == true
     if (live && root != null) {
         val user = root.optString("userName")

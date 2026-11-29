@@ -996,7 +996,7 @@ object SecondScreen {
          * forever unless the Achievements tile happened to be on the panel as well.
          */
         private fun trackAchievements() {
-            val json = runCatching { NativeApp.getAchievementsJSON() }.getOrDefault("")
+            val json = com.armsx2.AchievementsProgress.liveJson()
             raItems = runCatching { com.armsx2.ui.achievements.parseAchievementItems(json) }
                 .getOrDefault(emptyList())
             if (raItems.isEmpty()) return

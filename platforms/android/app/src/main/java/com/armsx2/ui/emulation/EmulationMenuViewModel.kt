@@ -58,7 +58,7 @@ class EmulationMenuViewModel(application: Application) : AndroidViewModel(applic
         // The native JSON emits the unlock list under "items"; count from that rather
         // than the non-existent "unlocked"/"total" keys the old code read (which always
         // fell through to rich presence). Fall back to rich presence when no set loaded.
-        val raJson = runCatching { NativeApp.getAchievementsJSON().orEmpty() }.getOrDefault("")
+        val raJson = com.armsx2.AchievementsProgress.liveJson()
         val items = runCatching { parseAchievementItems(raJson) }.getOrDefault(emptyList())
         val raRoot = runCatching { org.json.JSONObject(raJson) }.getOrNull()
         val richPresence = runCatching { NativeApp.getRichPresence().orEmpty() }.getOrDefault("")

@@ -20,6 +20,19 @@ object AchievementsProgress {
     const val WARNING_ID = 101000001L
 
     /**
+     * Nexus2: the ONLY way to read the core's achievements JSON. The native side
+     * (Achievements::GetAchievementsAsJSON) has no guard and with no game loaded it dereferences
+     * null and kills the process (SIGSEGV, which runCatching cannot catch): the app closed right
+     * on opening, from Home's achievements section. With no VM this returns "".
+     */
+    @JvmStatic
+    fun liveJson(): String {
+        val st = com.armsx2.runtime.MainActivityRuntime.eState.value
+        if (st != com.armsx2.EmuState.RUNNING && st != com.armsx2.EmuState.PAUSED) return ""
+        return runCatching { NativeApp.getAchievementsJSON() }.getOrNull().orEmpty()
+    }
+
+    /**
      * Read the live set and store softcore/hardcore counts for [serial]. Safe to call when no game
      * is loaded or the user is logged out — an absent or empty set records nothing rather than
      * blanking a real figure. Blocking (builds and parses the set JSON), so keep it off hot paths;
@@ -38,7 +51,7 @@ object AchievementsProgress {
 
     fun snapshot(serial: String?) {
         val s = serial?.takeIf { it.isNotEmpty() } ?: return
-        val json = runCatching { NativeApp.getAchievementsJSON() }.getOrNull().orEmpty()
+        val json = liveJson()
         if (json.isEmpty()) return
         runCatching {
             val all = JSONObject(json).optJSONArray("items") ?: return

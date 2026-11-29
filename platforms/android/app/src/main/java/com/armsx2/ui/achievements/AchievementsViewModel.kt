@@ -106,7 +106,7 @@ class AchievementsViewModel(application: Application) : AndroidViewModel(applica
         private set
 
     fun refresh() {
-        val snapshot = runCatching { parse(NativeApp.getAchievementsJSON().orEmpty()) }.getOrNull()
+        val snapshot = runCatching { parse(com.armsx2.AchievementsProgress.liveJson()) }.getOrNull()
         // Remember this game's progress while it is loaded — the core only reports achievements for
         // the running VM, so this poll is the only moment the numbers exist. The library reads them
         // back from PlayTime to show progress on games that are not running.
