@@ -54,7 +54,7 @@ object GameAccent {
             android.graphics.Color.colorToHSV(p, hsv)
             val s = hsv[1]
             val v = hsv[2]
-            if (s < 0.30f || v < 0.22f) continue
+            if (s < 0.25f || v < 0.20f) continue
             val bin = ((hsv[0] / 20f).toInt()).coerceIn(0, 17)
             val wgt = s * v
             weight[bin] += wgt
@@ -64,7 +64,8 @@ object GameAccent {
         var best = -1
         for (i in weight.indices) if (best < 0 || weight[i] > weight[best]) best = i
         // Too little colour on the whole cover to call it anything.
-        if (best < 0 || weight[best] < pixels.size * 0.04f) return null
+        // 1.5% of the cover is enough: a mostly white cover with coloured characters still has a colour.
+        if (best < 0 || weight[best] < pixels.size * 0.015f) return null
         val hue = sumH[best] / weight[best]
         val sat = (sumS[best] / weight[best]).coerceIn(0.50f, 0.80f)
         return android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, 0.86f))
@@ -87,7 +88,10 @@ object GameAccent {
                 .allowHardware(false)
                 .build()
             val drawable = (context.imageLoader.execute(request) as? SuccessResult)?.drawable
-            val bitmap = (drawable as? BitmapDrawable)?.bitmap ?: return@runCatching null
+            // Not always a BitmapDrawable (animated or vector covers): draw it into a small bitmap then.
+            val bitmap = (drawable as? BitmapDrawable)?.bitmap
+                ?: drawable?.let { androidx.core.graphics.drawable.toBitmap(it, 48, 64) }
+                ?: return@runCatching null
             withContext(Dispatchers.Default) { fromBitmap(bitmap) }
         }.getOrNull()
         cache[key] = result ?: None

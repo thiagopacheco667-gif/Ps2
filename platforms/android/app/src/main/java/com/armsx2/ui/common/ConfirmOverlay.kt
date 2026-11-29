@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,10 +20,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.armsx2.i18n.str
 import com.armsx2.ui.settings.controllerFocusable
 
@@ -56,29 +59,29 @@ fun ConfirmOverlay(
     ) {
         Surface(
             modifier = Modifier
-                .padding(24.dp)
+                .padding(20.dp)
                 .widthIn(max = 420.dp),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-            tonalElevation = 6.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
         ) {
-            Column(Modifier.padding(20.dp)) {
+            Column(Modifier.padding(24.dp)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     message,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(22.dp))
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     // Cancel first so it is the leftmost / first-focused item — the safe default
                     // for a destructive prompt.
@@ -87,17 +90,18 @@ fun ConfirmOverlay(
                         id = "$layer.cancel",
                         onClick = onDismiss,
                         container = MaterialTheme.colorScheme.surfaceVariant,
-                        content = MaterialTheme.colorScheme.onSurfaceVariant,
+                        content = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(10.dp))
                     ConfirmButton(
                         label = confirmLabel,
                         id = "$layer.confirm",
                         onClick = onConfirm,
-                        container = if (destructive) MaterialTheme.colorScheme.errorContainer
-                        else MaterialTheme.colorScheme.primaryContainer,
-                        content = if (destructive) MaterialTheme.colorScheme.onErrorContainer
-                        else MaterialTheme.colorScheme.onPrimaryContainer,
+                        container = if (destructive) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.primary,
+                        content = if (destructive) MaterialTheme.colorScheme.onError
+                        else MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -133,20 +137,20 @@ fun NotifyOverlay(
     ) {
         Surface(
             modifier = Modifier
-                .padding(24.dp)
+                .padding(20.dp)
                 .widthIn(max = 420.dp),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-            tonalElevation = 6.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.28f)),
         ) {
-            Column(Modifier.padding(20.dp)) {
+            Column(Modifier.padding(24.dp)) {
                 Text(
                     title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     message,
                     style = MaterialTheme.typography.bodyMedium,
@@ -155,14 +159,15 @@ fun NotifyOverlay(
                         .heightIn(max = 340.dp)
                         .verticalScroll(bodyScroll),
                 )
-                Spacer(Modifier.height(18.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Spacer(Modifier.height(22.dp))
+                Row(Modifier.fillMaxWidth()) {
                     ConfirmButton(
                         label = buttonLabel,
                         id = "$layer.ok",
                         onClick = onDismiss,
-                        container = MaterialTheme.colorScheme.primaryContainer,
-                        content = MaterialTheme.colorScheme.onPrimaryContainer,
+                        container = MaterialTheme.colorScheme.primary,
+                        content = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -235,10 +240,12 @@ internal fun ConfirmButton(
     onClick: () -> Unit,
     container: Color,
     content: Color,
+    modifier: Modifier = Modifier,
 ) {
+    // Nexus2: tall, full-width halves (the approved dialog), same ids and actions as before.
     Surface(
         onClick = onClick,
-        modifier = Modifier.controllerFocusable(
+        modifier = modifier.heightIn(min = 48.dp).controllerFocusable(
             controllerId = id,
             shape = RoundedCornerShape(14.dp),
             onConfirm = onClick,
@@ -246,11 +253,15 @@ internal fun ConfirmButton(
         shape = RoundedCornerShape(14.dp),
         color = container,
     ) {
-        Text(
-            label,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = content,
-        )
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 13.dp), contentAlignment = Alignment.Center) {
+            Text(
+                label,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = content,
+                maxLines = 2,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
     }
 }

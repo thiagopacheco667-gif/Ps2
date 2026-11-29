@@ -233,6 +233,9 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                     shape = if (menuLeft) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
                         else RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                    // Set explicitly: with a translucent colour Surface cannot work out the text
+                    // colour, and untinted text (action titles) came out black.
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     shadowElevation = 22.dp,
                 ) {
                     MenuPage(
@@ -255,6 +258,9 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                     shape = if (menuLeft) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
                         else RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                    // Set explicitly: with a translucent colour Surface cannot work out the text
+                    // colour, and untinted text (action titles) came out black.
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     shadowElevation = 22.dp,
                 ) {
                     Row(
@@ -1875,7 +1881,7 @@ private data class MenuAction(
 
 @Composable
 private fun ActionGrid(actions: List<MenuAction>) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         actions.forEachIndexed { index, item ->
             val id = "pause.action.$index"
             // The registry is the ONE source of truth for which row is selected. The tint used
@@ -1888,25 +1894,29 @@ private fun ActionGrid(actions: List<MenuAction>) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .controllerFocusable(id, onConfirm = item.action),
-                shape = RoundedCornerShape(16.dp),
-                color = if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
-                border = BorderStroke(
-                    1.dp,
-                    if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
-                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.34f),
-                ),
+                // Nexus2: plain lines; the selected one takes the game's colour. Text colours are set
+                // explicitly: on a translucent fill Surface cannot pick a content colour, and the
+                // titles came out black on the dark panel.
+                shape = RoundedCornerShape(14.dp),
+                color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
-                Row(Modifier.padding(horizontal = 13.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        item.glyph,
-                        color = item.accent ?: MaterialTheme.colorScheme.primary,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.width(30.dp),
-                    )
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            item.glyph,
+                            color = item.accent ?: MaterialTheme.colorScheme.primary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                         if (item.detail.isNotBlank()) {
                             Text(
                                 item.detail,
