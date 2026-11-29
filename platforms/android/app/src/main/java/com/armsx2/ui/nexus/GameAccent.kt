@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.graphics.drawable.toBitmap
 import coil.imageLoader
 import coil.request.ImageRequest
 import coil.request.SuccessResult
@@ -105,7 +106,7 @@ object GameAccent {
             val drawable = (context.imageLoader.execute(request) as? SuccessResult)?.drawable
             // Not always a BitmapDrawable (animated or vector covers): draw it into a small bitmap then.
             val bitmap = (drawable as? BitmapDrawable)?.bitmap
-                ?: drawable?.let { androidx.core.graphics.drawable.toBitmap(it, 48, 64) }
+                ?: drawable?.toBitmap(48, 64)
                 ?: return null
             withContext(Dispatchers.Default) { fromBitmap(bitmap) }.also { analysed = true }
         } catch (e: kotlinx.coroutines.CancellationException) {
