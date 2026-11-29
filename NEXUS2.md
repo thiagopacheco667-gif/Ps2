@@ -117,3 +117,4 @@ Regra: só a camada visual muda. Motor, opções, valores, chaves de configuraç
 
 - Causa (relatório do sistema no vídeo do dono): SIGSEGV em `libemucore.so` dentro de `NativeApp.getAchievementsJSON`, chamado pela seção de conquistas do Início sem jogo carregado. O núcleo não protege essa chamada sem VM (já documentado em SecondScreen). Não era o áudio novo.
 - Correção só em Kotlin: `AchievementsProgress.liveJson()` é o único caminho para esse JSON e devolve vazio sem jogo rodando/pausado; todas as chamadas passaram por ele. Início usa os últimos valores salvos.
+- Sons de toque v3 (pedido do dono): timbres de kalimba (lâmina de metal) e marimba (madeira), notas curtas e definidas com clique de ataque; cada ação com assinatura própria — aba = uma nota de kalimba, entrar = duas notas subindo, voltar = duas notas de madeira descendo, confirmar = acorde brilhante com batida grave, cursor = tique de madeira, chaves = par subindo/descendo. Música mantida.
