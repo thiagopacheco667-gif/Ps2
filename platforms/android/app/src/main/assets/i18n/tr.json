@@ -351,7 +351,6 @@
  "app.clearCache.done": "%s önbellek verisi temizlendi.",
  "app.clearCache.doneSmall": "Önbellek verisi temizlendi.",
  "app.clearCache.empty": "Önbellek zaten boş.",
- "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
  "app.credits.museumMusic": "Simge Müzesi müziği: \"Another August\", The Cynic Project / cynicmusic.com / pixelsphere.org",
  "app.keyboard.systemIme": "Sistem klavyesini kullan",
  "app.keyboard.systemIme.desc": "Oyun ararken veya yeniden adlandırırken yerleşik klavye yerine telefonunuzun kendi klavyesiyle yazın. Kumandayla oynuyorsanız yerleşik klavye önerilir, çünkü D-pad ile gezinilebilir.",

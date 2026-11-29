@@ -2,11 +2,9 @@
 # (upstream ARMSX2), so a failure here means the same thing it would upstream.
 name: Android APK
 
+# Nexus2: built once per change, on the pull request. The merge does NOT build again: Release APK
+# publishes this same build's APK when the PR is merged (halves the Actions minutes used).
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**/*.md'
   pull_request:
     branches: [main]
   workflow_dispatch:

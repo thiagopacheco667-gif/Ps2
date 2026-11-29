@@ -351,7 +351,6 @@
  "app.clearCache.done": "已清除 %s 的快取資料。",
  "app.clearCache.doneSmall": "已清除快取資料。",
  "app.clearCache.empty": "快取已是空的。",
- "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
  "app.credits.museumMusic": "圖示博物館音樂：《Another August》，The Cynic Project / cynicmusic.com / pixelsphere.org",
  "app.keyboard.systemIme": "使用系統鍵盤",
  "app.keyboard.systemIme.desc": "搜尋或重新命名遊戲時，使用手機本身的鍵盤而非內建鍵盤輸入。若你使用手把遊玩，建議使用內建鍵盤，因為它可以用 D-pad 操作。",

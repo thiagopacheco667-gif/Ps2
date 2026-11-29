@@ -1686,7 +1686,7 @@
  "app.welcomeBack": "Bem-vindo de volta!",
  "app.menuSfx.imported": "Efeito(s) sonoro(s) %d importados.",
  "app.menuSfx.importNone": "Nenhum arquivo correspondente. Nomeie-os como selecionar, voltar, menu, toggle_on, toggle_off, reset ou controle deslizante.",
- "app.credits.music": "Música: \"Nexus Ambient\", feita para o Nexus2 (CC0). Sons da interface: sons originais do Nexus2 (CC0).",
+ "app.credits.music": "Música: \"Nexus Night\", ambiente escura sintetizada para o Nexus2 (CC0). Sons da interface: sons originais do Nexus2 (CC0).",
  "app.credits.museumMusic": "Música do Museu de ícones: \"Another August\" de The Cynic Project / cynicmusic.com / pixelsphere.org",
  "app.credits.sfx": "Sons do menu: sintetizados para o Nexus2, inspirados no clima da interface do PS2, sem amostras (CC0)",
  "app.library.gridNames.desc": "Biblioteca: mostra o nome de cada jogo abaixo da capa na grade.",

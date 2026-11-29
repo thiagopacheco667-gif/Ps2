@@ -30,7 +30,7 @@ App Android de emulação de PS2 ("Nexus2"), fork do ARMSX2 (derivado do PCSX2, 
 - getVPS() = FPS interno do jogo; getFPS() = taxa de VSync.
 
 ## Build e entrega
-- Não há SDK local: compilar só via GitHub Actions (.github/workflows/android-apk.yml, ~35 min). Fluxo: branch → PR → esperar o check → merge (squash) → release-apk.yml publica.
+- Não há SDK local: compilar só via GitHub Actions (.github/workflows/android-apk.yml, ~35 min). Fluxo: branch → PR → esperar o check → merge (squash) → release-apk.yml publica o APK já compilado no PR (o merge não compila de novo, para economizar minutos). Cota grátis de Actions esgotada = run falha em ~50 s sem jobs; volta no dia 1º.
 - Link fixo para o usuário: https://github.com/thiagopacheco667-gif/Ps2/releases/latest/download/Nexus2.apk
 - Assinatura fixa (platforms/android/app/nexus2-debug.keystore) + versionCode crescente: instala como atualização.
 - Erros de compilação: procurar linhas " e: " no log do job.

@@ -91,7 +91,6 @@
  "app.clearCache.done": "Se borraron %s de datos en caché.",
  "app.clearCache.doneSmall": "Datos en caché borrados.",
  "app.clearCache.empty": "La caché ya está vacía.",
- "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
  "app.credits.museumMusic": "Música del Museo de iconos: \"Another August\" de The Cynic Project / cynicmusic.com / pixelsphere.org",
  "app.keyboard.systemIme": "Usar el teclado del sistema",
  "app.keyboard.systemIme.desc": "Escribe con el teclado de tu teléfono en lugar del integrado al buscar o renombrar juegos. Se recomienda el teclado integrado si juegas con mando, porque se puede manejar con el D-pad.",

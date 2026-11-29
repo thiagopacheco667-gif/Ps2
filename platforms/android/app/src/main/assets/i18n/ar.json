@@ -351,7 +351,6 @@
  "app.clearCache.done": "تم مسح %s من البيانات المؤقتة.",
  "app.clearCache.doneSmall": "تم مسح البيانات المؤقتة.",
  "app.clearCache.empty": "ذاكرة التخزين المؤقت فارغة بالفعل.",
- "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
  "app.credits.museumMusic": "موسيقى متحف الأيقونات: \"Another August\" من The Cynic Project / cynicmusic.com / pixelsphere.org",
  "app.keyboard.systemIme": "استخدام لوحة مفاتيح النظام",
  "app.keyboard.systemIme.desc": "الكتابة بلوحة مفاتيح هاتفك بدلاً من اللوحة المدمجة عند البحث عن الألعاب أو إعادة تسميتها. يُنصح باللوحة المدمجة إذا كنت تلعب بذراع، لأنه يمكن التنقل فيها بالأسهم.",
