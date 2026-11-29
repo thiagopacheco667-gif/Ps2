@@ -161,6 +161,11 @@ fun str(key: String): String {
  */
 private val BASE_EN: Map<String, String> = mapOf(
     // --- Nexus2 ---
+    "nexus.drawer.armsSection" to "ARMSX2 (base project)",
+    "nexus.drawer.armsDiscord" to "ARMSX2 Discord",
+    "nexus.drawer.armsGithub" to "ARMSX2 GitHub",
+    "nexus.drawer.armsSite" to "ARMSX2 website",
+    "nexus.drawer.armsNote" to "Channels of the ARMSX2 project, not of Nexus2.",
     "nexus.icons.title" to "PS2 icons",
     "nexus.icons.seeAll" to "See all",
     "nexus.icons.generic" to "Generic",

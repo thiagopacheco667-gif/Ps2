@@ -1,4 +1,9 @@
 {
+ "nexus.drawer.armsSection": "ARMSX2 (projeto base)",
+ "nexus.drawer.armsDiscord": "Discord do ARMSX2",
+ "nexus.drawer.armsGithub": "GitHub do ARMSX2",
+ "nexus.drawer.armsSite": "Site do ARMSX2",
+ "nexus.drawer.armsNote": "Canais do projeto ARMSX2, não do Nexus2.",
  "nexus.icons.title": "Ícones PS2",
  "nexus.icons.seeAll": "Ver todos",
  "nexus.icons.generic": "Genérico",

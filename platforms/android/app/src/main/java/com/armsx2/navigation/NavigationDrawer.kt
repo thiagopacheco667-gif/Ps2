@@ -221,12 +221,17 @@ private fun DrawerContent(selected: AppRoute, onNavigate: (AppRoute) -> Unit, on
     )
     // Link-out rows: they reuse the existing onAction path (like Boot BIOS) rather than a
     // destination, so they leave the drawer via startActivity and close it behind them.
-    val about = listOf(
-        DrawerItem("about.discord", "💬", iconRes = com.armsx2.R.drawable.ic_discord,
+    // Nexus2: these three are the ARMSX2 project's own channels (the engine Nexus2 is built on), not
+    // Nexus2's. Their own section and labels say so; they are the only place in the app that opens them.
+    val armsx2 = listOf(
+        DrawerItem("nexus.drawer.armsDiscord", "💬", iconRes = com.armsx2.R.drawable.ic_discord,
             onAction = { openExternalUrl(context, DiscordUrl); onDismiss() }),
-        DrawerItem("about.github", "🐙", iconRes = com.armsx2.R.drawable.ic_github,
+        DrawerItem("nexus.drawer.armsGithub", "🐙", iconRes = com.armsx2.R.drawable.ic_github,
             onAction = { openExternalUrl(context, GithubUrl); onDismiss() }),
-        DrawerItem("about.website", "🌐", onAction = { openExternalUrl(context, WebsiteUrl); onDismiss() }),
+        DrawerItem("nexus.drawer.armsSite", "🌐", iconRes = com.armsx2.R.drawable.ic_link_out,
+            onAction = { openExternalUrl(context, WebsiteUrl); onDismiss() }),
+    )
+    val about = listOf(
         // In-app release notes. A destination rather than a link-out because the point is to read
         // what changed without leaving for a browser — the GitHub row above is still there for
         // anyone who wants the repo itself.
@@ -273,6 +278,16 @@ private fun DrawerContent(selected: AppRoute, onNavigate: (AppRoute) -> Unit, on
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
         Spacer(Modifier.height(14.dp))
         DrawerSection(str("about.section.header"), about, selected, onNavigate)
+        Spacer(Modifier.height(14.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+        Spacer(Modifier.height(14.dp))
+        DrawerSection(str("nexus.drawer.armsSection"), armsx2, selected, onNavigate)
+        Text(
+            str("nexus.drawer.armsNote"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
         Spacer(Modifier.height(14.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
         Spacer(Modifier.height(14.dp))

@@ -146,12 +146,8 @@ fun TextureOnlineSection(
                     .controllerFocusable("textures.online.browse", RoundedCornerShape(14.dp), onConfirm = open),
             ) { Text(str("textures.browser.open"), fontWeight = FontWeight.SemiBold) }
             Spacer(Modifier.height(4.dp))
-            // Packs are submitted over Discord; there is no public repo to link to.
-            val contact = { uriHandler.openUri(com.armsx2.navigation.DiscordUrl) }
-            TextButton(
-                onClick = contact,
-                modifier = Modifier.controllerFocusable("tex.contribute", onConfirm = contact),
-            ) { Text(str("textures.online.submitDiscord")) }
+            // Nexus2: the submit-on-Discord link went to ARMSX2's Discord; ARMSX2's channels are
+            // reached only from the side menu's ARMSX2 section.
             if (fromCache) {
                 Spacer(Modifier.height(6.dp))
                 Text(
