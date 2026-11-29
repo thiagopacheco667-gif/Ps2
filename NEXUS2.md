@@ -112,3 +112,8 @@ Regra: só a camada visual muda. Motor, opções, valores, chaves de configuraç
 
 - Antes: cada mudança compilava duas vezes (no PR e de novo no `main` após o merge). Agora `android-apk.yml` roda só em PR (e manual); `release-apk.yml` dispara quando o PR é mergeado e publica o APK do último build com sucesso daquele commit do PR. Metade dos minutos por atualização. Publicação manual por run id continua.
 - Motivo: em 29/11 a cota grátis acabou (orçamentos em US$ 0 bloqueiam cobrança; o build falha em ~50 s sem jobs).
+
+## Correção: app fechava ao abrir (29/11)
+
+- Causa (relatório do sistema no vídeo do dono): SIGSEGV em `libemucore.so` dentro de `NativeApp.getAchievementsJSON`, chamado pela seção de conquistas do Início sem jogo carregado. O núcleo não protege essa chamada sem VM (já documentado em SecondScreen). Não era o áudio novo.
+- Correção só em Kotlin: `AchievementsProgress.liveJson()` é o único caminho para esse JSON e devolve vazio sem jogo rodando/pausado; todas as chamadas passaram por ele. Início usa os últimos valores salvos.
