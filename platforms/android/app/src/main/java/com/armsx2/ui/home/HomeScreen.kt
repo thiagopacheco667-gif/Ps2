@@ -252,11 +252,15 @@ fun HomeScreen(
     remember { com.armsx2.memcard.MemcardCovers.load() }
     remember { com.armsx2.memcard.OnlineIcons.init(context) }
     val memcardCoversOn = com.armsx2.memcard.MemcardCovers.enabled.value
+    // Nexus2: the icon row above the library reads the same icons, with or without the covers.
+    remember { LibraryIconStrip.load() }
+    val iconStripOn = LibraryIconStrip.show.value
+    LaunchedEffect(iconStripOn) { com.armsx2.memcard.MemcardCovers.stripActive.value = iconStripOn }
     val emuState = MainActivityRuntime.eState.value
     // A set of online icons downloaded or deleted changes covers too.
     val onlineIcons = com.armsx2.memcard.OnlineIcons.generation.intValue
-    LaunchedEffect(memcardCoversOn, emuState, state.allGames, onlineIcons) {
-        if (memcardCoversOn) com.armsx2.memcard.MemcardCovers.refresh(
+    LaunchedEffect(memcardCoversOn, iconStripOn, emuState, state.allGames, onlineIcons) {
+        if (memcardCoversOn || iconStripOn) com.armsx2.memcard.MemcardCovers.refresh(
             context,
             state.allGames.filter { it.platform == GamePlatform.PS2 }.mapNotNull { g ->
                 g.serial?.takeIf { it.isNotBlank() }?.let { com.armsx2.memcard.MemcardCovers.DiscGame(it, g.uri) }
@@ -371,9 +375,12 @@ fun HomeScreen(
             // Nexus2: Recently Played belongs to Home (HomeDashboard) only. The Library tab no
             // longer shows the row; the history itself (state.recentGames) is untouched.
             val shownRecents = emptyList<GameInfo>()
-            LaunchedEffect(shownRecents) {
-                HomeInputController.setRecents(shownRecents.size) { i ->
-                    shownRecents.getOrNull(i)?.let(openGame)
+            // Nexus2: the PS2 icon row takes that controller zone (between search and the grid):
+            // left/right walks the icons, A opens the game's page.
+            val stripGames = if (iconStripOn && state.initialized) state.visibleGames else emptyList()
+            LaunchedEffect(stripGames) {
+                HomeInputController.setRecents(stripGames.size) { i ->
+                    stripGames.getOrNull(i)?.let(openGame)
                 }
             }
             // Camera-follow: while browsing with a controller (Grid zone), keep the
@@ -398,6 +405,8 @@ fun HomeScreen(
                 if (sel < 0 || state.visibleGames.isEmpty()) return@LaunchedEffect
                 val leading = 1 + // toolbar
                     (if (state.initialized && showSearch && ToolbarPositionPreferences.atBottom.value) 1 else 0) + // search field (own row only with the header at the bottom)
+                    (if (stripGames.isNotEmpty()) 1 else 0) + // Nexus2 icon row
+                    1 + // filters
                     (if (shownRecents.isNotEmpty()) 1 else 0) + // recents section
                     (if (allGamesHeaderShown) 1 else 0) // All Games header
                 val cols = estimatedColumns.coerceAtLeast(1)
@@ -460,17 +469,8 @@ fun HomeScreen(
                     } else null
                 NexusLibraryHeader(
                     title = str("games.section.library"),
-                    subtitle = when {
-                        state.scanning -> str("games.scanningRoms")
-                        // Arcade games only says so where the game count is, so the rest of the
-                        // library is never just missing.
-                        com.armsx2.ArcadeOnly.enabled.value ->
-                            "${str("games.library.arcadeGames")}: ${state.allGames.count(com.armsx2.ArcadeOnly::isArcade)}"
-                        state.initialized -> str("nexus.lib.count")
-                            .replace("{n}", state.visibleGames.size.toString())
-                            .replace("{sort}", str(if (state.sort == HomeSort.RecentlyPlayed) "nexus.lib.sort.recent" else "nexus.lib.sort.title"))
-                        else -> ""
-                    },
+                    // The count and order sit under the filters now; the header only says when a scan runs.
+                    subtitle = if (state.scanning) str("games.scanningRoms") else "",
                     scanning = state.scanning,
                     layout = state.layout,
                     toolbarFocus = if (tb) tbi else -1,
@@ -558,16 +558,39 @@ fun HomeScreen(
 
                 // Nexus2: filter chips (All / Favourites / regions present) and the count line.
                 if (state.initialized) {
+                    if (stripGames.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }, key = "nexus-icons") {
+                            NexusIconStrip(
+                                games = stripGames,
+                                selectedIndex = if (HomeInputController.zone.value == HomeZone.Recents && com.armsx2.ui.common.PadInput.active.value)
+                                    HomeInputController.recentIndex.intValue else -1,
+                                onOpen = openGame,
+                                onSeeAll = { MemcardIconViewerState.open.value = true },
+                            )
+                        }
+                    }
                     item(span = { GridItemSpan(maxLineSpan) }, key = "nexus-filters") {
-                        // The game count moved into the header (one place, not two).
-                        NexusLibraryFilters(
-                            selected = state.filter,
-                            region = state.regionFilter,
-                            regions = state.regions,
-                            regionLabel = { regionLabel(it) },
-                            onSelect = viewModel::setFilter,
-                            onRegion = viewModel::setRegionFilter,
-                        )
+                        Column {
+                            NexusLibraryFilters(
+                                selected = state.filter,
+                                region = state.regionFilter,
+                                regions = state.regions,
+                                regionLabel = { regionLabel(it) },
+                                onSelect = viewModel::setFilter,
+                                onRegion = viewModel::setRegionFilter,
+                            )
+                            // Count and order, under the filters they describe.
+                            Text(
+                                if (com.armsx2.ArcadeOnly.enabled.value)
+                                    "${str("games.library.arcadeGames")}: ${state.allGames.count(com.armsx2.ArcadeOnly::isArcade)}"
+                                else str("nexus.lib.count")
+                                    .replace("{n}", state.visibleGames.size.toString())
+                                    .replace("{sort}", str(if (state.sort == HomeSort.RecentlyPlayed) "nexus.lib.sort.recent" else "nexus.lib.sort.title")),
+                                fontSize = 13.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp, top = 10.dp),
+                            )
+                        }
                     }
                 }
 
@@ -1665,7 +1688,7 @@ private fun LibraryOverflowMenu(
                         )
                         .clip(shape)
                         .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .clickable { group = i },
+                        .clickable { if (group != i) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.TAB); group = i },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -1740,6 +1763,14 @@ private fun LibraryOverflowMenu(
             }
             }
             1 -> {
+                LibraryOverflowItem(
+                    glyph = "◇",
+                    label = str("nexus.icons.option"),
+                    trailing = if (LibraryIconStrip.show.value) str("common.on") else str("common.off"),
+                    iconRes = com.armsx2.R.drawable.ic_nx_card,
+                ) {
+                    closeThen { LibraryIconStrip.set(!LibraryIconStrip.show.value) }
+                }
             LibraryOverflowItem(
                 glyph = if (use3dCovers) "3D" else "2D",
                 label = str("games.overflow.coverStyle"),

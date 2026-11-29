@@ -353,7 +353,6 @@
   "app.clearCache.empty": "Cache sudah kosong.",
   "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
   "app.credits.museumMusic": "Musik Museum Ikon: \"Another August\" oleh The Cynic Project / cynicmusic.com / pixelsphere.org",
-  "app.credits.sfx": "Suara menu: \"Interface SFX Pack 1\" dari obsydianx.itch.io (CC0)",
   "app.keyboard.systemIme": "Pakai keyboard sistem",
   "app.keyboard.systemIme.desc": "Mengetik dengan keyboard ponsel Anda sendiri alih-alih keyboard bawaan saat mencari atau mengganti nama game. Keyboard bawaan disarankan jika Anda bermain dengan controller, karena bisa dinavigasi dengan D-pad.",
   "backend.applyNote": "Perubahan Graphics API / driver berlaku saat renderer berikutnya dimulai.",

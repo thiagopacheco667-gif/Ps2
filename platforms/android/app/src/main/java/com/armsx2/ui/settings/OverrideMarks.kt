@@ -225,7 +225,9 @@ internal fun rowTint(field: String?, fillAlpha: Float = 0.72f, outlineAlpha: Flo
     val base = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = fillAlpha)
     val outline = MaterialTheme.colorScheme.outline.copy(alpha = outlineAlpha)
     val mark = field?.let { OverrideMarks.current().markFor(it) } ?: OverrideMark.None
-    val tint = mark.accent() ?: return RowTint(base, outline)
+    // Nexus2: plain rows have no outline (a flat block); the outline stays for overridden values,
+    // where it carries meaning.
+    val tint = mark.accent() ?: return RowTint(base, outline.copy(alpha = 0f))
     return RowTint(
         container = lerp(base.copy(alpha = 1f), tint, FILL_STRENGTH).copy(alpha = maxOf(fillAlpha, TINTED_MIN_FILL_ALPHA)),
         border = tint.copy(alpha = BORDER_ALPHA),

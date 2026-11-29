@@ -93,7 +93,6 @@
  "app.clearCache.empty": "La cache è già vuota.",
  "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
  "app.credits.museumMusic": "Musica del Museo delle icone: \"Another August\" di The Cynic Project / cynicmusic.com / pixelsphere.org",
- "app.credits.sfx": "Suoni del menu: \"Interface SFX Pack 1\" da obsydianx.itch.io (CC0)",
  "app.keyboard.systemIme": "Usa tastiera di sistema",
  "app.keyboard.systemIme.desc": "Usa la tastiera del telefono invece di quella integrata quando cerchi o rinomini i giochi. La tastiera integrata è consigliata se giochi con un controller, perché si può navigare con il D-pad.",
  "app.language": "Lingua",

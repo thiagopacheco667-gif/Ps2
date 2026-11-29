@@ -786,7 +786,7 @@ fun ToggleRow(
                 // Only A flips it, so Left/Right can move focus past the switch without toggling it.
                 onConfirm = { emit(!value) },
             ),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         color = tint.container,
         border = androidx.compose.foundation.BorderStroke(1.dp, tint.border),
     ) {
@@ -866,7 +866,7 @@ fun IntSliderRow(
                 onLeft = { onChangeSfx((value - 1).coerceAtLeast(min)) },
                 onRight = { onChangeSfx((value + 1).coerceAtMost(max)) },
             ),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         color = tint.container,
         border = androidx.compose.foundation.BorderStroke(1.dp, tint.border),
     ) {
@@ -1153,9 +1153,9 @@ fun SegmentedRow(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(tint.container)
-            .border(1.dp, tint.border, RoundedCornerShape(22.dp))
+            .border(1.dp, tint.border, RoundedCornerShape(16.dp))
             .controllerFocusable(
                 controllerId = "segmented:$label",
                 onConfirm = {
@@ -1246,9 +1246,9 @@ fun SegmentedGridRow(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(tint.container)
-            .border(1.dp, tint.border, RoundedCornerShape(22.dp))
+            .border(1.dp, tint.border, RoundedCornerShape(16.dp))
             .controllerFocusable(
                 controllerId = "segmented-grid:$label",
                 onConfirm = {

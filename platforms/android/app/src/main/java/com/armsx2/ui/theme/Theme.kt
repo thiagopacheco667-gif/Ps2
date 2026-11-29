@@ -145,7 +145,8 @@ object LibraryChromePreferences {
     private const val OpacityKey = "ui.library.opacity"
     private const val BarColorKey = "ui.library.barColor"
 
-    val showSearch = mutableStateOf(false)
+    // Nexus2: on by default (the library header is built around it); Ajustes → App turns it off.
+    val showSearch = mutableStateOf(true)
     val showRecents = mutableStateOf(true)
 
     /** Custom colour for the top BAR itself (the rounded pill every screen's header sits in).
@@ -173,7 +174,7 @@ object LibraryChromePreferences {
     val libraryOpacity = mutableStateOf(100)
 
     fun load() {
-        showSearch.value = MainActivityRuntime.prefs.getBoolean(SearchKey, false)
+        showSearch.value = MainActivityRuntime.prefs.getBoolean(SearchKey, true)
         showRecents.value = MainActivityRuntime.prefs.getBoolean(RecentsKey, true)
         libraryOpacity.value = MainActivityRuntime.prefs.getInt(OpacityKey, 100).coerceIn(20, 100)
         barColor.value = MainActivityRuntime.prefs.getInt(BarColorKey, 0)

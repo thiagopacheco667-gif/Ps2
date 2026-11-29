@@ -161,6 +161,10 @@ fun str(key: String): String {
  */
 private val BASE_EN: Map<String, String> = mapOf(
     // --- Nexus2 ---
+    "nexus.icons.title" to "PS2 icons",
+    "nexus.icons.seeAll" to "See all",
+    "nexus.icons.generic" to "Generic",
+    "nexus.icons.option" to "PS2 icon row",
     "nexus.ingame.restartBadge" to "Restarts the game",
     "nexus.credits.summary.title" to "IN A FEW WORDS",
     "nexus.credits.summary.1" to "Nexus2 is free software. The engine that runs the games comes from ARMSX2, which in turn comes from PCSX2.",
@@ -794,7 +798,7 @@ private val BASE_EN: Map<String, String> = mapOf(
     "app.credits.music" to "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
     "app.credits.museumMusic" to "Icon Museum music: \"Another August\" by The Cynic Project / cynicmusic.com / pixelsphere.org",
     "app.credits.texturesMusic" to "Texture packs music: \"November Snow\" by The Cynic Project / cynicmusic.com / pixelsphere.org (CC0)",
-    "app.credits.sfx" to "Menu sounds: \"Interface SFX Pack 1\" from obsydianx.itch.io (CC0)",
+    "app.credits.sfx" to "Menu sounds: synthesized for Nexus2, inspired by the feel of the PS2 interface, no samples (CC0)",
     "app.language" to "Language",
     "app.language.desc" to "Choose the app language. Applies instantly.",
     "app.language.system" to "System language",

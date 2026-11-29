@@ -164,6 +164,8 @@ fun ArmsTopBar(
             0.114 * android.graphics.Color.blue(it)) / 255.0
         if (lum > 0.6) Color(0xFF101317) else Color.White
     }
+    // Nexus2: an open header on the screen's own background (back button, large title), not the
+    // inherited floating pill. A custom bar colour (Ajustes → App) still paints it as a bar.
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -173,25 +175,24 @@ fun ArmsTopBar(
                 top = if (bottomEdge) 4.dp else topInset + 8.dp,
                 bottom = if (bottomEdge) navBarPadding + 8.dp else 4.dp,
             ),
-        shape = RoundedCornerShape(26.dp),
-        // Custom bar colour when set, otherwise the theme surface (unchanged default).
-        color = com.armsx2.ui.theme.LibraryChromePreferences.barColor.value
-            .takeIf { it != 0 }?.let { Color(it) } ?: MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.38f)),
+        shape = RoundedCornerShape(18.dp),
+        color = customBar?.let { Color(it) }
+            ?: if (bottomEdge) MaterialTheme.colorScheme.surface else Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         tonalElevation = 0.dp,
-        shadowElevation = 5.dp,
+        shadowElevation = 0.dp,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             leading?.invoke()
-            if (leading != null) Spacer(Modifier.width(12.dp))
+            if (leading != null) Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     title,
-                    color = barContentColor ?: MaterialTheme.colorScheme.onSurface,
-                    style = MaterialTheme.typography.titleLarge,
+                    color = barContentColor ?: MaterialTheme.colorScheme.onBackground,
+                    fontSize = 24.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -218,15 +219,15 @@ fun GlassPanel(
     contentPadding: Dp = 16.dp,
     content: @Composable () -> Unit,
 ) {
-    val panelShape = RoundedCornerShape(28.dp)
+    // Nexus2: a flat surface block, no outline or drop shadow.
+    val panelShape = RoundedCornerShape(20.dp)
     val panelColor = MaterialTheme.colorScheme.surface
     Surface(
         modifier = modifier.clip(panelShape),
         shape = panelShape,
         color = panelColor,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.64f)),
-        tonalElevation = 2.dp,
-        shadowElevation = 7.dp,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Box(
             Modifier
@@ -255,7 +256,7 @@ fun RoundAction(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val actionBorder = if (framed || focused || selected) {
+    val actionBorder = if (focused || selected) {
         BorderStroke(
             width = if (focused) 2.dp else 1.dp,
             color = when {
@@ -269,7 +270,7 @@ fun RoundAction(
     }
     val actionColor = when {
         selected -> MaterialTheme.colorScheme.primaryContainer
-        framed -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (subtleFrame) 0.58f else 1f)
+        framed -> MaterialTheme.colorScheme.surface
         else -> Color.Transparent
     }
     Surface(
@@ -290,7 +291,15 @@ fun RoundAction(
         border = actionBorder,
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
+            // Nexus2: the back arrow is drawn with the app's own stroke icon, like every Nexus screen.
+            if (glyph == "←") {
+                androidx.compose.material3.Icon(
+                    androidx.compose.ui.res.painterResource(R.drawable.ic_nx_back),
+                    contentDescription = null,
+                    tint = glyphColor ?: if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+            } else Text(
                 // Empirical nudge. Font metrics alone don't land these glyphs on the optical
                 // centre: arrows and symbols like ← ↺ ⌕ carry no descender, so their ink sits
                 // above the baseline-derived box centre and they read low once the box itself is

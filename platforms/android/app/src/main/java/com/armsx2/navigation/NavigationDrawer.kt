@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.armsx2.runtime.MainActivityRuntime
@@ -304,7 +305,9 @@ private fun DrawerSection(
             controllerId = "drawer.${item.titleKey}",
             title = str(item.titleKey),
             glyph = item.glyph,
-            iconRes = item.iconRes,
+            // Nexus2: the app's own stroke icons in place of emoji, where one fits; brand marks
+            // (trophy, arcade, Discord, GitHub, power) keep theirs.
+            iconRes = item.iconRes ?: nexusDrawerIcon(item.titleKey),
             iconTint = item.iconTint,
             glyphIcon = item.glyphIcon,
             friendsBadge = item.friendsBadge,
@@ -334,13 +337,13 @@ private fun DrawerRow(
     }
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-            .controllerFocusable(controllerId, RoundedCornerShape(18.dp), onConfirm = onClick),
-        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+            .controllerFocusable(controllerId, RoundedCornerShape(14.dp), onConfirm = onClick),
+        shape = RoundedCornerShape(14.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -349,8 +352,12 @@ private fun DrawerRow(
                     com.armsx2.ui.common.GlyphSizedImage(glyph, 22.sp, painterResource(glyphIcon), FontWeight.Bold)
                 }
             } else if (iconRes != null) {
-                Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) {
-                    Icon(painterResource(iconRes), contentDescription = null, tint = iconTint ?: contentColor, modifier = Modifier.size(24.dp))
+                Box(
+                    Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
+                        .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(iconRes), contentDescription = null, tint = iconTint ?: contentColor, modifier = Modifier.size(20.dp))
                 }
             } else if (friendsBadge) {
                 Box(Modifier.width(32.dp)) {
@@ -362,9 +369,29 @@ private fun DrawerRow(
             } else {
                 Text(glyph, color = contentColor, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(32.dp))
             }
-            Text(title, color = contentColor, style = MaterialTheme.typography.titleMedium)
+            Text(title, color = contentColor, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
         }
     }
+}
+
+/** Nexus2 stroke icon for a drawer row, by its title key; null keeps the row's own mark. */
+private fun nexusDrawerIcon(titleKey: String): Int? = when (titleKey) {
+    "games.section.library" -> com.armsx2.R.drawable.ic_nx_games
+    "bios.boot.title" -> com.armsx2.R.drawable.ic_nx_play
+    "action.launchGame" -> com.armsx2.R.drawable.ic_nx_folder
+    "action.settings" -> com.armsx2.R.drawable.ic_nx_settings
+    "games.overflow.setup" -> com.armsx2.R.drawable.ic_nx_folder
+    "setup.step.bios.title" -> com.armsx2.R.drawable.ic_nx_disc
+    "memcard.title" -> com.armsx2.R.drawable.ic_nx_card
+    "savestate.title.loadManage" -> com.armsx2.R.drawable.ic_nx_save
+    "tab.controls" -> com.armsx2.R.drawable.ic_nx_pad
+    "patches.dialog.patchesAndCheats" -> com.armsx2.R.drawable.ic_nx_patch
+    "renderer.section.texturePacks" -> com.armsx2.R.drawable.ic_nx_texture
+    "about.website" -> com.armsx2.R.drawable.ic_link_out
+    "news.title" -> com.armsx2.R.drawable.ic_nx_pulse
+    "about.title" -> com.armsx2.R.drawable.ic_nx_info
+    "bugreport.menu.title" -> com.armsx2.R.drawable.ic_nx_tools
+    else -> null
 }
 
 private fun sameDestination(current: AppRoute, target: AppRoute): Boolean = when (target) {

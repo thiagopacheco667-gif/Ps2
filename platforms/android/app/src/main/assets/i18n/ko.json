@@ -353,7 +353,6 @@
  "app.clearCache.empty": "캐시가 이미 비어 있습니다.",
  "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
  "app.credits.museumMusic": "아이콘 박물관 음악: \"Another August\", The Cynic Project / cynicmusic.com / pixelsphere.org",
- "app.credits.sfx": "메뉴 효과음: obsydianx.itch.io의 \"Interface SFX Pack 1\" (CC0)",
  "app.keyboard.systemIme": "시스템 키보드 사용",
  "app.keyboard.systemIme.desc": "게임을 검색하거나 이름을 바꿀 때 내장 키보드 대신 휴대폰 자체 키보드로 입력합니다. 컨트롤러로 플레이한다면 D-pad로 조작할 수 있는 내장 키보드를 권장합니다.",
  "backend.applyNote": "그래픽 API / 드라이버 변경은 다음 렌더러 시작 시 적용됩니다.",

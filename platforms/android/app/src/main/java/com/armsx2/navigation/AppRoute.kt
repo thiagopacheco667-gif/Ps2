@@ -108,6 +108,8 @@ object UiNavigator {
 
     /** Switch bar section. No sub-menu blip: it is a peer screen, not a level deeper. */
     fun selectTab(tab: MainTab) {
+        // Nexus2: a soft tick for touching a section, as the pad already had.
+        if (route.value != tab.route) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.TAB)
         parents.clear()
         route.value = tab.route
         drawerOpen.value = false
@@ -115,6 +117,8 @@ object UiNavigator {
 
     /** A sub-screen's own back button. */
     fun up() {
+        // Nexus2: the on-screen back button sounds like the pad's B.
+        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.BACK)
         route.value = popParent() ?: AppRoute.Home
     }
 
