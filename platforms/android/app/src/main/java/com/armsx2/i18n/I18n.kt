@@ -798,7 +798,7 @@ private val BASE_EN: Map<String, String> = mapOf(
     "app.credits.music" to "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
     "app.credits.museumMusic" to "Icon Museum music: \"Another August\" by The Cynic Project / cynicmusic.com / pixelsphere.org",
     "app.credits.texturesMusic" to "Texture packs music: \"November Snow\" by The Cynic Project / cynicmusic.com / pixelsphere.org (CC0)",
-    "app.credits.sfx" to "Menu sounds: \"Interface SFX Pack 1\" from obsydianx.itch.io (CC0)",
+    "app.credits.sfx" to "Menu sounds: synthesized for Nexus2, inspired by the feel of the PS2 interface, no samples (CC0)",
     "app.language" to "Language",
     "app.language.desc" to "Choose the app language. Applies instantly.",
     "app.language.system" to "System language",

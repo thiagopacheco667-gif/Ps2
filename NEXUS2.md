@@ -100,3 +100,8 @@ Regra: só a camada visual muda. Motor, opções, valores, chaves de configuraç
 - Ícones: só os originais que o app já lê (`MemcardCovers`): ícone do save nos memory cards, senão o do próprio disco (`DiscIcons`, só leitura), senão o do pacote online se o usuário o baixou pelo Museu. Nada novo é baixado ou inventado; nada é gravado em cards ou discos. Sem ícone: marca de memory card com "Genérico".
 - Antes só rodava com "Capas de cartão de memória" ligado; agora `MemcardCovers.stripActive` faz a varredura também para a faixa, sem trocar as capas.
 - Animação só com a biblioteca aberta e nenhum jogo carregado, e respeita "Movimento dos ícones". Toque/A abre a página do jogo (início do jogo inalterado). "Ver todos" abre o Museu de Ícones. Controle: a faixa usa a zona antes vazia de "Recentes". Liga/desliga em ⋮ → Aparência → Faixa de ícones PS2.
+
+## Sons da interface
+
+- Todos os sons do menu trocados por sons originais sintetizados (`tools/nexus_sfx_synth.py`, sem amostras; nenhum som da Sony): sinos cristalinos, ar e reverberação longa, grave suave — lembram o clima da interface do PS2 sem copiá-la. Mesmos nomes de arquivo em `res/raw`, então pacotes de som personalizados continuam funcionando. `sfx_cursor.wav` (sem uso) removido; crédito "Interface SFX Pack 1" trocado pelo dos sons sintetizados.
+- Toque com som onde antes era mudo: trocar de seção na barra inferior, voltar pelo botão da tela, filtros da biblioteca, grupos do menu ⋮ (novo evento `TAB`) e ferramentas do cabeçalho.

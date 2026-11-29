@@ -54,6 +54,7 @@ object MenuSfx {
         POPUP_OPEN("popup_open", R.raw.sfx_popup_open),   // a dialog/popup appears (hardcore confirm, info)
         POPUP_CLOSE("popup_close", R.raw.sfx_popup_close), // ...and dismisses
         PAGE("page", R.raw.sfx_click),           // the same click as Online Icons turns a page
+        TAB("tab", R.raw.sfx_tab),               // Nexus2: switching a bar section, tab, filter or group
     }
 
     /** On by default — the bundled sounds give the launcher its "personality" out of the box. */

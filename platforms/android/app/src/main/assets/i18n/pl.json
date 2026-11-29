@@ -353,7 +353,6 @@
  "app.clearCache.empty": "Pamięć podręczna jest już pusta.",
  "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
  "app.credits.museumMusic": "Muzyka w Muzeum ikon: \"Another August\" autorstwa The Cynic Project / cynicmusic.com / pixelsphere.org",
- "app.credits.sfx": "Dźwięki menu: „Interface SFX Pack 1” z obsydianx.itch.io (CC0)",
  "app.keyboard.systemIme": "Użyj klawiatury systemowej",
  "app.keyboard.systemIme.desc": "Podczas wyszukiwania lub zmiany nazw gier pisz na klawiaturze telefonu zamiast na wbudowanej. Przy grze na kontrolerze zalecana jest wbudowana klawiatura, bo można się po niej poruszać D-padem.",
  "backend.applyNote": "Zmiany API graficznego / sterownika stosują się przy następnym starcie renderera.",

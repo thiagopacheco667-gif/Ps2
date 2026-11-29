@@ -353,7 +353,6 @@
  "app.clearCache.empty": "Önbellek zaten boş.",
  "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
  "app.credits.museumMusic": "Simge Müzesi müziği: \"Another August\", The Cynic Project / cynicmusic.com / pixelsphere.org",
- "app.credits.sfx": "Menü sesleri: \"Interface SFX Pack 1\", obsydianx.itch.io (CC0)",
  "app.keyboard.systemIme": "Sistem klavyesini kullan",
  "app.keyboard.systemIme.desc": "Oyun ararken veya yeniden adlandırırken yerleşik klavye yerine telefonunuzun kendi klavyesiyle yazın. Kumandayla oynuyorsanız yerleşik klavye önerilir, çünkü D-pad ile gezinilebilir.",
  "backend.applyNote": "Grafik API / sürücü değişiklikleri bir sonraki renderer başlangıcında uygulanır.",

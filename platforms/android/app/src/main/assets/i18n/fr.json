@@ -93,7 +93,6 @@
   "app.clearCache.empty": "Le cache est déjà vide.",
   "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
   "app.credits.museumMusic": "Musique du Musée des icônes : « Another August » de The Cynic Project / cynicmusic.com / pixelsphere.org",
-  "app.credits.sfx": "Sons du menu : « Interface SFX Pack 1 » sur obsydianx.itch.io (CC0)",
   "app.keyboard.systemIme": "Utiliser le clavier système",
   "app.keyboard.systemIme.desc": "Utilise le clavier de votre téléphone au lieu du clavier intégré pour rechercher ou renommer des jeux. Le clavier intégré est recommandé si vous jouez à la manette, car il se parcourt avec le D-pad.",
   "app.language": "Langue",

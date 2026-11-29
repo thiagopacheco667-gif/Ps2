@@ -225,7 +225,7 @@ internal fun NexusToolButton(@DrawableRes icon: Int, description: String, focuse
             .padFocusRing(shape)
             .clip(shape)
             .background(if (focused) colors.primary.copy(alpha = 0.22f) else Color.Transparent)
-            .clickable(onClick = onClick),
+            .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -297,7 +297,8 @@ internal fun NexusLibraryFilters(
     fun Tab(label: String, active: Boolean, onClick: () -> Unit) {
         val shape = RoundedCornerShape(10.dp)
         Column(
-            Modifier.padFocusRing(shape).clip(shape).clickable(onClick = onClick)
+            Modifier.padFocusRing(shape).clip(shape)
+                .clickable { if (!active) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.TAB); onClick() }
                 .padding(start = 10.dp, end = 10.dp, top = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

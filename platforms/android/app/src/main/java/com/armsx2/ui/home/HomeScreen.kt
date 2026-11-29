@@ -1688,7 +1688,7 @@ private fun LibraryOverflowMenu(
                         )
                         .clip(shape)
                         .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .clickable { group = i },
+                        .clickable { if (group != i) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.TAB); group = i },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

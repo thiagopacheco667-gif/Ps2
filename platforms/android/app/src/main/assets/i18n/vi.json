@@ -353,7 +353,6 @@
   "app.clearCache.empty": "Cache đã trống.",
   "app.credits.music": "Music: \"Nexus Ambient\", made for Nexus2 (CC0). UI sounds: original Nexus2 sounds (CC0).",
   "app.credits.museumMusic": "Nhạc Bảo tàng biểu tượng: \"Another August\" của The Cynic Project / cynicmusic.com / pixelsphere.org",
-  "app.credits.sfx": "Âm thanh menu: \"Interface SFX Pack 1\" từ obsydianx.itch.io (CC0)",
   "app.keyboard.systemIme": "Dùng bàn phím hệ thống",
   "app.keyboard.systemIme.desc": "Gõ bằng bàn phím của điện thoại thay cho bàn phím tích hợp khi tìm kiếm hoặc đổi tên game. Nên dùng bàn phím tích hợp nếu bạn chơi bằng tay cầm, vì có thể điều hướng nó bằng D-pad.",
   "backend.applyNote": "Thay đổi Graphics API / driver áp dụng vào lần khởi động renderer tiếp theo.",
