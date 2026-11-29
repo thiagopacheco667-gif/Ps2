@@ -58,6 +58,14 @@ object MemcardCovers {
 
     val enabled = mutableStateOf(false)
 
+    /** Nexus2: the library's icon strip wants the same icons (saves, disc, downloaded set) even
+     *  with Memory Card Covers off. It only reads and draws them; covers stay box art unless
+     *  [enabled]. */
+    val stripActive = mutableStateOf(false)
+
+    /** Either user of the icons is on: scanning and drawing them is needed. */
+    private fun active(): Boolean = enabled.value || stripActive.value
+
     /** Play the icon's animation ("Animated") rather than a still pose ("Still"). Each tile on
      *  screen draws its own frames. */
     val animate = mutableStateOf(true)
@@ -262,13 +270,18 @@ object MemcardCovers {
     fun coverFor(serial: String?): File? =
         if (!enabled.value || serial.isNullOrBlank()) null else bySerial[serial.uppercase()]
 
+    /** Nexus2 icon strip: whether [serial] has an original PS2 icon (save, disc or downloaded set),
+     *  whatever the Memory Card Covers setting. */
+    fun hasIcon(serial: String?): Boolean =
+        active() && !serial.isNullOrBlank() && bySerial.containsKey(serial.uppercase())
+
     class DiscGame(val serial: String, val uri: Uri)
 
     /** Rescan the memcards folder in the background and render covers that are new or changed.
      *  Cheap when nothing changed: it reads directories and save timestamps, and a cover is drawn
      *  once per save version. Then, for [games] with no save, runs [onlinePass] and [discPass]. */
     fun refresh(context: Context, games: List<DiscGame> = emptyList()) {
-        if (!enabled.value) return
+        if (!active()) return
         val app = context.applicationContext
         OnlineIcons.init(app)
         scope.launch {
@@ -302,7 +315,7 @@ object MemcardCovers {
         val srcs = HashMap<String, Source>()
         var complete = true
         for (game in games.distinctBy { it.serial }) {
-            if (!enabled.value) { complete = false; break }
+            if (!active()) { complete = false; break }
             val serial = game.serial.uppercase()
             if (serial in cardCovers) continue
             val hash = OnlineIcons.hashFor(serial)?.takeIf { OnlineIcons.isInstalled(it) } ?: continue
@@ -348,7 +361,7 @@ object MemcardCovers {
             val covers = HashMap(discCovers)
             val srcs = HashMap(discSources)
             for (game in games.distinctBy { it.serial }) {
-                if (!isActive || !enabled.value) break
+                if (!isActive || !active()) break
                 if (MainActivityRuntime.eState.value != EmuState.STOPPED) break
                 val serial = game.serial.uppercase()
                 if (serial in cardCovers || serial in covers) continue

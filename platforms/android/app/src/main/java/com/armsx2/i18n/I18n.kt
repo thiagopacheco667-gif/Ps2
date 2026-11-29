@@ -161,6 +161,10 @@ fun str(key: String): String {
  */
 private val BASE_EN: Map<String, String> = mapOf(
     // --- Nexus2 ---
+    "nexus.icons.title" to "PS2 icons",
+    "nexus.icons.seeAll" to "See all",
+    "nexus.icons.generic" to "Generic",
+    "nexus.icons.option" to "PS2 icon row",
     "nexus.ingame.restartBadge" to "Restarts the game",
     "nexus.credits.summary.title" to "IN A FEW WORDS",
     "nexus.credits.summary.1" to "Nexus2 is free software. The engine that runs the games comes from ARMSX2, which in turn comes from PCSX2.",
