@@ -97,6 +97,12 @@ data class AchievementsUiState(
     val pendingHardcore: Boolean? = null,
     val loading: Boolean = false,
     val error: String? = null,
+    // Nexus2: when [score]/[softcoreScore] were read (0 = live from the running game or unknown).
+    val statsAt: Long = 0,
+    // Nexus2: the "update" button is fetching the profile from the RA web API.
+    val profileLoading: Boolean = false,
+    // Nexus2: the last login attempt found no internet connection.
+    val offline: Boolean = false,
 )
 
 class AchievementsViewModel(application: Application) : AndroidViewModel(application) {
@@ -121,11 +127,66 @@ class AchievementsViewModel(application: Application) : AndroidViewModel(applica
                 real.size,
             )
         }
-        if (snapshot != null) state.value = snapshot.copy(
-            richPresence = runCatching { NativeApp.getRichPresence() }.getOrDefault(""),
-            // Preserve the transient confirm-dialog state across the 3s poll.
-            pendingHardcore = state.value.pendingHardcore,
+        if (snapshot != null && snapshot.loggedIn) {
+            state.value = snapshot.copy(
+                richPresence = runCatching { NativeApp.getRichPresence() }.getOrDefault(""),
+                // Preserve the transient confirm-dialog state across the 3s poll.
+                pendingHardcore = state.value.pendingHardcore,
+                error = state.value.error,
+            )
+            // Keep the real figures for when no game is running (Home, this screen).
+            val prev = com.armsx2.RaSession.stats()
+            if (prev == null || prev.score != snapshot.score || prev.softScore != snapshot.softcoreScore || prev.avatar != snapshot.avatarUrl) {
+                com.armsx2.RaSession.saveStats(snapshot.score, snapshot.softcoreScore, snapshot.avatarUrl)
+            }
+            if (snapshot.userName.isNotBlank()) com.armsx2.RaLibrary.userName = snapshot.userName
+        } else {
+            if (snapshot != null) state.value = snapshot.copy(
+                pendingHardcore = state.value.pendingHardcore,
+                error = state.value.error,
+            )
+            // No game running (the core cannot be asked) or the core reports no user: the session
+            // stored by the core decides. This is what kept a successful login looking failed.
+            scope.launch { applySession() }
+        }
+    }
+
+    /** Nexus2: account state from the stored session + the last real figures. */
+    private suspend fun applySession() {
+        val user = withContext(Dispatchers.IO) { com.armsx2.RaSession.user() }
+        val st = if (user != null) com.armsx2.RaSession.stats() else null
+        state.value = state.value.copy(
+            loggedIn = user != null,
+            userName = user.orEmpty(),
+            avatarUrl = st?.avatar?.takeIf { it.isNotBlank() } ?: user?.let(com.armsx2.RaSession::avatarFor).orEmpty(),
+            score = st?.score ?: -1L,
+            softcoreScore = st?.softScore ?: -1L,
+            statsAt = st?.at ?: 0L,
         )
+    }
+
+    /** Nexus2: the account's totals from the RA web API (needs the player's Web API key). */
+    fun refreshProfile() {
+        val user = state.value.userName
+        if (user.isBlank() || state.value.profileLoading) return
+        scope.launch {
+            if (com.armsx2.RaLibrary.webApiKey.isEmpty()) {
+                state.value = state.value.copy(error = com.armsx2.i18n.I18n.get("nexus.ra.needKey"))
+                return@launch
+            }
+            if (!com.armsx2.RaSession.online(getApplication<Application>())) {
+                state.value = state.value.copy(error = com.armsx2.i18n.I18n.get("nexus.ra.offline"))
+                return@launch
+            }
+            state.value = state.value.copy(profileLoading = true)
+            val p = withContext(Dispatchers.IO) { com.armsx2.RaLibrary.fetchProfile(user) }
+            if (p != null) com.armsx2.RaSession.saveStats(p.first, p.second, p.third)
+            applySession()
+            state.value = state.value.copy(
+                profileLoading = false,
+                error = if (p == null) com.armsx2.i18n.I18n.get("nexus.ra.profileFailed") else null,
+            )
+        }
     }
 
     fun login(userName: String, password: String) {
@@ -134,20 +195,43 @@ class AchievementsViewModel(application: Application) : AndroidViewModel(applica
             return
         }
         scope.launch {
-            state.value = state.value.copy(loading = true, error = null)
+            // Nothing is sent without a connection: say so instead of waiting for a timeout.
+            if (!com.armsx2.RaSession.online(getApplication<Application>())) {
+                state.value = state.value.copy(offline = true, error = com.armsx2.i18n.I18n.get("nexus.ra.offline"))
+                return@launch
+            }
+            state.value = state.value.copy(loading = true, error = null, offline = false)
+            // null = the RetroAchievements server accepted the login (the core waits for its reply
+            // and stores the session it returns); anything else is the server's or client's reason.
             val error = withContext(Dispatchers.IO) { NativeApp.loginAchievements(userName.trim(), password) }
             if (error.isNullOrBlank()) {
+                com.armsx2.RaLibrary.userName = userName.trim()
+                com.armsx2.RaSession.changed()
                 refresh()
+                applySession()
                 state.value = state.value.copy(loading = false)
             } else {
-                state.value = state.value.copy(loading = false, error = error)
+                state.value = state.value.copy(loading = false, error = friendlyLoginError(error))
             }
         }
     }
 
     fun logout() {
         NativeApp.logoutAchievements()
+        com.armsx2.RaSession.clear()
         state.value = AchievementsUiState()
+    }
+
+    /** Nexus2: the core's login error in plain words, keeping its own text for anything else. */
+    private fun friendlyLoginError(raw: String): String {
+        val r = raw.lowercase()
+        val key = when {
+            "invalid" in r || "incorrect" in r || "password" in r || "credentials" in r -> "nexus.ra.err.credentials"
+            "no response" in r || "timeout" in r || "timed out" in r || "network" in r || "resolve" in r || "connect" in r -> "nexus.ra.err.network"
+            else -> null
+        }
+        return if (key != null) com.armsx2.i18n.I18n.get(key)
+        else com.armsx2.i18n.I18n.get("nexus.ra.err.other").replace("{msg}", raw)
     }
 
     // Hardcore toggle is gated behind a confirm dialog (both directions): enabling

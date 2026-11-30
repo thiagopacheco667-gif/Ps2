@@ -154,11 +154,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val count = state.value.visibleGames.size
         if (count == 0) return
         state.value = state.value.copy(selectedIndex = (state.value.selectedIndex + delta).coerceIn(0, count - 1))
+        pickedGame.value = selectedGame()
     }
+
+    /** Nexus2: the game the player last selected in the library (pad or touch), for Home's
+     *  "Identificação do jogo". Null until they pick one; Home then shows the last played. */
+    val pickedGame = androidx.compose.runtime.mutableStateOf<GameInfo?>(null)
 
     fun setSelection(index: Int) {
         if (state.value.visibleGames.isEmpty()) return
         state.value = state.value.copy(selectedIndex = index.coerceIn(state.value.visibleGames.indices))
+        pickedGame.value = selectedGame()
     }
 
     fun selectedGame(): GameInfo? = state.value.visibleGames.getOrNull(state.value.selectedIndex)

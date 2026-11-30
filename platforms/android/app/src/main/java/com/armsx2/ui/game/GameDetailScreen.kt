@@ -213,7 +213,7 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
     }
 }
 
-private fun fileSize(context: Context, uri: Uri): Long? = runCatching {
+internal fun fileSize(context: Context, uri: Uri): Long? = runCatching {
     when (uri.scheme) {
         "content" -> context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
             if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null
@@ -223,7 +223,7 @@ private fun fileSize(context: Context, uri: Uri): Long? = runCatching {
     }
 }.getOrNull()?.takeIf { it > 0 }
 
-private fun formatSize(bytes: Long): String = when {
+internal fun formatSize(bytes: Long): String = when {
     bytes >= 1_073_741_824L -> "%.1f GB".format(bytes / 1_073_741_824.0)
     else -> "%.0f MB".format(bytes / 1_048_576.0)
 }

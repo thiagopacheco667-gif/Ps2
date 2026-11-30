@@ -116,6 +116,18 @@ fun ToolsScreen(onBack: (() -> Unit)? = null, modifier: Modifier = Modifier) {
                     )
                 }
             }
+            // Nexus2: BIOS and library status (moved here from Home, which now identifies games).
+            item(key = "nexus.systemStatus") {
+                Text(
+                    str("nexus.tools.status").uppercase(),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp,
+                    color = colors.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                )
+                com.armsx2.ui.home.SystemStatusSection()
+            }
             groups.forEachIndexed { gi, group ->
                 item(key = group.titleKey) {
                     Text(

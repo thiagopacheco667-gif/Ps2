@@ -125,11 +125,17 @@ fun HomeDashboard(viewModel: HomeViewModel = viewModel()) {
             // Nexus2: RetroAchievements account, progress per game and the latest unlocks.
             if (state.initialized) HomeAchievementsSection(shown, forceEn)
 
-            // Last sessions (from PlayTime's session log), three at most.
-            if (state.initialized) RecentSessions(shown, forceEn)
+            // Nexus2: the last session in one line (the games themselves are already above).
+            if (state.initialized) LastSession(shown, forceEn)
 
-            // Compact and collapsible: technical detail lives in Settings → Diagnostics / Nexus Performance.
-            SystemStatus(state, shown.size)
+            // Nexus2: the selected game's identity (library selection, else the last played).
+            if (state.initialized) {
+                val picked = viewModel.pickedGame.value?.takeIf { p -> shown.any { it.uri == p.uri } }
+                (picked ?: last ?: shown.firstOrNull())?.let { GameIdentity(it, forceEn) }
+            }
+
+            // BIOS and library status live in Sistema e ferramentas; Home only warns.
+            BiosWarning()
 
             // Nexus2: where the emulation comes from, quietly, at the end of Home.
             Column(
@@ -299,14 +305,142 @@ private fun RecentRow(games: List<GameInfo>, forceEn: Boolean) {
     }
 }
 
+/** Nexus2: on Home, only when something needs doing — the BIOS is missing. */
+@Composable
+private fun BiosWarning() {
+    val biosOk = MainActivityRuntime.bios.value?.let { File(it).isFile } == true
+    if (biosOk) return
+    Spacer(Modifier.height(16.dp))
+    NexusRow(
+        str("nexus.home.bios"),
+        value = str("nexus.home.bios.missing"),
+        valueColor = NexusColors.Warn,
+        chevron = true,
+        onClick = { UiNavigator.openFrom(AppRoute.BiosManager()) },
+    )
+}
+
+/** Nexus2: BIOS and library status, shown in Sistema e ferramentas. */
+@Composable
+internal fun SystemStatusSection() {
+    val vm: HomeViewModel = viewModel()
+    val st = vm.state.value
+    val count = st.allGames.count { !com.armsx2.HiddenGames.isHidden(it) && com.armsx2.ArcadeOnly.shows(it) }
+    SystemStatus(st, count, initiallyOpen = true)
+}
+
+/** The last play session in one compact line: game, when, how long, and its real progress. */
+@Composable
+private fun LastSession(games: List<GameInfo>, forceEn: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val sn = remember(PlayTime.revision.value) { PlayTime.sessions().lastOrNull() } ?: return
+    val g = games.firstOrNull { it.serial.equals(sn.serial, ignoreCase = true) }
+    val progress = remember(PlayTime.revision.value, sn.serial) { PlayTime.achievements(sn.serial) }
+    NexusSectionHeader(str("nexus.home.lastSessionTitle"))
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padFocusRing(shape).clip(shape)
+            .background(colors.surface.copy(alpha = 0.82f))
+            .then(if (g != null) Modifier.clickable { UiNavigator.openFrom(AppRoute.GameDetail(g)) } else Modifier)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                g?.displayTitle(forceEn) ?: sn.serial,
+                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(PlayTime.formatLastPlayed(sn.startWall), fontSize = 12.sp, color = colors.onSurfaceVariant, maxLines = 1)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(PlayTime.formatPlayed(sn.seconds).ifEmpty { "<1m" }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
+            if (progress != null) {
+                Text(
+                    str("nexus.home.lastSession.ach").replace("{n}", progress.softcore.toString()).replace("{t}", progress.total.toString()),
+                    fontSize = 12.sp, color = colors.primary,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Nexus2 "Identificação do jogo": what the app really knows about one disc image — the game
+ * database's region code and flag, serial, CRC (identified from the image), container format and
+ * file size. Nothing here is guessed: a value the app cannot establish reads "Não disponível".
+ */
+@Composable
+private fun GameIdentity(game: GameInfo, forceEn: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val na = str("nexus.ingame.notAvailable")
+    val serial = game.serial?.takeIf { it.isNotBlank() }
+    val region = remember(serial) { serial?.let { com.armsx2.gameDbRegionCode(it) } }
+    val crc by produceState<String?>(null, game.uri) { value = com.armsx2.DiscIdentity.resolve(game.uri, serial) }
+    val size by produceState<Long?>(null, game.uri) {
+        value = withContext(Dispatchers.IO) { com.armsx2.ui.game.fileSize(context, game.uri) }
+    }
+    NexusSectionHeader(str("nexus.home.identity"))
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(shape)
+            .background(colors.surface.copy(alpha = 0.86f)).padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            GameCoverArt(game, Modifier.width(76.dp).aspectRatio(0.7f).clip(RoundedCornerShape(10.dp)))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    game.displayTitle(forceEn),
+                    fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold, color = colors.onSurface,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val flag = region?.second?.let { com.armsx2.regionFlagFor(it) }
+                    if (flag != null) Text(flag, fontSize = 18.sp)
+                    NexusChip(region?.first ?: na, accent = if (region != null) colors.secondary else null)
+                    region?.second?.let { Text(it, fontSize = 12.sp, color = colors.onSurfaceVariant) }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        @Composable
+        fun Fact(label: String, value: String, modifier: Modifier) = Column(modifier.padding(vertical = 5.dp)) {
+            Text(label.uppercase(), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, color = colors.onSurfaceVariant)
+            Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Row {
+            Fact(str("nexus.ingame.serial"), serial ?: na, Modifier.weight(1f))
+            Fact("CRC", crc ?: na, Modifier.weight(1f))
+        }
+        Row {
+            Fact(str("nexus.game.format"), game.extension.ifBlank { na }, Modifier.weight(1f))
+            Fact(str("nexus.home.fileSize"), size?.let { com.armsx2.ui.game.formatSize(it) } ?: na, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(10.dp))
+        val bshape = RoundedCornerShape(12.dp)
+        Text(
+            str("nexus.home.identity.open"),
+            modifier = Modifier.fillMaxWidth().padFocusRing(bshape).clip(bshape)
+                .background(colors.primary.copy(alpha = 0.16f))
+                .clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) }
+                .padding(vertical = 11.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.primary,
+        )
+    }
+}
+
 /** One status line (BIOS · games), expandable to the four real figures. */
 @Composable
-private fun SystemStatus(state: HomeUiState, gameCount: Int) {
+private fun SystemStatus(state: HomeUiState, gameCount: Int, initiallyOpen: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val biosPath = MainActivityRuntime.bios.value
     val biosOk = biosPath?.let { File(it).isFile } == true
     val lastScan = runCatching { MainActivityRuntime.prefs.getLong("nexus.library.lastScanAt", 0L) }.getOrDefault(0L)
-    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(initiallyOpen) }
     val attention = !biosOk || state.duplicateCount > 0
     val shape = RoundedCornerShape(14.dp)
     Row(
@@ -387,22 +521,3 @@ private fun OverviewStrip(games: List<GameInfo>) {
     }
 }
 
-/** The last three play sessions: game, how long, when. */
-@Composable
-private fun RecentSessions(games: List<GameInfo>, forceEn: Boolean) {
-    PlayTime.revision.value
-    val list = remember(PlayTime.revision.value) { PlayTime.sessions().takeLast(3).reversed() }
-    if (list.isEmpty()) return
-    NexusSectionHeader(str("nexus.home.activity"))
-    list.forEachIndexed { i, sn ->
-        if (i > 0) NexusDivider()
-        val g = games.firstOrNull { it.serial.equals(sn.serial, ignoreCase = true) }
-        NexusRow(
-            g?.displayTitle(forceEn) ?: sn.serial,
-            description = PlayTime.formatLastPlayed(sn.startWall),
-            value = PlayTime.formatPlayed(sn.seconds).ifEmpty { "<1m" },
-            chevron = g != null,
-            onClick = g?.let { game -> { UiNavigator.openFrom(AppRoute.GameDetail(game)) } },
-        )
-    }
-}

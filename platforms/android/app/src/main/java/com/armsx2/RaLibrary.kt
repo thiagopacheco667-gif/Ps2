@@ -75,6 +75,30 @@ object RaLibrary {
 
     fun configured(): Boolean = webApiKey.isNotEmpty() && userName.isNotEmpty()
 
+    /** Nexus2: forget the signed-in name (logout). The setter above ignores empty values. */
+    fun clearUser() {
+        runCatching { MainActivityRuntime.prefs.edit().remove(KEY_USER).apply() }
+    }
+
+    /**
+     * Nexus2: the account's real totals from the RA web API (API_GetUserProfile), only when the
+     * player has entered their own Web API key. Returns (hardcore points, softcore points, picture
+     * URL), or null on no key / no connection / an error. Blocking: call off the main thread.
+     */
+    fun fetchProfile(user: String): Triple<Long, Long, String>? {
+        val key = webApiKey
+        if (key.isEmpty() || user.isEmpty()) return null
+        val body = get("$API/API_GetUserProfile.php?u=${enc(user)}&y=${enc(key)}") ?: return null
+        return runCatching {
+            val o = org.json.JSONObject(body)
+            if (!o.has("TotalPoints")) return null
+            val pic = o.optString("UserPic").takeIf { it.isNotBlank() }?.let {
+                if (it.startsWith("http")) it else "https://media.retroachievements.org$it"
+            }.orEmpty()
+            Triple(o.optLong("TotalPoints"), o.optLong("TotalSoftcorePoints"), pic)
+        }.getOrNull()
+    }
+
     /** Library paths + serials from the last scan, so a manual sync can run from the RA panel
      *  (which has no game list of its own). */
     @Volatile
