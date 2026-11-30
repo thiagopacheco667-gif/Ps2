@@ -595,7 +595,7 @@ private fun MenuHeader(
     val colors = MaterialTheme.colorScheme
     // The game's frame rate, read ONCE when the menu opens (the game is paused behind it): no
     // polling, nothing running while the menu is up.
-    val fps = remember { runCatching { kr.co.iefriends.pcsx2.NativeApp.getVPS() }.getOrDefault(0f) }
+    val fps = InGameOverlay.fpsAtOpen.floatValue
     // Whether this game has settings of its own (an override file) or runs on the global ones.
     val custom = remember(game?.settingsKey, InGameOverlay.settingsState.value) {
         game?.settingsKey?.let { com.armsx2.config.ConfigStore.loadOverrides(it)?.length() ?: 0 }?.let { it > 0 } == true
@@ -749,7 +749,7 @@ private fun QuickActions(viewModel: EmulationMenuViewModel) {
 @Composable
 private fun PerformanceOverview(settings: com.armsx2.config.Settings) {
     val colors = MaterialTheme.colorScheme
-    val fps = remember { runCatching { kr.co.iefriends.pcsx2.NativeApp.getVPS() }.getOrDefault(0f) }
+    val fps = InGameOverlay.fpsAtOpen.floatValue
     val na = str("nexus.ingame.notAvailable")
     val items = listOf(
         str("nexus.ingame.ov.fps") to (if (fps > 0.5f) "${fps.roundToInt()}" else na),
@@ -1400,35 +1400,7 @@ private fun GraphicsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
 @Composable
 private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMenuViewModel) {
     val settings = state.settings
-    // Nexus2: ANALISAR DESEMPENHO. Closes the menu and measures the game on the same scene
-    // (a private save state) under the current settings and two Nexus2 profiles; the game's own
-    // settings are restored afterwards. Results: Settings → Nexus Performance.
-    val benchContext = androidx.compose.ui.platform.LocalContext.current
     PerformanceOverview(settings)
-    SectionCard(str("bench.run.title")) {
-        Text(
-            str("bench.run.short"),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
-        )
-        // The main action: find this game's best MTVU / blending / resolution and apply it to it.
-        CompactAction(str("bench.run.optimize"), "✦", Modifier.fillMaxWidth()) {
-            viewModel.resume()
-            com.armsx2.perf.NexusBenchmark.startOptimize(benchContext)
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CompactAction(str("bench.run.compare"), "▶", Modifier.weight(1f)) {
-                viewModel.resume()
-                com.armsx2.perf.NexusBenchmark.startCompare(benchContext)
-            }
-            CompactAction(str("bench.run.sustained"), "◷", Modifier.weight(1f)) {
-                viewModel.resume()
-                com.armsx2.perf.NexusBenchmark.startSustained(benchContext)
-            }
-        }
-    }
     MenuSwitchRow(str("perf.autoTune.label"), settings.emuCore.autoTune, description = str("perf.autoTune.description"), field = "autoTune") {
         viewModel.updateSettings { current -> current.copy(emuCore = current.emuCore.copy(autoTune = it)) }
     }

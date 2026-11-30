@@ -188,6 +188,9 @@ object InGameOverlay {
         }
     }
 
+    /** Nexus2: the game's FPS at the moment the in-game menu was opened (0 = not known). */
+    val fpsAtOpen = androidx.compose.runtime.mutableFloatStateOf(0f)
+
     fun open() {
         if (WindowImpl.overlayVisible.value) return
         // getPauseGameSerial() formats as "SLUS-21621 (A422BB13)", but GameInfo.settingsKey — what
@@ -204,6 +207,10 @@ object InGameOverlay {
         settingsState.value = ConfigStore.resolveForDisplay(serial)
         frameLimitOn.value = settingsState.value.frameLimit.frameLimitEnable
         hardcoreOn.value = runCatching { NativeApp.isHardcoreMode() }.getOrDefault(false)
+        // Nexus2: the game's frame rate as it was while playing, read BEFORE the pause — read after
+        // it, the menu showed the paused game's few frames ("6 FPS"). One read, nothing polled.
+        fpsAtOpen.floatValue = if (MainActivityRuntime.eState.value == EmuState.RUNNING)
+            runCatching { NativeApp.getVPS() }.getOrDefault(0f) else 0f
         if (MainActivityRuntime.eState.value != EmuState.STOPPED) MainActivityRuntime.pauseForOverlay()
         com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.MENU_OPEN)
         WindowImpl.overlayVisible.value = true
