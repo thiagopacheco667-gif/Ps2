@@ -57,34 +57,30 @@ private val Hardcore = Color(0xFFFFC94D)
 
 private data class RaAccount(val loggedIn: Boolean, val user: String, val score: Long, val softScore: Long, val avatar: String)
 
-private const val PREF_SCORE = "nexus.ra.lastScore"
-private const val PREF_SOFT = "nexus.ra.lastSoftScore"
-private const val PREF_AVATAR = "nexus.ra.lastAvatar"
-
-/** Reads the signed-in account from the core; when the core has no session yet (app just opened,
- *  no game booted) it falls back to the last values it reported, so the figures never invent. */
+/** The signed-in account: live from the core while a game runs, otherwise the session the core
+ *  stored (achievements.ini) with the last real figures. Never a name left over from a logout. */
 private fun readAccount(): RaAccount {
-    val prefs = MainActivityRuntime.prefs
     val root = runCatching { JSONObject(com.armsx2.AchievementsProgress.liveJson().ifEmpty { "{}" }) }.getOrNull()
-    val live = root?.optBoolean("loggedIn") == true
-    if (live && root != null) {
+    if (root?.optBoolean("loggedIn") == true) {
         val user = root.optString("userName")
         val score = root.optLong("score").coerceAtLeast(0)
         val soft = root.optLong("softcoreScore").coerceAtLeast(0)
         val avatar = root.optString("avatarUrl")
-        runCatching {
-            if (user.isNotBlank()) RaLibrary.userName = user
-            prefs.edit().putLong(PREF_SCORE, score).putLong(PREF_SOFT, soft).putString(PREF_AVATAR, avatar).apply()
+        if (user.isNotBlank()) RaLibrary.userName = user
+        val prev = com.armsx2.RaSession.stats()
+        if (prev == null || prev.score != score || prev.softScore != soft || prev.avatar != avatar) {
+            com.armsx2.RaSession.saveStats(score, soft, avatar)
         }
         return RaAccount(true, user, score, soft, avatar)
     }
-    val user = RaLibrary.userName
+    val user = com.armsx2.RaSession.user() ?: return RaAccount(false, "", -1L, -1L, "")
+    val st = com.armsx2.RaSession.stats()
     return RaAccount(
-        loggedIn = user.isNotBlank(),
+        loggedIn = true,
         user = user,
-        score = runCatching { prefs.getLong(PREF_SCORE, -1L) }.getOrDefault(-1L),
-        softScore = runCatching { prefs.getLong(PREF_SOFT, -1L) }.getOrDefault(-1L),
-        avatar = runCatching { prefs.getString(PREF_AVATAR, "").orEmpty() }.getOrDefault(""),
+        score = st?.score ?: -1L,
+        softScore = st?.softScore ?: -1L,
+        avatar = st?.avatar?.takeIf { it.isNotBlank() } ?: com.armsx2.RaSession.avatarFor(user),
     )
 }
 
@@ -97,7 +93,7 @@ private fun readAccount(): RaAccount {
 @Composable
 internal fun HomeAchievementsSection(games: List<GameInfo>, forceEn: Boolean) {
     PlayTime.revision.value
-    val account by produceState<RaAccount?>(null) { value = withContext(Dispatchers.IO) { readAccount() } }
+    val account by produceState<RaAccount?>(null, com.armsx2.RaSession.revision.intValue) { value = withContext(Dispatchers.IO) { readAccount() } }
     val recent by produceState<List<RaLibrary.RecentUnlock>?>(null) {
         value = withContext(Dispatchers.IO) { runCatching { RaLibrary.recentUnlocks() }.getOrNull() }
     }

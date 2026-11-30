@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -52,6 +53,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.armsx2.i18n.str
@@ -94,16 +96,19 @@ fun AchievementsScreen(onBack: () -> Unit, viewModel: AchievementsViewModel = vi
                                 contentScale = ContentScale.Crop,
                             )
                         }
-                        // Both totals: hardcore points (red) and softcore points (blue).
-                        StatusChip("${state.score} HC", Danger)
-                        StatusChip("${state.softcoreScore} SC")
-                        RoundAction("↻", str("games.card.refresh"), viewModel::refresh)
+                        // Both totals: hardcore points (red) and softcore points (blue). Only real
+                        // figures: unknown (never read) shows nothing here.
+                        if (state.score >= 0) {
+                            StatusChip("${state.score} HC", Danger)
+                            StatusChip("${state.softcoreScore.coerceAtLeast(0)} SC")
+                        }
                     }
                 },
             )
             if (!state.loggedIn) {
                 LoginPanel(state.loading, viewModel::login, Modifier.fillMaxWidth())
             } else {
+                RaAccountCard(state, viewModel)
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val compact = maxWidth < 820.dp
                     if (compact) {
@@ -399,10 +404,6 @@ private fun AchievementAccount(
                     }
                 }
             }
-            TextButton(
-                onClick = viewModel::logout,
-                modifier = Modifier.controllerFocusable("ra.logout", onConfirm = { viewModel.logout() }),
-            ) { Text(str("ra.account.logout")) }
         }
     }
 }
@@ -793,6 +794,78 @@ private fun AchievementRow(item: AchievementItem) {
                 }
                 StatusChip("${item.points} pts", if (item.unlocked) Success else MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+}
+
+/**
+ * Nexus2: the signed-in account at the top — picture, name, the real totals (or "Não disponível"),
+ * where those totals came from, and the two account actions.
+ */
+@Composable
+private fun RaAccountCard(state: AchievementsUiState, viewModel: AchievementsViewModel) {
+    val colors = MaterialTheme.colorScheme
+    val running = com.armsx2.runtime.MainActivityRuntime.eState.value.let {
+        it == com.armsx2.EmuState.RUNNING || it == com.armsx2.EmuState.PAUSED
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(18.dp)).background(colors.surface).padding(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (state.avatarUrl.isNotBlank()) {
+                AsyncImage(state.avatarUrl, null, Modifier.size(56.dp).clip(CircleShape), contentScale = ContentScale.Crop)
+                Spacer(Modifier.width(14.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(state.userName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.onSurface, maxLines = 1)
+                Text(str("nexus.ra.connected"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = com.armsx2.ui.nexus.NexusColors.Ok)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            @Composable
+            fun Figure(value: String, label: String, modifier: Modifier) = Column(
+                modifier.clip(RoundedCornerShape(12.dp)).background(colors.surfaceVariant.copy(alpha = 0.5f)).padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Text(value, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.onSurface, maxLines = 1)
+                Text(label, fontSize = 11.sp, color = colors.onSurfaceVariant, maxLines = 1)
+            }
+            val na = str("nexus.ingame.notAvailable")
+            Figure(if (state.score >= 0) state.score.toString() else na, str("nexus.ra.pointsHc"), Modifier.weight(1f))
+            Figure(if (state.softcoreScore >= 0) state.softcoreScore.toString() else na, str("nexus.ra.pointsSc"), Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            when {
+                running && state.statsAt == 0L -> str("nexus.ra.statsLive")
+                state.statsAt > 0L -> str("nexus.ra.statsAt").replace("{date}", com.armsx2.PlayTime.formatLastPlayed(state.statsAt))
+                else -> str("nexus.ra.statsNone")
+            },
+            fontSize = 12.sp,
+            color = colors.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val update = { viewModel.refreshProfile() }
+            Button(
+                onClick = update,
+                enabled = !state.profileLoading,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.weight(1f).controllerFocusable("ra.profile.update", RoundedCornerShape(14.dp), onConfirm = update),
+            ) {
+                if (state.profileLoading) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(str(if (state.profileLoading) "nexus.ra.loading" else "nexus.ra.update"))
+            }
+            val out = { viewModel.logout() }
+            OutlinedButton(
+                onClick = out,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.weight(1f).controllerFocusable("ra.account.out", RoundedCornerShape(14.dp), onConfirm = out),
+            ) { Text(str("ra.account.logout")) }
         }
     }
 }

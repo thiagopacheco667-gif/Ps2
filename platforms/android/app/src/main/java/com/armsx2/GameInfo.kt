@@ -638,6 +638,14 @@ private fun mapGameDbRegion(raw: String): String? {
     }
 }
 
+/** Nexus2: the game database's own region code for [serial] ("NTSC-U", "NTSC-J", "PAL-E", …) and
+ *  its display label, or null when the serial is not in the database. Never guessed. */
+fun gameDbRegionCode(serial: String): Pair<String, String?>? {
+    val raw = runCatching { kr.co.iefriends.pcsx2.NativeApp.getRegionForSerial(serial) }.getOrNull().orEmpty().trim()
+    if (raw.isEmpty()) return null
+    return raw to mapGameDbRegion(raw)
+}
+
 fun regionForSerial(serial: String): String? = when (serial.take(4).uppercase()) {
     "SLUS", "SCUS", "PBPX", "LSP0" -> "USA"
     "SLES", "SCES", "SLED", "SCED", "SLPN" -> "Europe"
