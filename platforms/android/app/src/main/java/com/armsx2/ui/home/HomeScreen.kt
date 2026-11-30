@@ -445,7 +445,7 @@ fun HomeScreen(
                 // Order = left→right on screen (side menu last: it sits above the options button).
                 HomeInputController.setToolbarActions(
                     listOf(
-                        { viewModel.refresh() },
+                        { viewModel.refresh(chime = true) },
                         { viewModel.toggleLayout() },
                         { overflowMenu = true },
                         onOpenMenu,
@@ -478,7 +478,7 @@ fun HomeScreen(
                     // Search joins the command bar when the header is at the top; at the bottom it
                     // stays its own bar at the top of the list (below).
                     search = searchSlot,
-                    onRefresh = viewModel::refresh,
+                    onRefresh = { viewModel.refresh(chime = true) },
                     onToggleLayout = viewModel::toggleLayout,
                     onOverflow = { overflowMenu = true },
                     onOpenNavigation = onOpenMenu,

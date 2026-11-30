@@ -16,7 +16,7 @@ App Android de emulação de PS2 ("Nexus2"), fork do ARMSX2 (derivado do PCSX2, 
 - Fundo com arte do jogo: ui/nexus/NexusArtBackground.kt. Componentes: ui/nexus/NexusUi.kt.
 - Página do jogo: ui/game/GameDetailScreen.kt. Saves: ui/saves/.
 - Ajustes: ui/settingshub/ (SettingsHomeScreen, SettingsScreen por jogo com herança global/override via config/ConfigStore.kt).
-- Menu no jogo: ui/emulation/EmulationMenuScreen.kt (abas Geral/Vídeo/Emulação/Desempenho/Controles/Sistema).
+- Menu no jogo: ui/emulation/EmulationMenuScreen.kt (abas Desempenho/Gráficos/Compatibilidade/Controles/Sistema + RetroAchievements; ações rápidas no cabeçalho).
 - Medição: perf/NexusBenchmark.kt ("Otimizar este jogo", Comparar, Sustentado), perf/NexusDeviceDefaults.kt, ui/perf/NexusPerformanceScreen.kt.
 - Tempo/sessões/conquistas: PlayTime.kt, AchievementsProgress.kt (ids >= 101000001 são avisos do rc_client, não conquistas), GameCompletion.kt (conclusão manual).
 - Controle virtual: ui/touch/ (sprites res/drawable/pad_*.png gerados por tools/nexus_pad_sprites.py).

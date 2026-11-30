@@ -12,20 +12,21 @@ import com.armsx2.ui.achievements.parseAchievementItems
 import kr.co.iefriends.pcsx2.NativeApp
 
 enum class EmulationMenuTab(val titleKey: String) {
-    // Nexus2 names: Geral, Vídeo, Emulação, Desempenho, Controles, Sistema (+ RetroAchievements).
-    Session("nexus.ingame.general"),
-    Graphics("nexus.ingame.video"),
-    Fixes("nexus.ingame.emulation"),
+    // Nexus2 order: Desempenho, Gráficos, Compatibilidade, Controles, Sistema (+ RetroAchievements).
+    // The old "Geral" tab is gone: its actions (continue, fast-forward, restart, swap disc, close)
+    // sit in the menu header, where every tab can reach them.
     Performance("nexus.ingame.performance"),
+    Graphics("nexus.ingame.graphics"),
+    Fixes("nexus.ingame.compatibility"),
     Controls("nexus.ingame.controls"),
-    Options("nexus.ingame.system"),
+    Options("nexus.ingame.systemTools"),
     Achievements("ra.title"),
     // No Friends tab. It lived at the end of a rail that scrolls, so reaching it meant knowing it
     // was there and then hunting for it — it is a header button with its own overlay instead.
 }
 
 data class EmulationMenuUiState(
-    val tab: EmulationMenuTab = EmulationMenuTab.Session,
+    val tab: EmulationMenuTab = EmulationMenuTab.Performance,
     val saveSlot: Int = 0,
     val settings: Settings = Settings(),
     val rumbleEnabled: Boolean = true,

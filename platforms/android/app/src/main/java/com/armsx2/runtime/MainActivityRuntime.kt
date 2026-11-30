@@ -1273,6 +1273,7 @@ open class MainActivityRuntime : ComponentActivity() {
                 pendingLaunch.value = uri to info
                 return
             }
+            com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.LAUNCH)
             currentGame.value = info
             launchedExternally = external
             // Arm a one-shot auto-load of the autosave state for this boot (fired by
@@ -2777,6 +2778,7 @@ open class MainActivityRuntime : ComponentActivity() {
         com.armsx2.LibraryMusic.load()
         com.armsx2.PauseMusic.load()
         com.armsx2.MenuSfx.load(applicationContext)
+        com.armsx2.MenuSfx.playBoot()
         com.armsx2.ControllerSkinStore.load(applicationContext)
         // Low-battery / high-temperature banners. Registers for the sticky battery broadcast, so
         // there is no polling; the toggle lives in App settings.
