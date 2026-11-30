@@ -137,3 +137,8 @@ Regra: só a camada visual muda. Motor, opções, valores, chaves de configuraç
 - Estados: desconectado (formulário), entrando, conectado (cartão com avatar, nome, pontos HC/SC, origem dos números, Atualizar, Sair), erro (usuário/senha, sem resposta, outro com a mensagem do servidor), sem conexão (checado antes de enviar).
 - Início: "Atividade recente" removida (repetia os jogos). Entrou "Última sessão" (uma linha: jogo, data, duração, conquistas se registradas). "Sistema pronto" virou "Identificação do jogo": segue o jogo selecionado em Jogos (senão o último jogado), com capa, nome, código de região do banco de jogos (NTSC-U/NTSC-J/PAL…) e bandeira, serial, CRC (identificado da imagem), formato, tamanho e "Consultar informações do jogo". Número de discos e idioma não entram: o app não tem esses dados com segurança.
 - BIOS e estado da biblioteca foram para Sistema e ferramentas (Ferramentas). No Início só aparece aviso se faltar a BIOS.
+
+## Menu do jogo: sem Otimizar/Comparar/Sustentado; FPS correto (30/11)
+
+- Pedido do dono: remover os botões "Otimizar este jogo", "Comparar" e "Sustentado" do Desempenho. Verificado antes: só esses botões chamavam `NexusBenchmark.start*`; nada do núcleo, drivers, `NexusDeviceDefaults` ou do ajuste automático depende deles. Mantidos: o código do NexusBenchmark, a recuperação se o app fechar no meio de um teste (`recoverIfInterrupted`) e o "Desfazer" em Nexus Performance, para otimizações já aplicadas.
+- O "FPS do jogo" no topo e no cabeçalho mostrava ~6 porque era lido depois de pausar. Agora é lido em `InGameOverlay.open()` um instante antes da pausa (uma leitura, sem atualização contínua).
