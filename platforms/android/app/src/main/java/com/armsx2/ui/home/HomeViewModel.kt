@@ -105,7 +105,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun refresh() {
+    /** [chime]: the player asked for this refresh (toolbar), so its end gets the "loaded" sound. */
+    fun refresh(chime: Boolean = false) {
         if (directories.isEmpty() || scanJob?.isActive == true) return
         scanJob = scope.launch {
             val initialScan = pendingInitialScan && state.value.allGames.isEmpty()
@@ -121,8 +122,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     state.value.copy(allGames = games, scanning = false, initialized = true),
                 )
                 com.armsx2.RaLibrary.onLibraryLoaded(games)
+                if (chime) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.LOADED)
             }.onFailure { failure ->
                 pendingInitialScan = false
+                com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.WARN)
                 state.value = state.value.copy(
                     scanning = false,
                     initialized = true,

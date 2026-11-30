@@ -52,6 +52,7 @@ fun LastCrashDialog() {
     val file = crash ?: return
     if (dismissed) return
     val text = remember(file) { runCatching { file.readText().take(6000) }.getOrDefault("") }
+    androidx.compose.runtime.LaunchedEffect(file) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.WARN) }
     fun close() {
         dismissed = true
         runCatching { MainActivityRuntime.prefs.edit().putLong(PREF_SEEN, file.lastModified()).apply() }

@@ -956,6 +956,19 @@ fun AppTab() {
                 valueFormatter = { "$it%" },
                 onChange = { com.armsx2.MenuSfx.setVolume(it) },
             )
+            // Nexus2: the startup sound on its own switch, and a way to hear the set before choosing.
+            ToggleRow(
+                label = str("nexus.audio.boot"),
+                value = com.armsx2.MenuSfx.bootEnabled.value,
+                description = str("nexus.audio.boot.desc"),
+                onChange = { com.armsx2.MenuSfx.setBoot(it) },
+            )
+            val previewScope = rememberCoroutineScope()
+            val preview = { com.armsx2.MenuSfx.preview(previewScope) }
+            OutlinedButton(
+                onClick = preview,
+                modifier = Modifier.padding(top = 4.dp).controllerFocusable("app.menuSfx.preview", onConfirm = preview),
+            ) { Text(str("nexus.audio.preview")) }
             val sfxPicker = rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenDocumentTree()
             ) { uri ->

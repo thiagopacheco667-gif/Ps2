@@ -11,6 +11,7 @@ import androidx.core.content.edit
 import androidx.documentfile.provider.DocumentFile
 import com.armsx2.runtime.MainActivityRuntime
 import java.io.File
+import kotlinx.coroutines.launch
 
 /**
  * UI sound effects for the library/menu — the "console dashboard" blips (select, back, toggle…).
@@ -55,7 +56,47 @@ object MenuSfx {
         POPUP_CLOSE("popup_close", R.raw.sfx_popup_close), // ...and dismisses
         PAGE("page", R.raw.sfx_click),           // the same click as Online Icons turns a page
         TAB("tab", R.raw.sfx_tab),               // Nexus2: switching a bar section, tab, filter or group
+        BOOT("boot", R.raw.sfx_boot),            // Nexus2: once per app start, when the library is up
+        LAUNCH("launch", R.raw.sfx_launch),      // Nexus2: a game is being started
+        LOADED("loaded", R.raw.sfx_loaded),      // Nexus2: the library finished loading its games
+        NOTIFY("notify", R.raw.sfx_notify),      // Nexus2: a notice for the player
+        WARN("warn", R.raw.sfx_warn),            // Nexus2: a warning or an error
     }
+
+    /** Nexus2: the startup sound, separately switchable (Ajustes › Áudio). */
+    private const val BootKey = "ui.menuSfx.boot"
+    val bootEnabled = mutableStateOf(true)
+    private var bootPlayed = false
+    private var bootPending = false
+
+    fun setBoot(value: Boolean) {
+        bootEnabled.value = value
+        MainActivityRuntime.prefs.edit { putBoolean(BootKey, value) }
+    }
+
+    /** Once per process: the samples load asynchronously, so the first call may arrive before the
+     *  startup clip is ready — then it plays as soon as it is (see the load listener). */
+    fun playBoot() {
+        if (bootPlayed || !enabled.value || !bootEnabled.value) return
+        bootPlayed = true
+        if (pool != null && sampleIds[Event.BOOT] != null && loadedIds.contains(sampleIds[Event.BOOT])) play(Event.BOOT)
+        else bootPending = true
+    }
+
+    /** Settings preview: every event once, in a row, at the current volume. */
+    fun preview(scope: kotlinx.coroutines.CoroutineScope) {
+        if (!enabled.value) return
+        scope.launch {
+            for (ev in listOf(Event.NAV, Event.TAB, Event.SELECT, Event.SUBMENU, Event.BACK, Event.TOGGLE_ON,
+                Event.TOGGLE_OFF, Event.POPUP_OPEN, Event.NOTIFY, Event.WARN, Event.LOADED, Event.MENU_OPEN, Event.LAUNCH)) {
+                play(ev)
+                kotlinx.coroutines.delay(if (ev == Event.MENU_OPEN) 1400L else 650L)
+            }
+        }
+    }
+
+    /** Sample ids that have finished decoding; SoundPool cannot play one before that. */
+    private val loadedIds = java.util.Collections.synchronizedSet(HashSet<Int>())
 
     /** On by default — the bundled sounds give the launcher its "personality" out of the box. */
     val enabled = mutableStateOf(true)
@@ -92,6 +133,7 @@ object MenuSfx {
         enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
         volumePercent.value = MainActivityRuntime.prefs.getInt(VolumeKey, DefaultVolumePercent)
         packName.value = MainActivityRuntime.prefs.getString(PackNameKey, null)
+        bootEnabled.value = MainActivityRuntime.prefs.getBoolean(BootKey, true)
         if (enabled.value) rebuildPool(context)
     }
 
@@ -151,6 +193,8 @@ object MenuSfx {
      *  callback. Throttled per event so a fast slider drag ticks rather than buzzes. */
     fun play(event: Event) {
         if (!enabled.value) return
+        // Interface sounds follow the phone: silent or vibrate mode means none.
+        if (audioManager?.ringerMode?.let { it != android.media.AudioManager.RINGER_MODE_NORMAL } == true) return
         val p = pool ?: return
         val now = SystemClock.uptimeMillis()
         // NAV and SLIDER fire on every highlight move / value step — a longer floor keeps a fast
@@ -175,8 +219,11 @@ object MenuSfx {
         return Event.entries.firstOrNull { it.fileName == base }
     }
 
+    private var audioManager: android.media.AudioManager? = null
+
     private fun rebuildPool(context: Context) {
         releasePool()
+        audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
         val sp = SoundPool.Builder()
             .setMaxStreams(6)
             .setAudioAttributes(
@@ -186,6 +233,15 @@ object MenuSfx {
                     .build()
             )
             .build()
+        sp.setOnLoadCompleteListener { p, id, status ->
+            if (status != 0) return@setOnLoadCompleteListener
+            loadedIds.add(id)
+            if (bootPending && id == sampleIds[Event.BOOT]) {
+                bootPending = false
+                val g = gain()
+                runCatching { p.play(id, g, g, 1, 0, 1f) }
+            }
+        }
         Event.entries.forEach { ev ->
             runCatching {
                 val custom = clipFile(context, ev)
@@ -203,6 +259,7 @@ object MenuSfx {
     private fun releasePool() {
         sampleIds.clear()
         altSampleIds.clear()
+        loadedIds.clear()
         lastPlayMs.clear()
         pool?.let { runCatching { it.release() } }
         pool = null

@@ -60,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
@@ -276,7 +277,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                             onResume = closeMenu,
                         )
                         Box(
-                            Modifier.width(100.dp).fillMaxHeight()
+                            Modifier.width(108.dp).fillMaxHeight()
                                 .background(MaterialTheme.colorScheme.background.copy(alpha = 0.55f)),
                         ) {
                             MenuRail(state.tab, viewModel::selectTab)
@@ -399,7 +400,7 @@ private fun MenuPage(
                 .padding(bottom = 18.dp),
         ) {
             if (compact) CompactMenuTabs(state.tab, viewModel::selectTab)
-            MenuHeader(compact, state.hardcore, state.richPresence, state.gameCRC, onOpenFriends, onResume)
+            MenuHeader(compact, state.hardcore, state.richPresence, state.gameCRC, onOpenFriends, onResume, viewModel)
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
@@ -409,7 +410,6 @@ private fun MenuPage(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 when (state.tab) {
-                    EmulationMenuTab.Session -> SessionPane(state, viewModel)
                     EmulationMenuTab.Graphics -> GraphicsPane(state, viewModel)
                     // The full Fixes settings tab, live-applying via InGameOverlay's
                     // shared Settings state (same as the rest of the overlay); its
@@ -417,7 +417,8 @@ private fun MenuPage(
                     // content-pane nav drives them for free.
                     EmulationMenuTab.Fixes -> {
                         CompatibilitySection(state, viewModel)
-                        com.armsx2.ui.settings.CollapsibleSection(str("nexus.ingame.advancedFixes"), initiallyExpanded = false) {
+                        MenuGroup(str("tab.recompiler")) { RecompilerSection(state, viewModel) }
+                        MenuGroup(str("nexus.ingame.advancedFixes")) {
                             com.armsx2.ui.settings.FixesTab(InGameOverlay.settingsState)
                         }
                     }
@@ -481,7 +482,7 @@ private fun MenuRailTab(tab: EmulationMenuTab, active: Boolean, onSelect: (Emula
     // Nexus2: icon AND name; the selected tab gets the game's colour: a short bar on top and a fill.
     Surface(
         onClick = { onSelect(tab) },
-        modifier = Modifier.width(84.dp).bringIntoViewRequester(bring).semantics { contentDescription = label },
+        modifier = Modifier.width(94.dp).bringIntoViewRequester(bring).semantics { contentDescription = label },
         shape = RoundedCornerShape(14.dp),
         color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
     ) {
@@ -562,7 +563,6 @@ private fun MenuTab(tab: EmulationMenuTab, active: Boolean, onSelect: (Emulation
 // a distinct "open" glyph so there aren't two gears.
 /** Nexus2: one stroke icon per tab (the emoji glyphs differed by device font). */
 private fun tabIcon(tab: EmulationMenuTab): Int = when (tab) {
-    EmulationMenuTab.Session -> com.armsx2.R.drawable.ic_nx_play
     EmulationMenuTab.Graphics -> com.armsx2.R.drawable.ic_nx_texture
     EmulationMenuTab.Fixes -> com.armsx2.R.drawable.ic_nx_pulse
     EmulationMenuTab.Performance -> com.armsx2.R.drawable.ic_nx_gauge
@@ -573,7 +573,6 @@ private fun tabIcon(tab: EmulationMenuTab): Int = when (tab) {
 
 @Suppress("unused")
 private fun tabGlyph(tab: EmulationMenuTab): String = when (tab) {
-    EmulationMenuTab.Session -> "☰"
     EmulationMenuTab.Graphics -> "🖥️"
     EmulationMenuTab.Fixes -> "🔧"
     EmulationMenuTab.Performance -> "⚡"
@@ -590,132 +589,226 @@ private fun MenuHeader(
     gameCRC: String,
     onOpenFriends: () -> Unit,
     onResume: () -> Unit,
+    viewModel: EmulationMenuViewModel,
 ) {
     val game = MainActivityRuntime.currentGame.value
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (game != null) {
-            GameCoverArt(game, Modifier.width(if (compact) 38.dp else 44.dp).height(if (compact) 52.dp else 60.dp))
-            Spacer(Modifier.width(11.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    val colors = MaterialTheme.colorScheme
+    // The game's frame rate, read ONCE when the menu opens (the game is paused behind it): no
+    // polling, nothing running while the menu is up.
+    val fps = remember { runCatching { kr.co.iefriends.pcsx2.NativeApp.getVPS() }.getOrDefault(0f) }
+    // Whether this game has settings of its own (an override file) or runs on the global ones.
+    val custom = remember(game?.settingsKey, InGameOverlay.settingsState.value) {
+        game?.settingsKey?.let { com.armsx2.config.ConfigStore.loadOverrides(it)?.length() ?: 0 }?.let { it > 0 } == true
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (game != null) {
+                GameCoverArt(
+                    game,
+                    Modifier.width(if (compact) 40.dp else 46.dp).height(if (compact) 54.dp else 62.dp)
+                        .clip(RoundedCornerShape(8.dp)),
+                )
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(Modifier.weight(1f)) {
                 Text(
-                    game?.title ?: "PlayStation 2",
-                    style = MaterialTheme.typography.titleMedium,
+                    "NEXUS2",
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f, fill = false),
+                    letterSpacing = 2.sp,
+                    color = colors.primary,
                 )
-                if (hardcore) {
-                    Spacer(Modifier.width(8.dp))
-                    HardcoreBadge()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        game?.title ?: "PlayStation 2",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = colors.onSurface,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (hardcore) {
+                        Spacer(Modifier.width(8.dp))
+                        HardcoreBadge()
+                    }
                 }
-                // File-type chip after the HC badge (ISO / CHD / …), mirroring the library
-                // list view so the pause/RA header shows the same at-a-glance file info.
-                game?.let { g ->
-                    Spacer(Modifier.width(6.dp))
-                    com.armsx2.ui.common.StatusChip(g.extension.ifBlank { g.platform.key.uppercase() })
-                }
-            }
-            // Serial and CRC together: a PNACH is named <SERIAL>_<CRC>.pnach, so the two values
-            // needed to name one should not live on separate screens.
-            //
-            // The live VM CRC is preferred but cannot be relied on: for ISO boots the core hands
-            // ELFLoadingOnCPUThread an empty path, so UpdateELFInfo takes its failure branch and
-            // leaves s_current_crc at 0 — the emulog shows the loader computing the real CRC and
-            // the VM then reporting 00000000. When that happens, identify the image instead, which
-            // is the same path the Info tab and the library's long-press sheet already take.
-            // Nexus2: serial/CRC and rich presence moved to Sistema › game info; the header only
-            // says which game this is and whether it has its own settings.
-            val custom = androidx.compose.runtime.remember(game?.settingsKey, InGameOverlay.settingsState.value) {
-                game?.settingsKey?.let { com.armsx2.config.ConfigStore.loadOverrides(it)?.length() ?: 0 }?.let { it > 0 } == true
-            }
-            if (custom) {
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    str("nexus.ingame.customSettings"),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HeaderChip(
+                        str(if (custom) "nexus.ingame.profileCustom" else "nexus.ingame.profileGlobal"),
+                        highlight = custom,
+                    )
+                    if (fps > 0.5f) HeaderChip("${fps.roundToInt()} FPS", highlight = false)
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            com.armsx2.ui.common.LibraryStatusCluster(Modifier.align(Alignment.CenterVertically))
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                onClick = onResume,
+                modifier = Modifier.controllerFocusable("menu.resume", RoundedCornerShape(12.dp), onConfirm = onResume),
+                shape = RoundedCornerShape(12.dp),
+                color = colors.primary,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    androidx.compose.material3.Icon(
+                        androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_play),
+                        contentDescription = null,
+                        tint = colors.onPrimary,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(str("action.resume"), color = colors.onPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                }
+            }
+            // Friends (and remote play hosting), always reachable from the header.
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                onClick = onOpenFriends,
+                modifier = Modifier.controllerFocusable("menu.friends", RoundedCornerShape(14.dp), onConfirm = onOpenFriends),
+                shape = RoundedCornerShape(12.dp),
+                color = colors.surfaceVariant.copy(alpha = 0.7f),
+            ) {
+                Box(Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
+                    com.armsx2.ui.friends.FriendsGlyphWithBadge(color = colors.onSurface, glyphSize = 19.sp)
+                }
             }
         }
+        Spacer(Modifier.height(12.dp))
+        QuickActions(viewModel)
+    }
+}
 
-        Spacer(Modifier.width(8.dp))
-        com.armsx2.ui.common.LibraryStatusCluster(
-            Modifier.align(Alignment.CenterVertically),
-        )
+@Composable
+private fun HeaderChip(text: String, highlight: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text,
+        modifier = Modifier.clip(RoundedCornerShape(7.dp))
+            .background(if (highlight) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant.copy(alpha = 0.6f))
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = if (highlight) colors.primary else colors.onSurfaceVariant,
+        maxLines = 1,
+    )
+}
 
-        // Nexus2: Continue, the one action everyone opens this menu to come back from, in the game's
-        // colour. Same call as Geral › Continuar.
-        Spacer(Modifier.width(8.dp))
-        Surface(
-            onClick = onResume,
-            modifier = Modifier.controllerFocusable("menu.resume", RoundedCornerShape(12.dp), onConfirm = onResume),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primary,
-        ) {
-            Text(
-                str("action.resume"),
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                color = MaterialTheme.colorScheme.onPrimary,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                maxLines = 1,
-            )
-        }
-
-        // Friends, in the header where it is always visible, with the online count on it. Shown
-        // even where Discord is not available: remote play hosting lives behind it too, and
-        // hosting does not need Discord. The Discord parts inside hide themselves there.
-        Spacer(Modifier.width(8.dp))
-        Surface(
-            onClick = onOpenFriends,
-            modifier = Modifier.controllerFocusable(
-                "menu.friends",
-                RoundedCornerShape(14.dp),
-                onConfirm = onOpenFriends,
-            ),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-        ) {
-            Box(Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
-                com.armsx2.ui.friends.FriendsGlyphWithBadge(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    glyphSize = 19.sp,
-                )
+/**
+ * Nexus2: what the old "Geral" tab held (fast-forward, restart, swap disc, close, and the arcade
+ * buttons when an arcade game runs), as one row of quick actions under the header. Same calls.
+ */
+@Composable
+private fun QuickActions(viewModel: EmulationMenuViewModel) {
+    val ff = MainActivityRuntime.fastForwardToggleActive
+    val actions = listOf(
+        MenuAction(str("action.fastForward"), "", "⏩", if (ff) Success else null) {
+            MainActivityRuntime.instance?.toggleFastForward(); viewModel.resume()
+        },
+        MenuAction(str("memcard.restart"), "", "↻", null, MainActivityRuntime::restart),
+        MenuAction(str("action.swapDisc"), "", "⏏", null, MainActivityRuntime::promptSwapDisc),
+    ) + arcadeActions(viewModel) + listOf(
+        MenuAction(str("action.close"), "", "■", Danger) { MainActivityRuntime.closeGame() },
+    )
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        actions.forEachIndexed { index, item ->
+            val id = "pause.action.$index"
+            val active = com.armsx2.ui.settings.SettingsControllerNav.isSelected(id)
+            Surface(
+                onClick = item.action,
+                modifier = Modifier.controllerFocusable(id, RoundedCornerShape(11.dp), onConfirm = item.action),
+                shape = RoundedCornerShape(11.dp),
+                color = if (active) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                ) {
+                    Text(item.glyph, color = item.accent ?: MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(item.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
             }
         }
     }
 }
 
+/**
+ * Nexus2: the top of Desempenho — what the game is doing right now, in three numbers. All read
+ * when the menu opens; nothing refreshes while it stays open.
+ */
 @Composable
-private fun SessionPane(state: EmulationMenuUiState, viewModel: EmulationMenuViewModel) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val gsDumpQueued = str("gsdump.quick.queued")
-    ActionGrid(
-        actions = listOf(
-            MenuAction(str("action.resume"), str("action.play"), "▶", Success, viewModel::resume),
-            MenuAction(
-                str("action.fastForward"),
-                if (MainActivityRuntime.fastForwardToggleActive) str("action.fastForward.on") else str("action.fastForward.detail"),
-                "⏩",
-                if (MainActivityRuntime.fastForwardToggleActive) Success else null,
-            ) { MainActivityRuntime.instance?.toggleFastForward(); viewModel.resume() },
-            MenuAction(str("memcard.restart"), str("action.reset"), "↻", null, MainActivityRuntime::restart),
-            MenuAction(str("action.swapDisc"), str("action.swapDisc.detail"), "⏏", null, MainActivityRuntime::promptSwapDisc),
-        ) + arcadeActions(viewModel) + listOf(
-            MenuAction(str("action.close"), MainActivityRuntime.currentGame.value?.title.orEmpty(), "■", Danger) {
-                MainActivityRuntime.closeGame()
-            },
-        ),
+private fun PerformanceOverview(settings: com.armsx2.config.Settings) {
+    val colors = MaterialTheme.colorScheme
+    val fps = remember { runCatching { kr.co.iefriends.pcsx2.NativeApp.getVPS() }.getOrDefault(0f) }
+    val na = str("nexus.ingame.notAvailable")
+    val items = listOf(
+        str("nexus.ingame.ov.fps") to (if (fps > 0.5f) "${fps.roundToInt()}" else na),
+        str("nexus.ingame.ov.speed") to (if (settings.frameLimit.frameLimitEnable) "${settings.frameLimit.nominalSpeedPercent}%" else str("setup.toggle.off")),
+        str("nexus.ingame.ov.res") to (com.armsx2.ui.settings.UPSCALE_OPTIONS.firstOrNull { it.value == settings.output.upscaleFloat }?.label
+            ?: "${(settings.output.upscaleFloat * 100f).roundToInt()}%"),
     )
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEach { (label, value) ->
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                    .background(colors.surfaceVariant.copy(alpha = 0.45f))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            ) {
+                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label, fontSize = 11.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
 
+/**
+ * Nexus2: a group of settings that opens and closes — the technical ones live in these so the
+ * page shows the common choices first. Same rows inside, same calls; only the wrapper is new.
+ */
+@Composable
+private fun MenuGroup(title: String, initiallyExpanded: Boolean = false, content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    var expanded by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
+    val toggle = {
+        expanded = !expanded
+        com.armsx2.MenuSfx.play(if (expanded) com.armsx2.MenuSfx.Event.TOGGLE_ON else com.armsx2.MenuSfx.Event.TOGGLE_OFF)
+    }
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier.fillMaxWidth().clip(shape).background(colors.surfaceVariant.copy(alpha = 0.28f)),
+    ) {
+        Row(
+            Modifier.fillMaxWidth()
+                .controllerFocusable("group.$title", shape, onConfirm = toggle)
+                .clickable(onClick = toggle)
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_chevron),
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+                modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = if (expanded) 90f else 0f },
+            )
+        }
+        if (expanded) {
+            Column(
+                Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) { content() }
+        }
+    }
 }
 
 /** Nexus2: pause-button and quick-menu placement (was in Geral; it is a controls matter). */
@@ -934,8 +1027,6 @@ private fun CompatibilitySection(state: EmulationMenuUiState, viewModel: Emulati
 /** Nexus2: serial / CRC / format, GS dump and problem report. */
 @Composable
 private fun NexusGameInfoSection(state: EmulationMenuUiState, viewModel: EmulationMenuViewModel) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val gsDumpQueued = str("gsdump.quick.queued")
     val game = MainActivityRuntime.currentGame.value
     SectionCard(str("nexus.ingame.gameInfo")) {
         // Same fallback the header used: an ISO boot can report CRC 0, so identify the image.
@@ -951,19 +1042,6 @@ private fun NexusGameInfoSection(state: EmulationMenuUiState, viewModel: Emulati
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                 Text(k, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 Text(v, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CompactAction(str("renderer.gsDump.label"), "⧉", Modifier.weight(1f)) {
-                com.armsx2.ui.bugreport.askGsDumpChoice {
-                    runCatching { kr.co.iefriends.pcsx2.NativeApp.captureGsDump(1) }
-                    android.widget.Toast.makeText(context, gsDumpQueued, android.widget.Toast.LENGTH_LONG).show()
-                    viewModel.resume()
-                }
-            }
-            CompactAction(str("bugreport.menu.title"), "⚑", Modifier.weight(1f)) {
-                com.armsx2.ui.bugreport.BugReportFlow.openInGame(context)
             }
         }
     }
@@ -1132,7 +1210,7 @@ private fun GraphicsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
         onSelect = { value -> viewModel.updateSettings { it.copy(graphics = it.graphics.copy(displayBilinear = value)) } },
         field = "displayBilinear",
     )
-    com.armsx2.ui.settings.CollapsibleSection(str("nexus.ingame.videoAdvanced"), initiallyExpanded = false) {
+    MenuGroup(str("nexus.ingame.gfxTextures")) {
     CompactAction(str("renderer.section.texturePacks"), "▣", Modifier.fillMaxWidth(), viewModel::openTextures)
     MenuSwitchRow(str("renderer.loadTexturePacks.label"), settings.graphics.loadTextureReplacements, field = "loadTextureReplacements") {
         viewModel.updateSettings { current -> current.copy(graphics = current.graphics.copy(loadTextureReplacements = it)) }
@@ -1143,6 +1221,8 @@ private fun GraphicsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
     MenuSwitchRow(str("renderer.precacheTexturePacks.label"), settings.graphics.precacheTextureReplacements, field = "precacheTextureReplacements") {
         viewModel.updateSettings { current -> current.copy(graphics = current.graphics.copy(precacheTextureReplacements = it)) }
     }
+    }
+    MenuGroup(str("nexus.ingame.gfxScreen")) {
     // Screen orientation from in-game: whether a game plays better in portrait or landscape is
     // found out by trying it, and that meant leaving for All Settings each time. Same values as
     // the Renderer tab's row, and applied straight away the same way.
@@ -1187,6 +1267,32 @@ private fun GraphicsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
         }
     }
     HorizontalOptions(
+        title = str("renderer.deinterlacing.label"),
+        options = listOf("Auto", "Off", "Weave TFF", "Weave BFF", "Bob TFF", "Bob BFF", "Blend TFF", "Blend BFF", "Adapt TFF", "Adapt BFF")
+            .mapIndexed { index, label -> index to label },
+        selected = settings.output.deinterlaceMode,
+        onSelect = { value -> viewModel.updateSettings { it.copy(output = it.output.copy(deinterlaceMode = value)) } },
+        field = "deinterlaceMode",
+    )
+    HorizontalOptions(
+        title = str("renderer.tvShader.label"),
+        options = listOf("Off", "Scanline", "Diagonal", "Tri", "Wave", "Lottes", "4xRGSS", "NxAGSS")
+            .mapIndexed { index, label -> index to label },
+        selected = settings.graphics.tvShader,
+        onSelect = { value -> viewModel.updateSettings { it.copy(graphics = it.graphics.copy(tvShader = value)) } },
+        field = "tvShader",
+    )
+    HorizontalOptions(
+        title = str("fixes.dithering.label"),
+        options = listOf(str("fixes.opt.off"), str("fixes.opt.scaled"), str("fixes.opt.unscaled"), str("fixes.opt.force32"))
+            .mapIndexed { index, label -> index to label },
+        selected = settings.hwFixes.dithering,
+        onSelect = { value -> viewModel.updateSettings { it.copy(hwFixes = it.hwFixes.copy(dithering = value)) } },
+        field = "dithering",
+    )
+    }
+    MenuGroup(str("nexus.ingame.videoAdvanced")) {
+    HorizontalOptions(
         title = str("renderer.blendingAccuracy.label"),
         options = listOf("Minimum", "Basic", "Medium", "High", str("fixes.opt.full"), str("fixes.opt.max")).mapIndexed { index, label -> index to label },
         selected = settings.graphics.accurateBlendingUnit,
@@ -1216,30 +1322,6 @@ private fun GraphicsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
         selected = settings.graphics.hardwareDownloadMode,
         onSelect = viewModel::setHardwareDownloadMode,
         field = "hardwareDownloadMode",
-    )
-    HorizontalOptions(
-        title = str("renderer.deinterlacing.label"),
-        options = listOf("Auto", "Off", "Weave TFF", "Weave BFF", "Bob TFF", "Bob BFF", "Blend TFF", "Blend BFF", "Adapt TFF", "Adapt BFF")
-            .mapIndexed { index, label -> index to label },
-        selected = settings.output.deinterlaceMode,
-        onSelect = { value -> viewModel.updateSettings { it.copy(output = it.output.copy(deinterlaceMode = value)) } },
-        field = "deinterlaceMode",
-    )
-    HorizontalOptions(
-        title = str("renderer.tvShader.label"),
-        options = listOf("Off", "Scanline", "Diagonal", "Tri", "Wave", "Lottes", "4xRGSS", "NxAGSS")
-            .mapIndexed { index, label -> index to label },
-        selected = settings.graphics.tvShader,
-        onSelect = { value -> viewModel.updateSettings { it.copy(graphics = it.graphics.copy(tvShader = value)) } },
-        field = "tvShader",
-    )
-    HorizontalOptions(
-        title = str("fixes.dithering.label"),
-        options = listOf(str("fixes.opt.off"), str("fixes.opt.scaled"), str("fixes.opt.unscaled"), str("fixes.opt.force32"))
-            .mapIndexed { index, label -> index to label },
-        selected = settings.hwFixes.dithering,
-        onSelect = { value -> viewModel.updateSettings { it.copy(hwFixes = it.hwFixes.copy(dithering = value)) } },
-        field = "dithering",
     )
     MenuSwitchRow(str("renderer.hwMipmapping.label"), settings.graphics.hwMipmap, field = "hwMipmap") {
         viewModel.updateSettings { current -> current.copy(graphics = current.graphics.copy(hwMipmap = it)) }
@@ -1293,6 +1375,8 @@ private fun GraphicsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
             field = "vrHeight",
         ) { v -> viewModel.updateSettings { current -> current.copy(output = current.output.copy(vrHeight = v)) } }
     }
+    }
+    MenuGroup(str("nexus.ingame.gfxShaders")) {
     // RetroArch shaders, end-to-end in-game: toggle → pick a preset → download more.
     // Same composables the Settings renderer tab renders (single definition in ui/common);
     // only the save lambda differs. updateSettings routes through InGameOverlay.saveSettings,
@@ -1320,6 +1404,7 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
     // (a private save state) under the current settings and two Nexus2 profiles; the game's own
     // settings are restored afterwards. Results: Settings → Nexus Performance.
     val benchContext = androidx.compose.ui.platform.LocalContext.current
+    PerformanceOverview(settings)
     SectionCard(str("bench.run.title")) {
         Text(
             str("bench.run.short"),
@@ -1371,6 +1456,39 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
             onSelect = viewModel::setSpeed,
         )
     }
+    HorizontalOptions(
+        title = str("nexus.ingame.ov.res"),
+        options = com.armsx2.ui.settings.UPSCALE_OPTIONS.map { it.value to it.label },
+        selected = settings.output.upscaleFloat,
+        onSelect = viewModel::setUpscale,
+        field = "upscaleFloat",
+    )
+    SectionCard(str("nexus.ingame.perfInfo")) {
+        MenuSwitchRow(str("overlay.toggle.fps"), settings.osd.osdShowFps, field = "osdShowFps") { value ->
+            viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowFps = value)) }
+        }
+        Spacer(Modifier.height(6.dp))
+        MenuSwitchRow(str("overlay.toggle.emulationSpeed"), settings.osd.osdShowSpeed, field = "osdShowSpeed") { value ->
+            viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowSpeed = value)) }
+        }
+        Spacer(Modifier.height(6.dp))
+        MenuSwitchRow(str("overlay.toggle.cpuUsage"), settings.osd.osdShowCpu, field = "osdShowCpu") { value ->
+            viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowCpu = value)) }
+        }
+        Spacer(Modifier.height(6.dp))
+        MenuSwitchRow(str("overlay.toggle.gpuUsage"), settings.osd.osdShowGpu, field = "osdShowGpu") { value ->
+            viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowGpu = value)) }
+        }
+        Spacer(Modifier.height(6.dp))
+        MenuSwitchRow(str("overlay.toggle.internalResolution"), settings.osd.osdShowResolution, field = "osdShowResolution") { value ->
+            viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowResolution = value)) }
+        }
+        Spacer(Modifier.height(6.dp))
+        MenuSwitchRow(str("overlay.toggle.onScreenNotifications"), settings.osd.osdShowMessages, field = "osdShowMessages") { value ->
+            viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowMessages = value)) }
+        }
+    }
+    MenuGroup(str("nexus.ingame.perfAdvanced")) {
     HorizontalOptions(
         title = str("perf.displayFpsCap.label"),
         options = listOf(0, 20, 30, 45, 60, 90, 120).map {
@@ -1498,7 +1616,13 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
             )
         }
     }
-    SectionCard(str("tab.recompiler")) {
+    }
+}
+
+@Composable
+private fun RecompilerSection(state: EmulationMenuUiState, viewModel: EmulationMenuViewModel) {
+    val settings = state.settings
+    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         MenuSwitchRow("EE (R5900)", settings.cpu.recEE, field = "recEE") { value -> viewModel.updateSettings { it.copy(cpu = it.cpu.copy(recEE = value)) } }
         Spacer(Modifier.height(6.dp))
         MenuSwitchRow("IOP (R3000)", settings.cpu.recIOP, field = "recIOP") { value -> viewModel.updateSettings { it.copy(cpu = it.cpu.copy(recIOP = value)) } }
@@ -1508,31 +1632,6 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
         MenuSwitchRow("VU1", settings.cpu.recVU1, field = "recVU1") { value -> viewModel.updateSettings { it.copy(cpu = it.cpu.copy(recVU1 = value)) } }
         Spacer(Modifier.height(6.dp))
         MenuSwitchRow("Fastmem", settings.cpu.enableFastmem, field = "enableFastmem") { value -> viewModel.updateSettings { it.copy(cpu = it.cpu.copy(enableFastmem = value)) } }
-    }
-    SectionCard(str("tab.overlay")) {
-        MenuSwitchRow(str("overlay.toggle.fps"), settings.osd.osdShowFps, field = "osdShowFps") { value ->
-            viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowFps = value)) }
-        }
-        Spacer(Modifier.height(6.dp))
-        MenuSwitchRow(str("overlay.toggle.emulationSpeed"), settings.osd.osdShowSpeed, field = "osdShowSpeed") { value ->
-            viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowSpeed = value)) }
-        }
-        Spacer(Modifier.height(6.dp))
-        MenuSwitchRow(str("overlay.toggle.cpuUsage"), settings.osd.osdShowCpu, field = "osdShowCpu") { value ->
-            viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowCpu = value)) }
-        }
-        Spacer(Modifier.height(6.dp))
-        MenuSwitchRow(str("overlay.toggle.gpuUsage"), settings.osd.osdShowGpu, field = "osdShowGpu") { value ->
-            viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowGpu = value)) }
-        }
-        Spacer(Modifier.height(6.dp))
-        MenuSwitchRow(str("overlay.toggle.internalResolution"), settings.osd.osdShowResolution, field = "osdShowResolution") { value ->
-            viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowResolution = value)) }
-        }
-        Spacer(Modifier.height(6.dp))
-        MenuSwitchRow(str("overlay.toggle.onScreenNotifications"), settings.osd.osdShowMessages, field = "osdShowMessages") { value ->
-            viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowMessages = value)) }
-        }
     }
 }
 
@@ -1656,20 +1755,38 @@ private fun ControlsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
 @Composable
 private fun OptionsPane(state: EmulationMenuUiState, viewModel: EmulationMenuViewModel) {
     val settings = state.settings
-    // Item 3: gateway to the full per-game settings (all categories the compact menu omits:
-    // OSD, Skins, Audio, Hotkeys, Network, Recompiler, ...).
-    SaveStateSection(state, viewModel)
-    Spacer(Modifier.height(6.dp))
-    // In-game access to the manager screens (the library drawer's Memory Cards /
-    // Patches & Cheats / Controller mapping) — open over the paused game.
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        CompactAction(str("memcard.title"), "▤", Modifier.weight(1f), viewModel::openMemcard)
-        CompactAction(str("patches.dialog.patchesAndCheats"), "✦", Modifier.weight(1f), viewModel::openPatches)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val gsDumpQueued = str("gsdump.quick.queued")
+    // Nexus2: Sistema e ferramentas, in three separate parts — what this game is (information),
+    // what you can do (tools), and the switches (parameters). Same rows and calls as before.
+    NexusGameInfoSection(state, viewModel)
+    SectionCard(str("nexus.ingame.sysTools")) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CompactAction(str("memcard.title"), "▤", Modifier.weight(1f), viewModel::openMemcard)
+                CompactAction(str("patches.dialog.patchesAndCheats"), "✦", Modifier.weight(1f), viewModel::openPatches)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CompactAction(str("renderer.gsDump.label"), "⧉", Modifier.weight(1f)) {
+                    com.armsx2.ui.bugreport.askGsDumpChoice {
+                        runCatching { kr.co.iefriends.pcsx2.NativeApp.captureGsDump(1) }
+                        android.widget.Toast.makeText(context, gsDumpQueued, android.widget.Toast.LENGTH_LONG).show()
+                        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NOTIFY)
+                        viewModel.resume()
+                    }
+                }
+                CompactAction(str("bugreport.menu.title"), "⚑", Modifier.weight(1f)) {
+                    com.armsx2.ui.bugreport.BugReportFlow.openInGame(context)
+                }
+            }
+            CompactAction(str("action.allSettings"), "⚙", Modifier.fillMaxWidth(), viewModel::openFullSettings)
+        }
     }
-    // The texture pack manager moved to the Renderer page, under the resolution. Its glyph,
-    // "▣", is one already proven to render in the shipped font -- "▩" (U+25A9) and "⏻" (U+23FB)
-    // come out as tofu boxes on device.
-    Spacer(Modifier.height(6.dp))
+    SaveStateSection(state, viewModel)
+    SectionCard(str("nexus.ingame.sysParams")) {
+    MenuSwitchRow(str("perf.fix.skipBios"), settings.emuCore.enableFastBoot, field = "enableFastBoot") {
+        viewModel.updateSettings { current -> current.copy(emuCore = current.emuCore.copy(enableFastBoot = it)) }
+    }
     // Volume and Mute: the same two settings as All Settings › Audio. Both apply instantly
     // (applyTo's direct setters).
     com.armsx2.ui.settings.IntSliderRow(
@@ -1701,13 +1818,7 @@ private fun OptionsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVie
     MenuSwitchRow(str("patches.noInterlacing.label"), settings.emuCore.enableNoInterlacingPatches, field = "enableNoInterlacingPatches") {
         viewModel.updateSettings { current -> current.copy(emuCore = current.emuCore.copy(enableNoInterlacingPatches = it)) }
     }
-    MenuSwitchRow(str("perf.fix.skipBios"), settings.emuCore.enableFastBoot, field = "enableFastBoot") {
-        viewModel.updateSettings { current -> current.copy(emuCore = current.emuCore.copy(enableFastBoot = it)) }
     }
-    // Nexus2: the game's technical identity and the two diagnostics actions, out of Geral.
-    NexusGameInfoSection(state, viewModel)
-    Spacer(Modifier.height(6.dp))
-    CompactAction(str("action.allSettings"), "⚙", Modifier.fillMaxWidth(), viewModel::openFullSettings)
 }
 
 @Composable
@@ -1878,60 +1989,6 @@ private data class MenuAction(
     val accent: Color?,
     val action: () -> Unit,
 )
-
-@Composable
-private fun ActionGrid(actions: List<MenuAction>) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        actions.forEachIndexed { index, item ->
-            val id = "pause.action.$index"
-            // The registry is the ONE source of truth for which row is selected. The tint used
-            // to come from a separate index in the view model that advanced only when a row was
-            // ACTIVATED, while the D-pad moved the registry — so the menu drew one selection and
-            // moved another, and the row you were pointing at was never the one lit up.
-            val active = com.armsx2.ui.settings.SettingsControllerNav.isSelected(id)
-            Surface(
-                onClick = item.action,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .controllerFocusable(id, onConfirm = item.action),
-                // Nexus2: plain lines; the selected one takes the game's colour. Text colours are set
-                // explicitly: on a translucent fill Surface cannot pick a content colour, and the
-                // titles came out black on the dark panel.
-                shape = RoundedCornerShape(14.dp),
-                color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ) {
-                Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier.size(36.dp).clip(RoundedCornerShape(11.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            item.glyph,
-                            color = item.accent ?: MaterialTheme.colorScheme.primary,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-                        if (item.detail.isNotBlank()) {
-                            Text(
-                                item.detail,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun SectionCard(title: String, field: String? = null, restart: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
@@ -2180,8 +2237,8 @@ private fun CompactAction(title: String, glyph: String, modifier: Modifier, onCl
         onClick = onClick,
         modifier = modifier.controllerFocusable("pause.compact.$title", onConfirm = onClick),
         shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(
             Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
