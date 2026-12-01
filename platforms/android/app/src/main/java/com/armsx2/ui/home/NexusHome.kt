@@ -145,24 +145,27 @@ internal fun NexusHome(
             }
             return@BoxWithConstraints
         }
+        // Portrait: the whole height is used. Header and the continue panel take what they need, the
+        // carousel takes everything left between them and the four panels (weight), measured.
+        val enter by animateFloatAsState(if (shownIn) 1f else 0f, tween(320), label = "home-enter")
         Column(
             Modifier.fillMaxSize().widthIn(max = 900.dp).align(Alignment.TopCenter)
-                .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(bottom = 16.dp),
+                .graphicsLayer { alpha = enter; translationY = (1f - enter) * 24f },
         ) {
             HomeHeader(viewModel)
-            AnimatedVisibility(shownIn, enter = fadeIn(tween(320)) + slideInVertically(tween(320)) { it / 12 }) {
-                Column {
-                    if (last != null) {
-                        ContinuePanel(last, forceEn, Modifier.focusRequester(firstFocus)) { viewModel.launch(last) }
-                    } else if (initialized) {
-                        EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
-                    }
-                    if (carousel.isNotEmpty()) CoverCarousel(carousel, forceEn, height = 280.dp, showTitle = true)
-                    if (initialized) QuickPanels(shown, oneRow = false)
+            if (last != null) {
+                ContinuePanel(last, forceEn, Modifier.focusRequester(firstFocus)) { viewModel.launch(last) }
+            } else if (initialized) {
+                EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
+            }
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp), contentAlignment = Alignment.Center) {
+                // Below ~160 dp a cover row stops reading as one; the panels keep the space then.
+                if (carousel.isNotEmpty() && maxHeight >= 160.dp) {
+                    CoverCarousel(carousel, forceEn, height = maxHeight.coerceAtMost(420.dp), showTitle = true, titleLines = 2)
                 }
             }
+            if (initialized) QuickPanels(shown, oneRow = false)
         }
     }
 }
@@ -265,12 +268,12 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
             val shape = RoundedCornerShape(12.dp)
             GameCoverArt(
                 game,
-                Modifier.width(118.dp).aspectRatio(0.7f).clip(shape).border(1.dp, Blue.copy(alpha = 0.35f), shape),
+                Modifier.width(128.dp).aspectRatio(0.7f).clip(shape).border(1.dp, Blue.copy(alpha = 0.35f), shape),
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    game.displayTitle(forceEn), fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold,
+                    game.displayTitle(forceEn), fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold,
                     color = colors.onBackground, maxLines = 4, overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(10.dp))
@@ -287,32 +290,32 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        val bshape = RoundedCornerShape(50)
-        Row(
-            focus.fillMaxWidth().height(50.dp).padFocusRing(bshape).clip(bshape)
-                .background(Brush.horizontalGradient(listOf(Violet, Color(0xFF5B6CFF), Blue)))
-                .clickable {
-                    com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
-                    if (running) com.armsx2.ui.WindowImpl.showLibrary.value = false else onPlay()
-                },
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color.White, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
-        }
-        Spacer(Modifier.height(6.dp))
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                .clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) }.padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(R.drawable.ic_nx_info), null, tint = colors.onSurfaceVariant, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val bshape = RoundedCornerShape(50)
+            Row(
+                focus.weight(1f).height(48.dp).padFocusRing(bshape).clip(bshape)
+                    .background(Brush.horizontalGradient(listOf(Violet, Color(0xFF5B6CFF), Blue)))
+                    .clickable {
+                        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+                        if (running) com.armsx2.ui.WindowImpl.showLibrary.value = false else onPlay()
+                    },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+            }
             Spacer(Modifier.width(8.dp))
-            Text(str("nexus.home.details"), fontSize = 14.sp, color = colors.onSurfaceVariant)
+            val ishape = RoundedCornerShape(50)
+            Box(
+                Modifier.size(48.dp).padFocusRing(ishape).clip(ishape).border(1.dp, PanelEdge, ishape)
+                    .clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_nx_info), str("nexus.home.details"), tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }
@@ -421,12 +424,12 @@ private fun EmptyPanel(libraryEmpty: Boolean, focus: Modifier, wide: Boolean = f
  * through the app's image cache.
  */
 @Composable
-private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean) {
+private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1) {
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val fling = rememberSnapFlingBehavior(state)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val titleH = if (showTitle) 26.dp else 0.dp
+        val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 44.dp else 26.dp
         val rowH = height - titleH - 4.dp
         val itemW = (rowH * 0.7f * 0.92f).coerceAtMost(maxWidth * 0.42f)
         val side = ((maxWidth - itemW) / 2).coerceAtLeast(0.dp)
@@ -478,9 +481,10 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
             if (showTitle) Text(
                 games.getOrNull(centre)?.displayTitle(forceEn).orEmpty(),
                 fontSize = 14.sp,
+                lineHeight = 17.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color(0xFFDDE3F5),
-                maxLines = 1,
+                maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().height(titleH - 2.dp).padding(horizontal = 24.dp, vertical = 6.dp),
@@ -540,7 +544,7 @@ private fun QuickPanels(shown: List<GameInfo>, oneRow: Boolean) {
     Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = if (oneRow) 4.dp else 6.dp, bottom = if (oneRow) 8.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         panels.chunked(if (oneRow) 4 else 2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { it(Modifier.weight(1f).height(if (oneRow) 56.dp else 76.dp)) }
+                row.forEach { it(Modifier.weight(1f).height(if (oneRow) 56.dp else 66.dp)) }
             }
         }
     }
