@@ -153,3 +153,8 @@ Regra: só a camada visual muda. Motor, opções, valores, chaves de configuraç
 - Jogos relacionados: não feito. O app não tem gênero/série dos jogos; seria recomendação inventada.
 - RetroAchievements: sem mudança (conta, pontos e últimas conquistas pela chave da API web já existem).
 - Museu de ícones: mostrava o mesmo jogo 2–3 vezes (save + disco + pacote baixado). Agora um por jogo: save mais recente, senão o do disco, senão o baixado. Ícones baixados de jogos sem outro ícone continuam.
+
+## Sem contagem de sessões; bandeira da BIOS (01/12)
+
+- Pedido do dono: sem número de sessões. Faixa do Início: "Jogos · neste jogo · Histórico (Ver)" — o terceiro abre a página. Página virou "Histórico de jogo": tempo total e tempo por jogo (com a última vez jogado); saiu o histórico de sessões e as contagens. Página do jogo sem a linha "Sessões". Os registros continuam gravados (nada apagado).
+- Sistema no Início: bandeira da BIOS selecionada lida da própria imagem (`getBiosInfoFromFd`, como a tela de BIOS), antes do nome do arquivo. Saiu "Jogos na biblioteca".

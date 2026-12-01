@@ -45,9 +45,8 @@ import com.armsx2.ui.nexus.NexusIconButton
 import com.armsx2.ui.nexus.NexusRow
 
 /**
- * Nexus2: play statistics for the whole library — total time, sessions, the games played most and
- * the session log. Every figure is PlayTime's own record (time per game, session count per game,
- * the session log); nothing is estimated. Read once when the page opens.
+ * Nexus2: play history for the whole library — total time and the time in each game, most played
+ * first, with when it was last played. PlayTime's own records; nothing is estimated. Read once when the page opens.
  */
 @Composable
 fun StatsScreen(onBack: () -> Unit) {
@@ -59,13 +58,11 @@ fun StatsScreen(onBack: () -> Unit) {
     val perGame = remember(games, rev) {
         games.filter { !it.serial.isNullOrBlank() }
             .distinctBy { it.serial!!.uppercase() }
-            .map { Triple(it, PlayTime.playedSeconds(it.serial), PlayTime.sessionCount(it.serial)) }
-            .filter { it.second > 0 || it.third > 0 }
+            .map { it to PlayTime.playedSeconds(it.serial) }
+            .filter { it.second > 0 }
             .sortedByDescending { it.second }
     }
-    val log = remember(rev) { PlayTime.sessions().asReversed() }
     val totalSecs = perGame.sumOf { it.second }
-    val totalSessions = perGame.sumOf { it.third }
 
     Box(
         Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.statusBars),
@@ -92,7 +89,6 @@ fun StatsScreen(onBack: () -> Unit) {
                         Text(label, fontSize = 11.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Figure(PlayTime.formatPlayed(totalSecs).ifEmpty { "0m" }, str("nexus.stats.totalTime"), Modifier.weight(1f))
-                    Figure(totalSessions.toString(), str("nexus.stats.sessions"), Modifier.weight(1f))
                     Figure(perGame.size.toString(), str("nexus.stats.gamesPlayed"), Modifier.weight(1f))
                 }
             }
@@ -107,7 +103,7 @@ fun StatsScreen(onBack: () -> Unit) {
                 }
             } else {
                 item { Header(str("nexus.stats.perGame")) }
-                items(perGame, key = { "g:" + it.first.uri }) { (game, secs, count) ->
+                items(perGame, key = { "g:" + it.first.uri }) { (game, secs) ->
                     Row(
                         Modifier.fillMaxWidth().clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) }
                             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -117,22 +113,10 @@ fun StatsScreen(onBack: () -> Unit) {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(game.displayTitle(forceEn), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(str("nexus.stats.sessionsN").replace("{n}", count.toString()), fontSize = 12.sp, color = colors.onSurfaceVariant)
+                            Text(PlayTime.formatLastPlayed(PlayTime.lastPlayedMillis(game.serial)), fontSize = 12.sp, color = colors.onSurfaceVariant)
                         }
                         Text(PlayTime.formatPlayed(secs).ifEmpty { "<1m" }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
                     }
-                }
-            }
-            if (log.isNotEmpty()) {
-                item { Header(str("nexus.stats.history")) }
-                items(log.take(100), key = { "s:${it.serial}:${it.startWall}" }) { sn ->
-                    val g = games.firstOrNull { it.serial.equals(sn.serial, ignoreCase = true) }
-                    NexusRow(
-                        g?.displayTitle(forceEn) ?: sn.serial,
-                        description = PlayTime.formatLastPlayed(sn.startWall),
-                        value = PlayTime.formatPlayed(sn.seconds).ifEmpty { "<1m" },
-                    )
-                    NexusDivider()
                 }
             }
         }
