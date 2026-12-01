@@ -110,7 +110,7 @@ fun HomeDashboard(viewModel: HomeViewModel = viewModel()) {
             }
 
             // Nexus2: one line of real totals (library size, time played, sessions).
-            if (state.initialized && shown.isNotEmpty()) OverviewStrip(shown)
+            if (state.initialized && shown.isNotEmpty()) OverviewStrip(shown, last)
 
             val moreRecents = recents.drop(1)
             // Nexus2: Settings → App → "Recent games on Home" hides this row (Home only; the
@@ -125,17 +125,16 @@ fun HomeDashboard(viewModel: HomeViewModel = viewModel()) {
             // Nexus2: RetroAchievements account, progress per game and the latest unlocks.
             if (state.initialized) HomeAchievementsSection(shown, forceEn)
 
-            // Nexus2: the last session in one line (the games themselves are already above).
-            if (state.initialized) LastSession(shown, forceEn)
-
             // Nexus2: the selected game's identity (library selection, else the last played).
             if (state.initialized) {
                 val picked = viewModel.pickedGame.value?.takeIf { p -> shown.any { it.uri == p.uri } }
-                (picked ?: last ?: shown.firstOrNull())?.let { GameIdentity(it, forceEn) }
+                // Only for a game other than the one in the main card, which already shows it.
+                (picked ?: if (last == null) shown.firstOrNull() else null)
+                    ?.takeIf { it.uri != last?.uri }?.let { GameIdentity(it, forceEn) }
             }
 
-            // BIOS and library status live in Sistema e ferramentas; Home only warns.
-            BiosWarning()
+            // Nexus2: whether the system can run games right now, from real checks.
+            if (state.initialized) SystemSummary(shown.size)
 
             // Nexus2: where the emulation comes from, quietly, at the end of Home.
             Column(
@@ -178,8 +177,11 @@ private fun Header(viewModel: HomeViewModel, modifier: Modifier = Modifier) {
 @Composable
 private fun ContinueHero(game: GameInfo, forceEn: Boolean, viewModel: HomeViewModel, playModifier: Modifier, onPlay: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val played = PlayTime.formatPlayed(PlayTime.playedSeconds(game.serial))
     val lastSession = PlayTime.formatLastPlayed(PlayTime.lastPlayedMillis(game.serial))
+    // The length of this game's most recent session (not its total time, which is in the strip).
+    val lastLen = remember(PlayTime.revision.value, game.serial) {
+        PlayTime.sessions().lastOrNull { it.serial.equals(game.serial, ignoreCase = true) }?.seconds
+    }
     // "Recent activity" folded in here: the same game's last session and, when there is one, its last
     // save (states and the core's own autosave), from the save catalogue — one place, one source.
     val context = LocalContext.current
@@ -232,8 +234,8 @@ private fun ContinueHero(game: GameInfo, forceEn: Boolean, viewModel: HomeViewMo
                     if (lastSession.isNotEmpty()) {
                         Text(str("nexus.home.lastSession").replace("{date}", lastSession), fontSize = 14.sp, color = colors.onSurfaceVariant)
                     }
-                    if (played.isNotEmpty()) {
-                        Text(str("nexus.home.timePlayed").replace("{time}", played), fontSize = 14.sp, color = colors.onSurfaceVariant)
+                    if (lastLen != null && lastLen > 0) {
+                        Text(str("nexus.home.lastSessionLen").replace("{time}", PlayTime.formatPlayed(lastLen).ifEmpty { "<1m" }), fontSize = 14.sp, color = colors.onSurfaceVariant)
                     }
                     if (lastSave > 0L) {
                         Text(str("nexus.home.lastSaveAt").replace("{date}", PlayTime.formatLastPlayed(lastSave)), fontSize = 14.sp, color = colors.onSurfaceVariant)
@@ -305,19 +307,45 @@ private fun RecentRow(games: List<GameInfo>, forceEn: Boolean) {
     }
 }
 
-/** Nexus2: on Home, only when something needs doing — the BIOS is missing. */
+
+/**
+ * Nexus2 "Sistema" on Home: the selected BIOS file and whether it is there, the games found, whether
+ * the emulation core has started, and — only when all of that holds — that games can be run. Each line
+ * is a real check; nothing reads "ready" on assumption.
+ */
 @Composable
-private fun BiosWarning() {
-    val biosOk = MainActivityRuntime.bios.value?.let { File(it).isFile } == true
-    if (biosOk) return
-    Spacer(Modifier.height(16.dp))
-    NexusRow(
-        str("nexus.home.bios"),
-        value = str("nexus.home.bios.missing"),
-        valueColor = NexusColors.Warn,
-        chevron = true,
-        onClick = { UiNavigator.openFrom(AppRoute.BiosManager()) },
-    )
+private fun SystemSummary(gameCount: Int) {
+    val colors = MaterialTheme.colorScheme
+    val biosPath = MainActivityRuntime.bios.value
+    val biosOk = biosPath?.let { File(it).isFile } == true
+    val core = MainActivityRuntime.nativeReady.value
+    val ready = biosOk && core && gameCount > 0
+    NexusSectionHeader(str("nexus.home.system"))
+    val shape = RoundedCornerShape(18.dp)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).clip(shape).background(colors.surface.copy(alpha = 0.86f)).padding(vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(if (ready) NexusColors.Ok else NexusColors.Warn))
+            Spacer(Modifier.width(12.dp))
+            Text(str(if (ready) "nexus.home.sys.ready" else "nexus.home.sys.attention"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
+        }
+        NexusDivider()
+        NexusRow(
+            str("nexus.home.bios"),
+            description = biosPath?.let { File(it).name },
+            value = str(if (biosOk) "nexus.home.bios.configured" else "nexus.home.bios.missing"),
+            valueColor = if (biosOk) null else NexusColors.Warn,
+            chevron = true,
+            onClick = { UiNavigator.openFrom(AppRoute.BiosManager()) },
+        )
+        NexusDivider()
+        NexusRow(str("nexus.home.libraryGames"), value = str("nexus.home.library.count").replace("{n}", gameCount.toString()))
+        NexusDivider()
+        NexusRow(
+            str("nexus.home.core"),
+            value = str(if (core) "nexus.home.core.ok" else "nexus.home.core.starting"),
+            valueColor = if (core) null else NexusColors.Warn,
+        )
+    }
 }
 
 /** Nexus2: BIOS and library status, shown in Sistema e ferramentas. */
@@ -329,41 +357,6 @@ internal fun SystemStatusSection() {
     SystemStatus(st, count, initiallyOpen = true)
 }
 
-/** The last play session in one compact line: game, when, how long, and its real progress. */
-@Composable
-private fun LastSession(games: List<GameInfo>, forceEn: Boolean) {
-    val colors = MaterialTheme.colorScheme
-    val sn = remember(PlayTime.revision.value) { PlayTime.sessions().lastOrNull() } ?: return
-    val g = games.firstOrNull { it.serial.equals(sn.serial, ignoreCase = true) }
-    val progress = remember(PlayTime.revision.value, sn.serial) { PlayTime.achievements(sn.serial) }
-    NexusSectionHeader(str("nexus.home.lastSessionTitle"))
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp).padFocusRing(shape).clip(shape)
-            .background(colors.surface.copy(alpha = 0.82f))
-            .then(if (g != null) Modifier.clickable { UiNavigator.openFrom(AppRoute.GameDetail(g)) } else Modifier)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                g?.displayTitle(forceEn) ?: sn.serial,
-                fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(PlayTime.formatLastPlayed(sn.startWall), fontSize = 12.sp, color = colors.onSurfaceVariant, maxLines = 1)
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(PlayTime.formatPlayed(sn.seconds).ifEmpty { "<1m" }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
-            if (progress != null) {
-                Text(
-                    str("nexus.home.lastSession.ach").replace("{n}", progress.softcore.toString()).replace("{t}", progress.total.toString()),
-                    fontSize = 12.sp, color = colors.primary,
-                )
-            }
-        }
-    }
-}
 
 /**
  * Nexus2 "Identificação do jogo": what the app really knows about one disc image — the game
@@ -499,16 +492,20 @@ private fun SystemStatus(state: HomeUiState, gameCount: Int, initiallyOpen: Bool
 }
 
 
-/** Games in the library, total time played across them, and sessions recorded. Real figures only. */
+/** Games in the library, then the LAST game's own time and sessions. Library-wide totals are on
+ *  the statistics page this opens. Real figures only. */
 @Composable
-private fun OverviewStrip(games: List<GameInfo>) {
+private fun OverviewStrip(games: List<GameInfo>, last: GameInfo?) {
     val colors = MaterialTheme.colorScheme
     PlayTime.revision.value
-    val totalSecs = games.sumOf { PlayTime.playedSeconds(it.serial) }
-    val sessions = games.sumOf { PlayTime.sessionCount(it.serial) }
+    val secs = last?.let { PlayTime.playedSeconds(it.serial) } ?: 0L
+    val sessions = last?.let { PlayTime.sessionCount(it.serial) } ?: 0
+    val shape = RoundedCornerShape(16.dp)
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp),
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 18.dp).padFocusRing(shape).clip(shape)
+            .clickable { UiNavigator.openFrom(AppRoute.Stats) }.padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         @Composable
         fun Item(value: String, label: String, modifier: Modifier) = Column(modifier) {
@@ -516,8 +513,9 @@ private fun OverviewStrip(games: List<GameInfo>) {
             Text(label, fontSize = 12.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Item(games.size.toString(), str("nexus.home.ov.games"), Modifier.weight(1f))
-        Item(PlayTime.formatPlayed(totalSecs).ifEmpty { "0m" }, str("nexus.home.ov.time"), Modifier.weight(1f))
-        Item(if (sessions > 0) sessions.toString() else "—", str("nexus.home.ov.sessions"), Modifier.weight(1f))
+        Item(if (last != null) PlayTime.formatPlayed(secs).ifEmpty { "0m" } else "—", str("nexus.home.ov.timeGame"), Modifier.weight(1f))
+        Item(if (sessions > 0) sessions.toString() else "—", str("nexus.home.ov.sessionsGame"), Modifier.weight(1f))
+        Icon(painterResource(R.drawable.ic_nx_chevron), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
     }
 }
 

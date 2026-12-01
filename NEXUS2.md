@@ -142,3 +142,14 @@ Regra: só a camada visual muda. Motor, opções, valores, chaves de configuraç
 
 - Pedido do dono: remover os botões "Otimizar este jogo", "Comparar" e "Sustentado" do Desempenho. Verificado antes: só esses botões chamavam `NexusBenchmark.start*`; nada do núcleo, drivers, `NexusDeviceDefaults` ou do ajuste automático depende deles. Mantidos: o código do NexusBenchmark, a recuperação se o app fechar no meio de um teste (`recoverIfInterrupted`) e o "Desfazer" em Nexus Performance, para otimizações já aplicadas.
 - O "FPS do jogo" no topo e no cabeçalho mostrava ~6 porque era lido depois de pausar. Agora é lido em `InGameOverlay.open()` um instante antes da pausa (uma leitura, sem atualização contínua).
+
+## Início: números do último jogo, Sistema, Estatísticas; ícones sem repetição (01/12)
+
+- Faixa de números do Início: "Jogos" (biblioteca), "neste jogo" (`PlayTime.playedSeconds` do último jogo) e "sessões neste jogo" (`PlayTime.sessionCount`). Antes mostrava o total de todos os jogos ao lado do último jogo. Tocar abre a nova página Estatísticas.
+- Cartão principal: "Última sessão" (data) + "Duração da última sessão" (só aquela sessão, do log). O tempo total do jogo ficou só na faixa. A seção separada "Última sessão" saiu (repetia o cartão).
+- "Identificação do jogo" só aparece para um jogo escolhido em Jogos que não seja o do cartão principal.
+- Seção "Sistema" no Início: arquivo da BIOS e se existe, jogos encontrados, núcleo iniciado (`nativeReady`), e "Pronto para jogar" só quando os três são verdade.
+- Página Estatísticas (`AppRoute.Stats`): tempo total, sessões, jogos jogados, tempo por jogo (mais jogados primeiro) e histórico de sessões (log do PlayTime, até 200). Dados já gravados, nada novo é registrado.
+- Jogos relacionados: não feito. O app não tem gênero/série dos jogos; seria recomendação inventada.
+- RetroAchievements: sem mudança (conta, pontos e últimas conquistas pela chave da API web já existem).
+- Museu de ícones: mostrava o mesmo jogo 2–3 vezes (save + disco + pacote baixado). Agora um por jogo: save mais recente, senão o do disco, senão o baixado. Ícones baixados de jogos sem outro ícone continuam.

@@ -162,6 +162,7 @@ fun AppNavigation() {
                 AppRoute.RemotePlay -> com.armsx2.remoteplay.RemotePlayScreen(onBack = UiNavigator::home)
                 AppRoute.About -> AboutScreen(onBack = UiNavigator::up)
                 AppRoute.Licenses -> com.armsx2.ui.about.LicensesCreditsScreen(onBack = UiNavigator::up)
+                AppRoute.Stats -> com.armsx2.ui.home.StatsScreen(onBack = UiNavigator::up)
             }
         }
 
