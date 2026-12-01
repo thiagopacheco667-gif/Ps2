@@ -48,6 +48,8 @@ sealed interface AppRoute {
     data object About : AppRoute
     /** Nexus2: Ajustes → Sobre o Nexus2 → Licenças e créditos. */
     data object Licenses : AppRoute
+    /** Nexus2: play-time statistics across the whole library (Home → numbers strip). */
+    data object Stats : AppRoute
 }
 
 enum class SettingsCategory {

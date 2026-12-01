@@ -208,17 +208,27 @@ object MemcardCovers {
      * 2"), it says which save it is. Reads the cards.
      */
     fun viewerIcons(context: Context, titles: Map<String, String>): List<ShowIcon> {
+        // Nexus2: one icon per game. A game's saves, its disc and the online set all carry the same
+        // icon, and listing every source showed it two or three times. Kept: the newest save, else
+        // the disc's, else the online one; online icons of games not otherwise shown stay listed.
         val out = ArrayList<ShowIcon>()
-        for (ref in allSaves(context)) {
+        val seen = HashSet<String>()
+        for (ref in allSaves(context)) { // newest first
+            val serial = ref.serial?.uppercase()
+            if (serial != null && !seen.add(serial)) continue
             out += ShowIcon("card:${ref.card.path}|${ref.folder}", ref.title, ref.serial, FromCard(ref.card.nameWithoutExtension)) { loadForViewer(ref) }
         }
-        out += discIcons(titles).sortedBy { it.title.lowercase() }
+        out += discIcons(titles).filter { it.serial == null || seen.add(it.serial.uppercase()) }.sortedBy { it.title.lowercase() }
+        val coveredHashes = seen.mapNotNull { OnlineIcons.hashFor(it) }.toHashSet()
         val downloaded = OnlineIcons.installedHashes()
-        out += OnlineIcons.catalog().filter { it.hash in downloaded }.map { e ->
-            ShowIcon("online:${e.hash}|${e.title}|${e.label}", e.title, null, FromOnline(e.label, e.contributors)) {
-                loadOnline(e.hash, Ps2IconRenderer.Options())
+        out += OnlineIcons.catalog()
+            .filter { it.hash in downloaded && it.hash !in coveredHashes }
+            .distinctBy { it.hash }
+            .map { e ->
+                ShowIcon("online:${e.hash}|${e.title}|${e.label}", e.title, null, FromOnline(e.label, e.contributors)) {
+                    loadOnline(e.hash, Ps2IconRenderer.Options())
+                }
             }
-        }
         return out
     }
 
