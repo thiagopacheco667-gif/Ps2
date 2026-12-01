@@ -158,3 +158,8 @@ Regra: só a camada visual muda. Motor, opções, valores, chaves de configuraç
 
 - Pedido do dono: sem número de sessões. Faixa do Início: "Jogos · neste jogo · Histórico (Ver)" — o terceiro abre a página. Página virou "Histórico de jogo": tempo total e tempo por jogo (com a última vez jogado); saiu o histórico de sessões e as contagens. Página do jogo sem a linha "Sessões". Os registros continuam gravados (nada apagado).
 - Sistema no Início: bandeira da BIOS selecionada lida da própria imagem (`getBiosInfoFromFd`, como a tela de BIOS), antes do nome do arquivo. Saiu "Jogos na biblioteca".
+
+## Abertura cinematográfica do Nexus2 (01/12)
+
+- `res/raw/boot_intro.mp4` refeito por `tools/nexus_boot_intro.py` (Python/numpy/PIL + ffmpeg): 720×720, 30 fps, 6,5 s, H.264 + AAC, 661 KB (antes 668 KB). Tudo desenhado e sintetizado no script: linha de luz no horizonte → partículas e hexágonos translúcidos em perspectiva + luz central → logo formada por partículas que convergem, revelada de baixo para cima, onda de luz diagonal → "NEXUS2" (metal claro, o 2 no degradê violeta→azul) → fade para preto. Logo redesenhada dos mesmos caminhos e degradês de `nexus_logo.xml`. Som original: grave subindo, ar filtrado, brilhos de vidro, acorde suave na revelação.
+- Integração pela `BootSplashActivity` existente (uma vez por processo, toque/Voltar pula, não roda ao voltar de jogo nem do segundo plano; o VideoView é liberado ao fechar). Mudanças: abertura ligada por padrão (`ui.bootLogo` default true), interruptor "Som da abertura" (`ui.bootIntro.sound`, silencia o MediaPlayer), tempo-limite 6→9 s, e o som curto de início (MenuSfx BOOT) só toca quando a abertura não tocou. Vídeo próprio do usuário continua funcionando.

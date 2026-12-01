@@ -39,7 +39,9 @@ class BootSplashActivity : ComponentActivity() {
 
         preview = intent?.getBooleanExtra(BootIntro.EXTRA_PREVIEW, false) == true
         val prefs = getSharedPreferences("ARMSX2", MODE_PRIVATE)
-        val bootLogoEnabled = prefs.getBoolean("ui.bootLogo", false)
+        val bootLogoEnabled = prefs.getBoolean("ui.bootLogo", true)
+        // Nexus2: the intro's sound has its own switch (Ajustes › App); muted plays the picture only.
+        val introSound = prefs.getBoolean("ui.bootIntro.sound", true)
         if (!preview && (!bootLogoEnabled || playedThisProcess)) {
             launchMainAndFinish()
             return
@@ -71,6 +73,7 @@ class BootSplashActivity : ComponentActivity() {
             }
             videoView.setOnPreparedListener { mp ->
                 mp.isLooping = false
+                if (!introSound) runCatching { mp.setVolume(0f, 0f) }
                 if (playingCustom) {
                     // A chosen intro may run longer than the bundled one, and the hard timeout
                     // would cut it off mid-play. That timeout exists to catch a decode that never
@@ -162,10 +165,14 @@ class BootSplashActivity : ComponentActivity() {
         }
     }
 
-    private companion object {
+    companion object {
+        /** Read by Main: when the intro has played, the separate startup chime stays quiet. */
+        @Volatile
         var playedThisProcess = false
-        const val HARD_TIMEOUT_MS = 6000L
+            private set
+        // The bundled Nexus2 intro runs ~6.5 s; the backstop sits past its end.
+        private const val HARD_TIMEOUT_MS = 9000L
         // Longest a custom intro may hold the app. Tap and Back always skip sooner.
-        const val CUSTOM_MAX_MS = 60_000L
+        private const val CUSTOM_MAX_MS = 60_000L
     }
 }

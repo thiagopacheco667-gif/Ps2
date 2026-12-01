@@ -108,15 +108,25 @@ object ThemePreferences {
 object BootLogoPreferences {
     private const val PreferenceKey = "ui.bootLogo"
 
-    val enabled = mutableStateOf(false)
+    private const val SoundKey = "ui.bootIntro.sound"
+
+    // Nexus2: on by default — the intro is the app's opening.
+    val enabled = mutableStateOf(true)
+    val sound = mutableStateOf(true)
 
     fun load() {
-        enabled.value = MainActivityRuntime.prefs.getBoolean(PreferenceKey, false)
+        enabled.value = MainActivityRuntime.prefs.getBoolean(PreferenceKey, true)
+        sound.value = MainActivityRuntime.prefs.getBoolean(SoundKey, true)
     }
 
     fun set(value: Boolean) {
         enabled.value = value
         MainActivityRuntime.prefs.edit { putBoolean(PreferenceKey, value) }
+    }
+
+    fun setSound(value: Boolean) {
+        sound.value = value
+        MainActivityRuntime.prefs.edit { putBoolean(SoundKey, value) }
     }
 }
 

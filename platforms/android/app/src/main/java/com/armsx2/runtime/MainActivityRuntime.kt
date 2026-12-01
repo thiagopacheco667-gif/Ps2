@@ -2778,7 +2778,8 @@ open class MainActivityRuntime : ComponentActivity() {
         com.armsx2.LibraryMusic.load()
         com.armsx2.PauseMusic.load()
         com.armsx2.MenuSfx.load(applicationContext)
-        com.armsx2.MenuSfx.playBoot()
+        // The intro video has its own sound; the short startup chime is for when it did not play.
+        if (!com.armsx2.BootSplashActivity.playedThisProcess) com.armsx2.MenuSfx.playBoot()
         com.armsx2.ControllerSkinStore.load(applicationContext)
         // Low-battery / high-temperature banners. Registers for the sticky battery broadcast, so
         // there is no polling; the toggle lives in App settings.

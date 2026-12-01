@@ -486,6 +486,12 @@ fun AppTab() {
         // so it survives the source moving and plays even before an SD card mounts. Only shown
         // while the boot animation is on, since it is what that toggle plays.
         if (BootLogoPreferences.enabled.value) {
+            ToggleRow(
+                label = str("nexus.app.introSound"),
+                value = BootLogoPreferences.sound.value,
+                description = str("nexus.app.introSound.desc"),
+                onChange = { BootLogoPreferences.setSound(it) },
+            )
             // Resolved here: str() is composable and the picker's result callback is not.
             val introSetMsg = str("app.bootIntro.set")
             val introTooLargeMsg = str("app.bootIntro.tooLarge")
