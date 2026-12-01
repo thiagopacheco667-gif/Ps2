@@ -85,7 +85,7 @@ private fun RegisterTabCycle(current: MainTab) {
 
 /** Portrait: fixed bar at the bottom, above the system navigation bar. */
 @Composable
-fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier) {
+fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Boolean = false) {
     RegisterTabCycle(current)
     val colors = MaterialTheme.colorScheme
     Row(
@@ -93,7 +93,7 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .background(barColor())
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = if (compact) 24.dp else 8.dp, vertical = if (compact) 3.dp else 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         Tabs.forEachIndexed { i, spec ->
@@ -103,7 +103,7 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier) {
                         .background(colors.outlineVariant.copy(alpha = 0.35f)),
                 )
             }
-            TabItem(spec, selected = spec.tab == current, modifier = Modifier.weight(1f))
+            TabItem(spec, selected = spec.tab == current, modifier = Modifier.weight(1f), compact = compact)
         }
     }
 }
@@ -130,7 +130,7 @@ fun MainSideRail(current: MainTab, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun TabItem(spec: TabSpec, selected: Boolean, modifier: Modifier = Modifier) {
+private fun TabItem(spec: TabSpec, selected: Boolean, modifier: Modifier = Modifier, compact: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val pill by animateColorAsState(
         if (selected) colors.primaryContainer else Color.Transparent,
@@ -145,7 +145,7 @@ private fun TabItem(spec: TabSpec, selected: Boolean, modifier: Modifier = Modif
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier
-            .heightIn(min = 56.dp)
+            .heightIn(min = if (compact) 46.dp else 56.dp)
             .padFocusRing(shape)
             .clip(shape)
             .selectable(
@@ -159,7 +159,7 @@ private fun TabItem(spec: TabSpec, selected: Boolean, modifier: Modifier = Modif
     ) {
         val glow by animateFloatAsState(if (selected) 1f else 0f, animationSpec = tween(220), label = "tab-glow")
         Box(
-            Modifier.size(width = 56.dp, height = 32.dp).clip(RoundedCornerShape(16.dp)).background(pill)
+            Modifier.size(width = 56.dp, height = if (compact) 26.dp else 32.dp).clip(RoundedCornerShape(16.dp)).background(pill)
                 .background(
                     androidx.compose.ui.graphics.Brush.horizontalGradient(
                         listOf(Color(0xFF8257FF).copy(alpha = 0.55f * glow), Color(0xFF35A8FF).copy(alpha = 0.45f * glow)),
@@ -174,7 +174,7 @@ private fun TabItem(spec: TabSpec, selected: Boolean, modifier: Modifier = Modif
                 modifier = Modifier.size(22.dp),
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
         Text(
             str(spec.labelKey),
             color = content,

@@ -305,9 +305,11 @@ object LibraryBackgroundColorPreferences {
 object LauncherOrientationPreferences {
     private const val Key = "ui.launcherOrientation"
 
-    val mode = mutableStateOf(0)  // 0 = Device (system default) — preserves prior behavior
+    // Nexus2: landscape (1) by default — the console-style Home is laid out for it. A choice the
+    // player already saved is kept. Games keep their own orientation setting (renderer tier).
+    val mode = mutableStateOf(1)
 
-    fun load() { mode.value = MainActivityRuntime.prefs.getInt(Key, 0).coerceIn(0, 3) }
+    fun load() { mode.value = MainActivityRuntime.prefs.getInt(Key, 1).coerceIn(0, 3) }
 
     fun set(value: Int) {
         val v = value.coerceIn(0, 3)
