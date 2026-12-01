@@ -34,6 +34,7 @@ App Android de emulação de PS2 ("Nexus2"), fork do ARMSX2 (derivado do PCSX2, 
 - Link fixo para o usuário: https://github.com/thiagopacheco667-gif/Ps2/releases/latest/download/Nexus2.apk
 - Assinatura fixa (platforms/android/app/nexus2-debug.keystore) + versionCode crescente: instala como atualização.
 - Erros de compilação: procurar linhas " e: " no log do job.
+- Economia de tokens (pedido do dono): não acompanhar PR (sem subscribe) nem agendar verificações. Abrir o PR e parar; quando o dono perguntar "terminou?", conferir o check, fazer o merge e mandar o link.
 - Se o app fechar: o relatório vai para Downloads/Nexus2-erro-*.txt e aparece na próxima abertura.
 
 ## Pendências
