@@ -319,6 +319,15 @@ private fun SystemSummary(gameCount: Int) {
     val biosPath = MainActivityRuntime.bios.value
     val biosOk = biosPath?.let { File(it).isFile } == true
     val core = MainActivityRuntime.nativeReady.value
+    // The BIOS's own region (read from the image, as the BIOS screen does), for its flag.
+    val biosFlag by produceState<String?>(null, biosPath, biosOk) {
+        value = if (!biosOk || biosPath == null) null else withContext(Dispatchers.IO) {
+            runCatching {
+                val fd = android.os.ParcelFileDescriptor.open(File(biosPath), android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+                kr.co.iefriends.pcsx2.NativeApp.getBiosInfoFromFd(fd.detachFd())?.regionFlag
+            }.getOrNull()
+        }
+    }
     val ready = biosOk && core && gameCount > 0
     NexusSectionHeader(str("nexus.home.system"))
     val shape = RoundedCornerShape(18.dp)
@@ -331,14 +340,12 @@ private fun SystemSummary(gameCount: Int) {
         NexusDivider()
         NexusRow(
             str("nexus.home.bios"),
-            description = biosPath?.let { File(it).name },
+            description = biosPath?.let { (biosFlag?.let { f -> "$f  " } ?: "") + File(it).name },
             value = str(if (biosOk) "nexus.home.bios.configured" else "nexus.home.bios.missing"),
             valueColor = if (biosOk) null else NexusColors.Warn,
             chevron = true,
             onClick = { UiNavigator.openFrom(AppRoute.BiosManager()) },
         )
-        NexusDivider()
-        NexusRow(str("nexus.home.libraryGames"), value = str("nexus.home.library.count").replace("{n}", gameCount.toString()))
         NexusDivider()
         NexusRow(
             str("nexus.home.core"),
@@ -492,14 +499,13 @@ private fun SystemStatus(state: HomeUiState, gameCount: Int, initiallyOpen: Bool
 }
 
 
-/** Games in the library, then the LAST game's own time and sessions. Library-wide totals are on
+/** Games in the library, the LAST game's own time, and the way to the play history. Library-wide totals are on
  *  the statistics page this opens. Real figures only. */
 @Composable
 private fun OverviewStrip(games: List<GameInfo>, last: GameInfo?) {
     val colors = MaterialTheme.colorScheme
     PlayTime.revision.value
     val secs = last?.let { PlayTime.playedSeconds(it.serial) } ?: 0L
-    val sessions = last?.let { PlayTime.sessionCount(it.serial) } ?: 0
     val shape = RoundedCornerShape(16.dp)
     Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 18.dp).padFocusRing(shape).clip(shape)
@@ -514,7 +520,7 @@ private fun OverviewStrip(games: List<GameInfo>, last: GameInfo?) {
         }
         Item(games.size.toString(), str("nexus.home.ov.games"), Modifier.weight(1f))
         Item(if (last != null) PlayTime.formatPlayed(secs).ifEmpty { "0m" } else "—", str("nexus.home.ov.timeGame"), Modifier.weight(1f))
-        Item(if (sessions > 0) sessions.toString() else "—", str("nexus.home.ov.sessionsGame"), Modifier.weight(1f))
+        Item(str("nexus.home.ov.historyOpen"), str("nexus.home.ov.history"), Modifier.weight(1f))
         Icon(painterResource(R.drawable.ic_nx_chevron), contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
     }
 }
