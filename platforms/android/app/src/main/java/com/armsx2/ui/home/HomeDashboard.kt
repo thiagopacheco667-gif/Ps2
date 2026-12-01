@@ -98,54 +98,9 @@ fun HomeDashboard(viewModel: HomeViewModel = viewModel()) {
     val last = recents.firstOrNull()
     val firstFocus = rememberInitialFocusRequester(state.initialized, last?.uri)
 
-    Box(Modifier.fillMaxSize().background(colors.background), contentAlignment = Alignment.TopCenter) {
-        // Nexus2: the running / last-played game's art behind the whole Home (static).
-        com.armsx2.ui.nexus.NexusArtBackground(com.armsx2.ui.nexus.nexusBackdropGame(recents), Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize().widthIn(max = 840.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            if (last != null) {
-                ContinueHero(last, forceEn, viewModel, Modifier.focusRequester(firstFocus)) { viewModel.launch(last) }
-            } else {
-                Header(viewModel, Modifier.windowInsetsPadding(WindowInsets.statusBars))
-                if (state.initialized) EmptyHero(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
-            }
-
-            // Nexus2: one line of real totals (library size, time played, sessions).
-            if (state.initialized && shown.isNotEmpty()) OverviewStrip(shown, last)
-
-            val moreRecents = recents.drop(1)
-            // Nexus2: Settings → App → "Recent games on Home" hides this row (Home only; the
-            // Continue hero and the history itself stay).
-            if (moreRecents.isNotEmpty() && com.armsx2.ui.theme.LibraryChromePreferences.showRecents.value) {
-                NexusSectionHeader(str("nexus.home.recent"), action = str("nexus.home.seeLibrary")) {
-                    UiNavigator.selectTab(MainTab.Library)
-                }
-                RecentRow(moreRecents.take(10), forceEn)
-            }
-
-            // Nexus2: RetroAchievements account, progress per game and the latest unlocks.
-            if (state.initialized) HomeAchievementsSection(shown, forceEn)
-
-            // Nexus2: the selected game's identity (library selection, else the last played).
-            if (state.initialized) {
-                val picked = viewModel.pickedGame.value?.takeIf { p -> shown.any { it.uri == p.uri } }
-                // Only for a game other than the one in the main card, which already shows it.
-                (picked ?: if (last == null) shown.firstOrNull() else null)
-                    ?.takeIf { it.uri != last?.uri }?.let { GameIdentity(it, forceEn) }
-            }
-
-            // Nexus2: whether the system can run games right now, from real checks.
-            if (state.initialized) SystemSummary(shown.size)
-
-            // Nexus2: where the emulation comes from, quietly, at the end of Home.
-            Column(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 8.dp)
-                    .clickable { UiNavigator.openFrom(AppRoute.About) },
-            ) {
-                Text("Powered by ARMSX2", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
-                Text(str("nexus.home.poweredBy"), fontSize = 12.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant.copy(alpha = 0.8f))
-            }
-        }
-    }
+    // Nexus2: the console-style Home (NexusHome.kt). The older sections below stay in this file for
+    // the screens that reuse them (SystemStatusSection in Sistema e ferramentas).
+    NexusHome(viewModel, shown, recents, state.initialized, forceEn, firstFocus)
 }
 
 @Composable

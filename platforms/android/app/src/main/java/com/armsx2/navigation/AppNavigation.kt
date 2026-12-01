@@ -65,11 +65,9 @@ fun AppNavigation() {
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(0.dp) }
     var railWidth by remember { mutableStateOf(0.dp) }
+    // Nexus2: the bottom bar in landscape too (the console layout); the side rail is no longer used.
     val contentModifier = when {
         tab == null -> Modifier
-        landscape -> Modifier
-            .consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
-            .padding(start = railWidth)
         else -> Modifier
             .consumeWindowInsets(WindowInsets.navigationBars)
             .padding(bottom = barHeight)
@@ -167,21 +165,13 @@ fun AppNavigation() {
         }
 
         if (tab != null) {
-            if (landscape) {
-                MainSideRail(
-                    current = tab,
-                    modifier = Modifier.align(Alignment.CenterStart).onSizeChanged {
-                        railWidth = with(density) { it.width.toDp() }
-                    },
-                )
-            } else {
-                MainBottomBar(
-                    current = tab,
-                    modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged {
-                        barHeight = with(density) { it.height.toDp() }
-                    },
-                )
-            }
+            MainBottomBar(
+                current = tab,
+                compact = landscape,
+                modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged {
+                    barHeight = with(density) { it.height.toDp() }
+                },
+            )
         }
 
         NavigationDrawer(

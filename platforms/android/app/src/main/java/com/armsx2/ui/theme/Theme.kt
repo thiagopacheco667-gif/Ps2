@@ -108,15 +108,25 @@ object ThemePreferences {
 object BootLogoPreferences {
     private const val PreferenceKey = "ui.bootLogo"
 
-    val enabled = mutableStateOf(false)
+    private const val SoundKey = "ui.bootIntro.sound"
+
+    // Nexus2: on by default — the intro is the app's opening.
+    val enabled = mutableStateOf(true)
+    val sound = mutableStateOf(true)
 
     fun load() {
-        enabled.value = MainActivityRuntime.prefs.getBoolean(PreferenceKey, false)
+        enabled.value = MainActivityRuntime.prefs.getBoolean(PreferenceKey, true)
+        sound.value = MainActivityRuntime.prefs.getBoolean(SoundKey, true)
     }
 
     fun set(value: Boolean) {
         enabled.value = value
         MainActivityRuntime.prefs.edit { putBoolean(PreferenceKey, value) }
+    }
+
+    fun setSound(value: Boolean) {
+        sound.value = value
+        MainActivityRuntime.prefs.edit { putBoolean(SoundKey, value) }
     }
 }
 
@@ -295,9 +305,11 @@ object LibraryBackgroundColorPreferences {
 object LauncherOrientationPreferences {
     private const val Key = "ui.launcherOrientation"
 
-    val mode = mutableStateOf(0)  // 0 = Device (system default) — preserves prior behavior
+    // Nexus2: landscape (1) by default — the console-style Home is laid out for it. A choice the
+    // player already saved is kept. Games keep their own orientation setting (renderer tier).
+    val mode = mutableStateOf(1)
 
-    fun load() { mode.value = MainActivityRuntime.prefs.getInt(Key, 0).coerceIn(0, 3) }
+    fun load() { mode.value = MainActivityRuntime.prefs.getInt(Key, 1).coerceIn(0, 3) }
 
     fun set(value: Int) {
         val v = value.coerceIn(0, 3)
