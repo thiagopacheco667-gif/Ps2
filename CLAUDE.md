@@ -11,8 +11,8 @@ App Android de emulação de PS2 ("Nexus2"), fork do ARMSX2 (derivado do PCSX2, 
 - O dono autorizou executar as etapas sem pedir permissão; antes de cada etapa grande, mostrar arquivos/risco/estratégia.
 
 ## Onde fica cada coisa (platforms/android/app/src/main/java/com/armsx2/)
-- Navegação: navigation/AppRoute.kt, AppNavigation.kt, MainNavBar.kt (abas Início, Jogos, Saves, Ajustes).
-- Início: ui/home/HomeDashboard.kt (+ HomeAchievements.kt, LastCrashDialog.kt). Biblioteca: ui/home/HomeScreen.kt + HomeViewModel.kt.
+- Navegação: navigation/AppRoute.kt, AppNavigation.kt, MainNavBar.kt (abas Início, Jogos, Memória, Conquistas, Sistema).
+- Início: ui/home/NexusHome.kt (layout console; chamado por HomeDashboard.kt, que mantém efeitos e LastCrashDialog). Biblioteca: ui/home/HomeScreen.kt + HomeViewModel.kt.
 - Fundo com arte do jogo: ui/nexus/NexusArtBackground.kt. Componentes: ui/nexus/NexusUi.kt.
 - Página do jogo: ui/game/GameDetailScreen.kt. Saves: ui/saves/.
 - Ajustes: ui/settingshub/ (SettingsHomeScreen, SettingsScreen por jogo com herança global/override via config/ConfigStore.kt).

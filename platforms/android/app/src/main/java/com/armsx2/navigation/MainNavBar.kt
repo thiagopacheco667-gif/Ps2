@@ -2,6 +2,7 @@ package com.armsx2.navigation
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,8 +60,9 @@ private data class TabSpec(val tab: MainTab, val labelKey: String, @DrawableRes 
 private val Tabs = listOf(
     TabSpec(MainTab.Home, "nexus.nav.home", R.drawable.ic_nx_home),
     TabSpec(MainTab.Library, "nexus.nav.games", R.drawable.ic_nx_games),
-    TabSpec(MainTab.Saves, "nexus.nav.saves", R.drawable.ic_nx_save),
-    TabSpec(MainTab.Settings, "nexus.nav.settings", R.drawable.ic_nx_settings),
+    TabSpec(MainTab.Saves, "nexus.nav.memory", R.drawable.ic_nx_save),
+    TabSpec(MainTab.Achievements, "nexus.nav.achievements", R.drawable.ic_trophy),
+    TabSpec(MainTab.Settings, "nexus.nav.system", R.drawable.ic_nx_settings),
 )
 
 /** Between the screen background and the card surface (#0E1220 in the Nexus2 dark theme), so the
@@ -94,7 +96,13 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier) {
             .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
-        Tabs.forEach { spec ->
+        Tabs.forEachIndexed { i, spec ->
+            if (i > 0) {
+                Box(
+                    Modifier.align(Alignment.CenterVertically).width(1.dp).height(26.dp)
+                        .background(colors.outlineVariant.copy(alpha = 0.35f)),
+                )
+            }
             TabItem(spec, selected = spec.tab == current, modifier = Modifier.weight(1f))
         }
     }
@@ -149,8 +157,14 @@ private fun TabItem(spec: TabSpec, selected: Boolean, modifier: Modifier = Modif
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        val glow by animateFloatAsState(if (selected) 1f else 0f, animationSpec = tween(220), label = "tab-glow")
         Box(
-            Modifier.size(width = 60.dp, height = 32.dp).clip(RoundedCornerShape(16.dp)).background(pill),
+            Modifier.size(width = 56.dp, height = 32.dp).clip(RoundedCornerShape(16.dp)).background(pill)
+                .background(
+                    androidx.compose.ui.graphics.Brush.horizontalGradient(
+                        listOf(Color(0xFF8257FF).copy(alpha = 0.55f * glow), Color(0xFF35A8FF).copy(alpha = 0.45f * glow)),
+                    ),
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

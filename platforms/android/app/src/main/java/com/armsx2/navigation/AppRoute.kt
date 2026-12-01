@@ -73,6 +73,8 @@ enum class MainTab(val route: AppRoute) {
     Home(AppRoute.Home),
     Library(AppRoute.Library),
     Saves(AppRoute.Saves),
+    // Nexus2: RetroAchievements as its own section (Início, Jogos, Memória, Conquistas, Sistema).
+    Achievements(AppRoute.Achievements),
     Settings(AppRoute.SettingsHome),
 }
 
@@ -83,6 +85,7 @@ fun AppRoute.mainTab(): MainTab? = when (this) {
     AppRoute.Library -> MainTab.Library
     AppRoute.Saves -> MainTab.Saves
     AppRoute.SettingsHome -> MainTab.Settings
+    AppRoute.Achievements -> MainTab.Achievements
     else -> null
 }
 

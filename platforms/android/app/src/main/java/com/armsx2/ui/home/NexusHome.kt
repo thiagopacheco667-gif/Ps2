@@ -1,0 +1,486 @@
+package com.armsx2.ui.home
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.armsx2.GameInfo
+import com.armsx2.PlayTime
+import com.armsx2.R
+import com.armsx2.i18n.str
+import com.armsx2.navigation.AppRoute
+import com.armsx2.navigation.MainTab
+import com.armsx2.navigation.UiNavigator
+import com.armsx2.runtime.MainActivityRuntime
+import com.armsx2.ui.common.GameCoverArt
+import com.armsx2.ui.common.padFocusRing
+import com.armsx2.ui.nexus.NexusColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.math.abs
+
+private val Violet = Color(0xFF8257FF)
+private val Blue = Color(0xFF35A8FF)
+private val Navy = Color(0xFF070A16)
+private val PanelFill = Color(0xFF101730).copy(alpha = 0.72f)
+private val PanelEdge = Color(0xFF3A4A8A).copy(alpha = 0.45f)
+
+/**
+ * Nexus2 Home, console style: compact header, the "Continue playing" panel, a carousel of the
+ * library's covers with the centred one raised, four quick panels and the bar below. Every figure
+ * is real (library, PlayTime, the memory card folder, RetroAchievements session, BIOS/core checks).
+ * Nothing animates on its own: the background is drawn once, motion only follows the player.
+ */
+@Composable
+internal fun NexusHome(
+    viewModel: HomeViewModel,
+    shown: List<GameInfo>,
+    recents: List<GameInfo>,
+    initialized: Boolean,
+    forceEn: Boolean,
+    firstFocus: FocusRequester,
+) {
+    val last = recents.firstOrNull()
+    // Carousel: the recently played first (most recent first), then the rest of the library.
+    val carousel = remember(shown, recents) {
+        (recents + shown.sortedBy { it.sortKey(forceEn) }).distinctBy { it.uri.toString() }.take(30)
+    }
+    var shownIn by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shownIn = true }
+
+    Box(Modifier.fillMaxSize().background(Navy)) {
+        HomeLightBackdrop(Modifier.fillMaxSize())
+        Column(
+            Modifier.fillMaxSize().widthIn(max = 900.dp).align(Alignment.TopCenter)
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(bottom = 16.dp),
+        ) {
+            HomeHeader(viewModel)
+            AnimatedVisibility(shownIn, enter = fadeIn(tween(320)) + slideInVertically(tween(320)) { it / 12 }) {
+                Column {
+                    if (last != null) {
+                        ContinuePanel(last, forceEn, Modifier.focusRequester(firstFocus)) { viewModel.launch(last) }
+                    } else if (initialized) {
+                        EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
+                    }
+                    if (carousel.isNotEmpty()) CoverCarousel(carousel, forceEn)
+                    if (initialized) QuickPanels(shown)
+                }
+            }
+        }
+    }
+}
+
+/** Navy with two soft blue/violet glows and a few thin light streaks. Drawn once; no animation. */
+@Composable
+private fun HomeLightBackdrop(modifier: Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.radialGradient(listOf(Violet.copy(alpha = 0.22f), Color.Transparent), Offset(w * 0.85f, h * 0.18f), w * 0.9f))
+        drawRect(Brush.radialGradient(listOf(Blue.copy(alpha = 0.18f), Color.Transparent), Offset(w * 0.1f, h * 0.55f), w * 0.8f))
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF050711).copy(alpha = 0.8f)), startY = h * 0.6f, endY = h))
+        val streaks = listOf(0.30f to 0.18f, 0.44f to 0.10f, 0.58f to 0.14f)
+        streaks.forEach { (y, a) ->
+            drawLine(
+                Brush.horizontalGradient(listOf(Color.Transparent, Blue.copy(alpha = a), Violet.copy(alpha = a * 0.7f), Color.Transparent)),
+                start = Offset(-w * 0.1f, h * (y + 0.12f)),
+                end = Offset(w * 1.1f, h * (y - 0.08f)),
+                strokeWidth = 1.5f,
+            )
+        }
+    }
+}
+
+/** Logo + NEXUS2 on the left; search, controllers, achievements, clock and battery on the right. */
+@Composable
+private fun HomeHeader(viewModel: HomeViewModel) {
+    val colors = MaterialTheme.colorScheme
+    val placeholder = str("nexus.home.search")
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Image(painterResource(R.drawable.nexus_logo), contentDescription = null, modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)))
+        Spacer(Modifier.width(10.dp))
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(color = Color(0xFFE8ECF7))) { append("NEXUS") }
+                withStyle(SpanStyle(color = Color(0xFF6E8BFF))) { append("2") }
+            },
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.sp,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+        )
+        Row(
+            Modifier.clip(RoundedCornerShape(50)).background(PanelFill)
+                .border(1.dp, PanelEdge, RoundedCornerShape(50))
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HeaderIcon(R.drawable.ic_nx_search, str("nexus.home.search")) {
+                UiNavigator.selectTab(MainTab.Library)
+                LibraryKeyboard.open(viewModel.state.value.query, viewModel::setQuery, placeholder)
+            }
+            HeaderIcon(R.drawable.ic_nx_pad, str("nexus.home.h.controls")) { UiNavigator.openFrom(AppRoute.ControllerManager) }
+            HeaderIcon(R.drawable.ic_trophy, str("nexus.home.h.achievements")) { UiNavigator.selectTab(MainTab.Achievements) }
+            Spacer(Modifier.width(4.dp))
+            com.armsx2.ui.common.LibraryStatusCluster(compact = true)
+            Spacer(Modifier.width(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun HeaderIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier.size(38.dp).padFocusRing(shape).clip(shape)
+            .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onClick() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = label, tint = Color(0xFFDDE3F5), modifier = Modifier.size(19.dp))
+    }
+}
+
+/** Glass panel: dark, moderately transparent, thin edge. */
+private fun Modifier.panel(shape: RoundedCornerShape = RoundedCornerShape(20.dp)) =
+    this.clip(shape).background(PanelFill).border(1.dp, PanelEdge, shape)
+
+/** CONTINUE PLAYING: the last game really played, its last session, its own time, two actions. */
+@Composable
+private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onPlay: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    PlayTime.revision.value
+    val lastSession = PlayTime.formatLastPlayed(PlayTime.lastPlayedMillis(game.serial))
+    val played = PlayTime.formatPlayed(PlayTime.playedSeconds(game.serial))
+    val running = MainActivityRuntime.currentGame.value?.uri == game.uri &&
+        (MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING || MainActivityRuntime.eState.value == com.armsx2.EmuState.PAUSED)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).panel().padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(R.drawable.ic_nx_play), null, tint = Blue, modifier = Modifier.size(13.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(str("nexus.home.continue").uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp, color = Color(0xFF9DB4FF))
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.Top) {
+            val shape = RoundedCornerShape(12.dp)
+            GameCoverArt(
+                game,
+                Modifier.width(118.dp).aspectRatio(0.7f).clip(shape).border(1.dp, Blue.copy(alpha = 0.35f), shape),
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    game.displayTitle(forceEn), fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold,
+                    color = colors.onBackground, maxLines = 4, overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(10.dp))
+                if (lastSession.isNotEmpty()) InfoLine(R.drawable.ic_nx_refresh, str("nexus.home.lastSession").replace("{date}", lastSession))
+                if (played.isNotEmpty()) {
+                    // Tapping the time opens the play history.
+                    Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { UiNavigator.openFrom(AppRoute.Stats) }) {
+                        InfoLine(R.drawable.ic_nx_gauge, str("nexus.home.timeInGame").replace("{time}", played))
+                    }
+                }
+                if (running) {
+                    Spacer(Modifier.height(6.dp))
+                    com.armsx2.ui.nexus.NexusChip(str("nexus.home.running"))
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        val bshape = RoundedCornerShape(50)
+        Row(
+            focus.fillMaxWidth().height(50.dp).padFocusRing(bshape).clip(bshape)
+                .background(Brush.horizontalGradient(listOf(Violet, Color(0xFF5B6CFF), Blue)))
+                .clickable {
+                    com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+                    if (running) com.armsx2.ui.WindowImpl.showLibrary.value = false else onPlay()
+                },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(10.dp))
+            Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                .clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) }.padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_nx_info), null, tint = colors.onSurfaceVariant, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(str("nexus.home.details"), fontSize = 14.sp, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun InfoLine(@DrawableRes icon: Int, text: String) {
+    Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(icon), null, tint = Color(0xFF9AA6C8), modifier = Modifier.size(14.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text, fontSize = 13.sp, lineHeight = 17.sp, color = Color(0xFFC9D1E8))
+    }
+}
+
+/** No game played yet: a calm panel that leads to the library. */
+@Composable
+private fun EmptyPanel(libraryEmpty: Boolean, focus: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).panel().padding(22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Image(painterResource(R.drawable.nexus_logo), null, Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)))
+        Spacer(Modifier.height(12.dp))
+        Text(str(if (libraryEmpty) "nexus.home.empty.title" else "nexus.home.noHistory.title"), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(4.dp))
+        Text(str(if (libraryEmpty) "nexus.home.empty.body" else "nexus.home.noHistory.body"), fontSize = 13.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(16.dp))
+        val bshape = RoundedCornerShape(50)
+        Text(
+            str(if (libraryEmpty) "nexus.home.addGames" else "nexus.home.openLibrary"),
+            modifier = focus.padFocusRing(bshape).clip(bshape).background(Brush.horizontalGradient(listOf(Violet, Blue)))
+                .clickable { UiNavigator.selectTab(MainTab.Library) }.padding(horizontal = 28.dp, vertical = 12.dp),
+            fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White,
+        )
+    }
+}
+
+/**
+ * The covers row: snaps to a cover, the one nearest the centre is raised and lit. Tapping the
+ * centred cover opens the game; tapping another brings it to the centre. Covers load on demand
+ * through the app's image cache.
+ */
+@Composable
+private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean) {
+    val state = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val fling = rememberSnapFlingBehavior(state)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        val itemW = 132.dp
+        val side = ((maxWidth - itemW) / 2).coerceAtLeast(0.dp)
+        // Index of the cover nearest the centre, from the layout the row already computed.
+        val centre by remember {
+            derivedStateOf {
+                val info = state.layoutInfo
+                val mid = (info.viewportStartOffset + info.viewportEndOffset) / 2
+                info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - mid) }?.index ?: 0
+            }
+        }
+        Column {
+            LazyRow(
+                state = state,
+                flingBehavior = fling,
+                contentPadding = PaddingValues(horizontal = side),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().height(238.dp),
+            ) {
+                itemsIndexed(games, key = { _, g -> g.uri.toString() }) { index, game ->
+                    val selected = index == centre
+                    val scale by animateFloatAsState(if (selected) 1f else 0.84f, tween(220), label = "cover-scale")
+                    val glow by animateFloatAsState(if (selected) 1f else 0f, tween(220), label = "cover-glow")
+                    val shape = RoundedCornerShape(12.dp)
+                    Box(
+                        Modifier.width(itemW).aspectRatio(0.7f)
+                            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = 0.55f + 0.45f * (0.3f + 0.7f * glow) }
+                            .padFocusRing(shape)
+                            .clip(shape)
+                            .border(BorderStroke((1 + glow).dp, Brush.verticalGradient(listOf(Violet.copy(alpha = 0.25f + 0.75f * glow), Blue.copy(alpha = 0.25f + 0.75f * glow)))), shape)
+                            .clickable {
+                                if (selected) {
+                                    com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+                                    UiNavigator.openFrom(AppRoute.GameDetail(game))
+                                } else {
+                                    com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
+                                    scope.launch { state.animateScrollToItem(index) }
+                                }
+                            },
+                    ) { GameCoverArt(game, Modifier.fillMaxSize()) }
+                }
+            }
+            // The lit floor under the centred cover, and its title.
+            Box(
+                Modifier.fillMaxWidth().height(2.dp).padding(horizontal = 40.dp)
+                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Blue.copy(alpha = 0.8f), Violet.copy(alpha = 0.6f), Color.Transparent))),
+            )
+            Text(
+                games.getOrNull(centre)?.displayTitle(forceEn).orEmpty(),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFDDE3F5),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
+/** Four quick panels: collection, memory cards, achievements, system — each a real figure. */
+@Composable
+private fun QuickPanels(shown: List<GameInfo>) {
+    val context = LocalContext.current
+    PlayTime.revision.value
+    com.armsx2.RaSession.revision.intValue
+    // Memory cards in the app's cards folder (files and folder cards), read off the main thread.
+    val cards by produceState<Int?>(null) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                com.armsx2.MemoryCardBackup.cardsDir(context).listFiles()?.count { f ->
+                    (f.isFile && f.name.endsWith(".ps2", ignoreCase = true)) || f.isDirectory
+                } ?: 0
+            }.getOrNull()
+        }
+    }
+    // Unlocks recorded while games ran (RetroAchievements' own figures), summed over the library.
+    val unlocked = remember(shown, PlayTime.revision.value) {
+        shown.mapNotNull { g -> g.serial?.uppercase() }.distinct().mapNotNull { PlayTime.achievements(it) }
+    }
+    val raUser by produceState<String?>(null, com.armsx2.RaSession.revision.intValue) {
+        value = withContext(Dispatchers.IO) { com.armsx2.RaSession.user() }
+    }
+    val biosOk = MainActivityRuntime.bios.value?.let { File(it).isFile } == true
+    val core = MainActivityRuntime.nativeReady.value
+    val sysText = when {
+        !biosOk -> str("nexus.home.bios.missing")
+        !core -> str("nexus.home.core.starting")
+        shown.isEmpty() -> str("nexus.home.q.noGames")
+        else -> str("nexus.home.sys.ready")
+    }
+    val na = str("nexus.ingame.notAvailable")
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuickPanel(R.drawable.ic_nx_games, str("nexus.home.q.collection"),
+                str("nexus.home.library.count").replace("{n}", shown.size.toString()), null, Modifier.weight(1f)) {
+                UiNavigator.selectTab(MainTab.Library)
+            }
+            QuickPanel(R.drawable.ic_nx_card, str("nexus.home.q.cards"),
+                cards?.let { str(if (it == 1) "nexus.home.q.card1" else "nexus.home.q.cardsN").replace("{n}", it.toString()) } ?: na,
+                null, Modifier.weight(1f)) {
+                UiNavigator.openFrom(AppRoute.MemoryCardManager())
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuickPanel(R.drawable.ic_trophy, str("nexus.home.q.achievements"),
+                when {
+                    raUser == null -> str("nexus.home.q.raOff")
+                    unlocked.isEmpty() -> str("nexus.home.q.raNone")
+                    else -> str("nexus.home.q.raN").replace("{n}", unlocked.sumOf { it.softcore }.toString())
+                },
+                if (raUser != null) NexusColors.Ok else null, Modifier.weight(1f)) {
+                UiNavigator.selectTab(MainTab.Achievements)
+            }
+            QuickPanel(R.drawable.ic_nx_settings, str("nexus.home.system"), sysText,
+                if (biosOk && core && shown.isNotEmpty()) NexusColors.Ok else NexusColors.Warn, Modifier.weight(1f)) {
+                UiNavigator.selectTab(MainTab.Settings)
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot: Color?, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier.height(76.dp).padFocusRing(shape).panel(shape)
+            .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SUBMENU); onClick() }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(listOf(Violet.copy(alpha = 0.35f), Blue.copy(alpha = 0.25f)))),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(icon), null, tint = Color(0xFFB9C8FF), modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF4F5FA), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (dot != null) {
+                    Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(dot))
+                    Spacer(Modifier.width(5.dp))
+                }
+                Text(value, fontSize = 12.sp, color = Color(0xFFAEB7D3), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
