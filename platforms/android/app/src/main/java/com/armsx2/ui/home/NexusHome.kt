@@ -548,9 +548,9 @@ private fun QuickPanels(shown: List<GameInfo>, oneRow: Boolean) {
                 unlocked.isEmpty() -> str("nexus.home.q.raNone")
                 else -> str("nexus.home.q.raN").replace("{n}", unlocked.sumOf { it.softcore }.toString())
             },
-            if (raUser != null) NexusColors.Ok else null, m) { UiNavigator.selectTab(MainTab.Achievements) } },
+            null, m) { UiNavigator.selectTab(MainTab.Achievements) } },
         { m -> QuickPanel(R.drawable.ic_nx_settings, str("nexus.home.system"), sysText,
-            if (biosOk && core && shown.isNotEmpty()) NexusColors.Ok else NexusColors.Warn, m) { UiNavigator.selectTab(MainTab.Settings) } },
+            null, m) { UiNavigator.selectTab(MainTab.Settings) } },
     )
     Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = if (oneRow) 4.dp else 6.dp, bottom = if (oneRow) 8.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(if (oneRow) 10.dp else 8.dp)) {

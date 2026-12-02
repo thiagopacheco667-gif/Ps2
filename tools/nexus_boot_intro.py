@@ -4,7 +4,7 @@ Everything is drawn here from scratch — no footage, no samples. The logo is th
 mark, redrawn from res/drawable/nexus_logo.xml (same hexagon and N paths, same gradients),
 so the intro never drifts from the icon.
 
-Sequence (~6.5 s, 30 fps, 720x720): black → a blue line on the horizon → particles and
+Sequence (~6.5 s, 30 fps, 720x1600): black → a blue line on the horizon → particles and
 translucent hexagons drifting toward the viewer, a light growing in the centre → the logo
 forms from converging particles → a wave of light crosses it → "NEXUS2" (metal, the 2 in the
 brand gradient) → settle → fade to black.
@@ -15,7 +15,9 @@ import math, os, subprocess, sys, wave
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-W = H = 720
+# Phone-shaped (9:20), so the intro fills an upright screen instead of a square in the middle.
+W, H = 720, 1600
+DY = (H - 720) // 2  # the scene was composed on 720x720; everything sits this much lower
 FPS = 30
 DUR = 6.5
 N_FRAMES = int(DUR * FPS)
@@ -36,7 +38,7 @@ def smooth(a, b, x):
 # ---------------------------------------------------------------------------------------------
 # The logo, from nexus_logo.xml (viewport 108). Rendered once at 2x and kept as RGB + alpha.
 LOGO_SCALE = 4.6                # 108 viewport units -> ~500 px box; hexagon ~230 px wide
-LOGO_CX, LOGO_CY = 360, 300
+LOGO_CX, LOGO_CY = 360, 300 + DY
 
 def grad_img(size, p0, p1, c0, c1):
     w, h = size
@@ -112,16 +114,16 @@ def render_word():
 
 WORD_RGB, WORD_A = render_word()
 WH, WW = WORD_RGB.shape[:2]
-WX0, WY0 = 360 - WW // 2, 478
+WX0, WY0 = 360 - WW // 2, 478 + DY
 
 # ---------------------------------------------------------------------------------------------
 # Particles drifting toward the viewer (3D, perspective).
-NP = 240
-P = np.stack([rng.uniform(-1.6, 1.6, NP), rng.uniform(-1.2, 1.0, NP), rng.uniform(0.6, 4.0, NP)], 1)
+NP = 420
+P = np.stack([rng.uniform(-1.6, 1.6, NP), rng.uniform(-3.0, 2.6, NP), rng.uniform(0.6, 4.0, NP)], 1)
 P_SPEED = rng.uniform(0.25, 0.55, NP)
 P_COL = np.where(rng.random(NP)[:, None] < 0.5, BLUE, np.where(rng.random(NP)[:, None] < 0.5, VIOLET, CYAN))
 # Converging particles: start scattered, end on the logo.
-C_START = np.stack([rng.uniform(0, W, len(TARGETS)), rng.uniform(80, 640, len(TARGETS))], 1).astype(np.float32)
+C_START = np.stack([rng.uniform(0, W, len(TARGETS)), rng.uniform(80, H - 80, len(TARGETS))], 1).astype(np.float32)
 C_DELAY = rng.uniform(0, 0.45, len(TARGETS))
 
 _sprites = {}
@@ -167,7 +169,7 @@ def frame(i):
     line_a = smooth(0.15, 1.0, t) * (1 - 0.75 * smooth(3.4, 4.6, t))
     if line_a > 0:
         half = 40 + 330 * smooth(0.2, 1.6, t)
-        hy = 452
+        hy = 452 + DY
         vx = np.clip(1 - (np.abs(XX - 360) / half) ** 2, 0, 1)
         core = np.exp(-((YY - hy) / 1.6) ** 2) * vx ** 1.5
         halo = np.exp(-((YY - hy) / 18) ** 2) * vx ** 2
@@ -186,7 +188,7 @@ def frame(i):
         d = ImageDraw.Draw(layer)
         for k, (r, sp, tilt, col, wdt) in enumerate((
             (330, 0.05, 0.34, VIOLET, 2), (250, -0.07, 0.30, BLUE, 2), (420, 0.03, 0.38, CYAN, 1), (180, 0.09, 0.28, VIOLET, 1))):
-            cy = 452 - 6 * k
+            cy = 452 + DY - 6 * k
             rr = r * (0.85 + 0.15 * smooth(1.0, 4.0, t))
             pts = hexagon(360, cy, rr, t * sp + k, tilt)
             d.line(pts + [pts[0]], fill=tuple(int(v * 255) for v in col), width=wdt)
@@ -199,7 +201,7 @@ def frame(i):
         z = np.where(z < 0.35, z + 3.6, z)
         f = 330
         px = 360 + P[:, 0] / z * f
-        py = 420 + P[:, 1] / z * f
+        py = 420 + DY + P[:, 1] / z * f
         for j in range(NP):
             r = 1.4 + 2.2 / z[j]
             a = pa * min(1.0, 1.6 / z[j]) * 0.55
