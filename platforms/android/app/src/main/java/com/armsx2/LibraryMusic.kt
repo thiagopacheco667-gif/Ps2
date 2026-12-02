@@ -83,6 +83,16 @@ object LibraryMusic {
     private const val SEQ_IN_MS = 2000L
     private val oneAfterTheOther = setOf(R.raw.online_icons_music)
 
+    private const val BOOT_IN_MS = 3000L
+    private var fadeInAfterBoot = false
+    private var lastContext: Context? = null
+
+    /** Called when the boot animation ends: the music it held back now fades in. */
+    fun afterBoot() {
+        if (!fadeInAfterBoot) return
+        lastContext?.let { start(it) }
+    }
+
     /** Which track [player] is: a theme's raw resource, or null for the library track. */
     private var playerTrack: Int? = null
 
@@ -240,6 +250,10 @@ object LibraryMusic {
      */
     fun start(context: Context, force: Boolean = false) {
         if (!enabled.value) return
+        lastContext = context.applicationContext
+        // Nexus2: the boot animation has the stage. The music waits for it to end, then fades in
+        // (NexusBoot.finish calls afterBoot), so the two never start on top of each other.
+        if (com.armsx2.ui.nexus.NexusBoot.active.value) { fadeInAfterBoot = true; return }
         if (MainActivityRuntime.eState.value != EmuState.STOPPED) return
         if (player != null) { resume(); return }
         val am = audioManager(context)
@@ -283,6 +297,12 @@ object LibraryMusic {
                 if (themeTrack == null && libraryPositionMs > 0) {
                     runCatching { seekTo(libraryPositionMs) }
                     libraryPositionMs = 0
+                }
+                if (fadeInAfterBoot) {
+                    fadeInAfterBoot = false
+                    playerLevel = 0f; inFrom = 0f; inStart = android.os.SystemClock.uptimeMillis(); inMs = BOOT_IN_MS
+                    setVolume(0f, 0f)
+                    main.removeCallbacks(fadeStep); main.post(fadeStep)
                 }
                 start()
                 player = this

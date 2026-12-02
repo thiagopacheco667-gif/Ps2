@@ -88,7 +88,11 @@ object NexusBoot {
     internal val nameTarget = mutableStateOf<Rect?>(null)
 
     fun start() { holdHome.value = true; coverHeader.value = true; active.value = true }
-    internal fun finish() { holdHome.value = false; coverHeader.value = false; active.value = false }
+    internal fun finish() {
+        val was = active.value
+        holdHome.value = false; coverHeader.value = false; active.value = false
+        if (was) com.armsx2.LibraryMusic.afterBoot()
+    }
 
     /** Waits (in an entrance effect) until the Home may animate in. */
     suspend fun awaitHome() { snapshotFlow { holdHome.value }.first { !it } }
