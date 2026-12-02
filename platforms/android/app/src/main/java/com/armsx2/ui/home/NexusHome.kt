@@ -569,10 +569,10 @@ private fun QuickPanels(shown: List<GameInfo>, oneRow: Boolean) {
 
 @Composable
 private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot: Color?, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(18.dp)
     if (!LocalWideHome.current) {
         Column(
-            modifier.padFocusRing(shape).panel(shape)
+            modifier.padFocusRing(shape).softPanel()
                 .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SUBMENU); onClick() }
                 .padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -596,7 +596,7 @@ private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot
         return
     }
     Row(
-        modifier.padFocusRing(shape).panel(shape)
+        modifier.padFocusRing(shape).softPanel()
             .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SUBMENU); onClick() }
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
