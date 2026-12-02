@@ -377,7 +377,10 @@ fun HomeScreen(
             val shownRecents = emptyList<GameInfo>()
             // Nexus2: the PS2 icon row takes that controller zone (between search and the grid):
             // left/right walks the icons, A opens the game's page.
-            val stripGames = if (iconStripOn && state.initialized) state.visibleGames else emptyList()
+            // Owner's request (02/12): the row is no longer shown in the library. The icons are still
+            // read (iconStripOn keeps MemcardCovers scanning) for the game page and the Memória tab;
+            // the Icon Museum stays in the library's ⋮ menu.
+            val stripGames = emptyList<GameInfo>()
             LaunchedEffect(stripGames) {
                 HomeInputController.setRecents(stripGames.size) { i ->
                     stripGames.getOrNull(i)?.let(openGame)
@@ -1763,14 +1766,6 @@ private fun LibraryOverflowMenu(
             }
             }
             1 -> {
-                LibraryOverflowItem(
-                    glyph = "◇",
-                    label = str("nexus.icons.option"),
-                    trailing = if (LibraryIconStrip.show.value) str("common.on") else str("common.off"),
-                    iconRes = com.armsx2.R.drawable.ic_nx_card,
-                ) {
-                    closeThen { LibraryIconStrip.set(!LibraryIconStrip.show.value) }
-                }
             LibraryOverflowItem(
                 glyph = if (use3dCovers) "3D" else "2D",
                 label = str("games.overflow.coverStyle"),
