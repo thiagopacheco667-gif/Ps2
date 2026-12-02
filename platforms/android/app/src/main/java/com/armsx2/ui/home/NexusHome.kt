@@ -119,6 +119,8 @@ internal fun NexusHome(
         (recents + shown.sortedBy { it.sortKey(forceEn) }).distinctBy { it.uri.toString() }.take(30)
     }
     var shownIn by remember { mutableStateOf(false) }
+    // The game in the middle of the cover row: the disc below shows it.
+    var centred by remember { mutableStateOf<GameInfo?>(null) }
     LaunchedEffect(Unit) { shownIn = true }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Navy)) {
@@ -144,11 +146,11 @@ internal fun NexusHome(
                         }
                     }
                     BoxWithConstraints(Modifier.weight(0.58f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                        if (carousel.isNotEmpty()) CoverCarousel(carousel, forceEn, height = maxHeight, showTitle = true)
+                        if (carousel.isNotEmpty()) CoverCarousel(carousel, forceEn, height = maxHeight, showTitle = true) { centred = it }
                     }
                 }
                 androidx.compose.runtime.CompositionLocalProvider(LocalWideHome provides true) {
-                    if (initialized) HomeBottomCards(last, wide = true) { last?.let { viewModel.launch(it) } }
+                    if (initialized) HomeBottomCards(centred ?: last, wide = true)
                 }
             }
             return@BoxWithConstraints
@@ -170,10 +172,10 @@ internal fun NexusHome(
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp), contentAlignment = Alignment.Center) {
                 // Below ~160 dp a cover row stops reading as one; the panels keep the space then.
                 if (carousel.isNotEmpty() && maxHeight >= 160.dp) {
-                    CoverCarousel(carousel, forceEn, height = maxHeight.coerceAtMost(420.dp), showTitle = true, titleLines = 2)
+                    CoverCarousel(carousel, forceEn, height = maxHeight.coerceAtMost(460.dp), showTitle = true, titleLines = 2) { centred = it }
                 }
             }
-            if (initialized) HomeBottomCards(last, wide = false) { last?.let { viewModel.launch(it) } }
+            if (initialized) HomeBottomCards(centred ?: last, wide = false)
         }
     }
 }
@@ -353,7 +355,7 @@ private fun WideContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier,
                     Text(str("nexus.home.continue").uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, color = LabelBlue, maxLines = 1)
                 }
                 Spacer(Modifier.height(6.dp))
-                Text(game.displayTitle(forceEn), fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(game.displayTitle(forceEn), fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 if (lastSession.isNotEmpty()) InfoLine(R.drawable.ic_nx_refresh, lastSession, oneLine = true)
                 if (played.isNotEmpty()) {
@@ -436,7 +438,7 @@ private fun EmptyPanel(libraryEmpty: Boolean, focus: Modifier, wide: Boolean = f
  * through the app's image cache.
  */
 @Composable
-private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1) {
+private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1, onCentre: (GameInfo?) -> Unit = {}) {
     // Open on the second cover, so there is a cover on each side (the first already sits in the
     // continue panel above); with fewer than three there is nothing to balance.
     val state = rememberLazyListState(initialFirstVisibleItemIndex = if (games.size >= 3) 1 else 0)
@@ -446,7 +448,7 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
         val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 44.dp else 30.dp
         val rowH = height - titleH - 4.dp
         // Small enough that the neighbours show whole (three covers across an upright phone).
-        val itemW = (rowH * 0.7f * 0.92f).coerceAtMost((maxWidth - 24.dp) / 3.2f)
+        val itemW = (rowH * 0.72f).coerceAtMost(maxWidth / 2.7f)
         val side = ((maxWidth - itemW) / 2).coerceAtLeast(0.dp)
         // Index of the cover nearest the centre, from the layout the row already computed.
         val centre by remember {
@@ -461,6 +463,7 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
         LaunchedEffect(centre) {
             if (lastCentre >= 0 && centre != lastCentre) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
             lastCentre = centre
+            onCentre(games.getOrNull(centre))
         }
         Column {
             LazyRow(
@@ -496,7 +499,7 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
                             Modifier.fillMaxSize().graphicsLayer { alpha = glow }
                                 .background(Brush.radialGradient(listOf(Blue.copy(alpha = 0.45f), Color.Transparent))),
                         )
-                        GameCoverArt(game, Modifier.fillMaxSize().padding(4.dp), whole = true)
+                        GameCoverArt(game, Modifier.fillMaxSize(), whole = true)
                     }
                 }
             }
@@ -634,20 +637,20 @@ private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot
  * which repeated the bar. Both animate/refresh only while Home is on screen.
  */
 @Composable
-private fun HomeBottomCards(last: GameInfo?, wide: Boolean, onPlay: () -> Unit) {
+private fun HomeBottomCards(last: GameInfo?, wide: Boolean) {
     Row(
         Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp)
-            .height(if (wide) 96.dp else 176.dp),
+            .height(if (wide) 78.dp else 138.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (last != null) DiscCard(last, wide, Modifier.weight(1f).fillMaxHeight(), onPlay)
+        if (last != null) DiscCard(last, wide, Modifier.weight(1f).fillMaxHeight())
         ClockCard(wide, Modifier.weight(1f).fillMaxHeight())
     }
 }
 
 /** The last game's cover cut into a disc, spinning slowly; a tap starts the game. */
 @Composable
-private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier, onPlay: () -> Unit) {
+private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
     val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "disc")
     val angle by spin.animateFloat(
         0f, 360f,
@@ -655,7 +658,7 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier, onPlay: 
         label = "disc-angle",
     )
     val shape = RoundedCornerShape(18.dp)
-    val disc = if (wide) 64.dp else 96.dp
+    val disc = if (wide) 56.dp else 78.dp
     @Composable
     fun Disc() = Box(Modifier.size(disc), contentAlignment = Alignment.Center) {
         GameCoverArt(
@@ -681,7 +684,7 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier, onPlay: 
     }
     if (wide) {
         Row(
-            modifier.padFocusRing(shape).softPanel().clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onPlay() }.padding(horizontal = 14.dp),
+            modifier.softPanel().padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Disc()
@@ -690,7 +693,7 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier, onPlay: 
         }
     } else {
         Column(
-            modifier.padFocusRing(shape).softPanel().clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onPlay() }.padding(10.dp),
+            modifier.softPanel().padding(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -723,30 +726,16 @@ private fun ClockCard(wide: Boolean, modifier: Modifier) {
     }
     val time = remember(now) { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now)) }
     val date = remember(now) { java.text.SimpleDateFormat("EEE · dd MMM", java.util.Locale.getDefault()).format(java.util.Date(now)).uppercase().replace(".", "") }
-    // Same limits as the app's battery/heat warnings (BatteryWatcher: low under 20%, hot from 35 °C).
-    val status = battery?.let { (pct, c) ->
-        when {
-            c >= 35 -> str("nexus.home.clock.hot") to Color(0xFFFFD29A)
-            pct <= 20 -> str("nexus.home.clock.low") to Color(0xFFFFD29A)
-            else -> str("nexus.home.clock.good") to Color(0xFF9FE6C2)
-        }
-    }
     Column(
         modifier.softPanel().padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(time, fontSize = if (wide) 30.sp else 44.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = 2.sp, color = Color(0xFFEAF2FF), maxLines = 1)
+        Text(time, fontSize = if (wide) 28.sp else 40.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = 2.sp, color = Color(0xFFEAF2FF), maxLines = 1)
         Text(date, fontSize = 10.sp, letterSpacing = 3.sp, color = Color(0xFFA9BEDF), maxLines = 1)
         if (!wide) Spacer(Modifier.height(8.dp))
         battery?.let { (pct, c) ->
             Text("$pct%  ·  $c °C", fontSize = 12.sp, color = Color(0xFFCFE0FF), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
-        }
-        status?.let { (text, tint) ->
-            Text(
-                text, fontSize = 11.sp, color = tint, maxLines = 1,
-                modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(tint.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 3.dp),
-            )
         }
     }
 }
