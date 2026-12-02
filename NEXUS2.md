@@ -201,3 +201,4 @@ Regra: só a camada visual muda. Motor, opções, valores, chaves de configuraç
 - Carrossel do Início começa colado à esquerda (o selecionado é o primeiro à esquerda); centro do disco escuro com aro azul.
 - Entrada do Início em etapas: cabeçalho desce, painel "Continuar" vem da esquerda, capas crescem, disco/relógio sobem (só alpha/posição/escala, < 1 s).
 - Página do jogo: mostra a BIOS usada (a do jogo, senão a global) com bandeira; aviso quando a região da BIOS difere da do jogo. Jogos sem conquistas: só "Sem conquistas".
+- Abertura nova (sem vídeo, desenhada no app: ui/nexus/NexusBootIntro.kt): escuro → luz azul → N com profundidade e reflexo → NEXUS2 → o nome some, o N voa até o logo do cabeçalho do Início, perde a profundidade, vira o ícone hexagonal e o NEXUS2 aparece ao lado; o Início entra em seguida. Uma vez por abertura do app, toque pula. Vídeo próprio do usuário (Ajustes › App) continua tocando como antes.

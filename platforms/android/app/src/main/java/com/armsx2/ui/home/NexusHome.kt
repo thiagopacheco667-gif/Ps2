@@ -70,6 +70,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.armsx2.ui.nexus.bootLogoTarget
+import com.armsx2.ui.nexus.bootNameTarget
 import androidx.compose.ui.unit.sp
 import com.armsx2.GameInfo
 import com.armsx2.PlayTime
@@ -120,6 +122,8 @@ internal fun NexusHome(
     }
     // The game in the middle of the cover row: the disc below shows it.
     var centred by remember { mutableStateOf<GameInfo?>(null) }
+    // Opening right after the boot logo: the header is where the logo lands, so it stays put.
+    val flyIn = remember { com.armsx2.ui.nexus.NexusBoot.active.value }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Navy)) {
         HomeBackdrop(last, Modifier.fillMaxSize())
@@ -130,7 +134,7 @@ internal fun NexusHome(
             // The middle row takes exactly what the header and the panels leave (weight), and the
             // carousel sizes its covers from that measured height: nothing is cut on a short screen.
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-                Box(Modifier.entrance(0, Enter.Down)) { HomeHeader(viewModel, compact = true) }
+                Box(if (flyIn) Modifier else Modifier.entrance(0, Enter.Down)) { HomeHeader(viewModel, compact = true) }
                 Row(
                     Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -159,7 +163,7 @@ internal fun NexusHome(
             Modifier.fillMaxSize().widthIn(max = 900.dp).align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBars),
         ) {
-            Box(Modifier.entrance(0, Enter.Down)) { HomeHeader(viewModel) }
+            Box(if (flyIn) Modifier else Modifier.entrance(0, Enter.Down)) { HomeHeader(viewModel) }
             Box(Modifier.entrance(1, Enter.Left)) {
                 if (last != null) {
                     ContinuePanel(last, forceEn, Modifier.focusRequester(firstFocus)) { viewModel.launch(last) }
@@ -187,6 +191,7 @@ private enum class Enter { Down, Left, Zoom, Up }
 private fun Modifier.entrance(step: Int, style: Enter): Modifier {
     val a = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) {
+        com.armsx2.ui.nexus.NexusBoot.awaitHome()
         kotlinx.coroutines.delay(60L + step * 120L)
         a.animateTo(1f, tween(if (style == Enter.Zoom) 620 else 520, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
@@ -230,7 +235,8 @@ private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false) {
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = if (compact) 4.dp else 10.dp, bottom = if (compact) 2.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(painterResource(R.drawable.nexus_logo), contentDescription = null, modifier = Modifier.size(if (compact) 32.dp else 38.dp).clip(RoundedCornerShape(10.dp)))
+        com.armsx2.ui.nexus.BootTargetsLifecycle()
+        Image(painterResource(R.drawable.nexus_logo), contentDescription = null, modifier = Modifier.size(if (compact) 32.dp else 38.dp).bootLogoTarget().clip(RoundedCornerShape(10.dp)))
         Spacer(Modifier.width(10.dp))
         Text(
             buildAnnotatedString {
@@ -240,7 +246,7 @@ private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false) {
             fontSize = 18.sp,
             fontWeight = FontWeight.Light,
             letterSpacing = 6.sp,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).bootNameTarget(),
             maxLines = 1,
         )
         Row(
