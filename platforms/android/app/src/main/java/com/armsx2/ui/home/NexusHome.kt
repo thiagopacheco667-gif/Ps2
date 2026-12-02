@@ -253,6 +253,11 @@ private fun HeaderIcon(@DrawableRes icon: Int, label: String, onClick: () -> Uni
 /** True inside the landscape (console) layout. */
 private val LocalWideHome = androidx.compose.runtime.staticCompositionLocalOf { false }
 
+/** The continue-playing area: no frame, just a soft glow of blue that fades out downwards. */
+private fun Modifier.softPanel() = this.clip(RoundedCornerShape(18.dp)).background(
+    Brush.verticalGradient(listOf(Color(0xFF3C6EC8).copy(alpha = 0.20f), Color(0xFF285096).copy(alpha = 0.06f), Color.Transparent)),
+)
+
 /** Glass panel: dark, moderately transparent, thin edge. */
 private fun Modifier.panel(shape: RoundedCornerShape = RoundedCornerShape(6.dp)) =
     this.clip(shape).background(PanelFill).border(1.dp, PanelEdge, shape)
@@ -266,7 +271,7 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
     val played = PlayTime.formatPlayed(PlayTime.playedSeconds(game.serial))
     val running = MainActivityRuntime.currentGame.value?.uri == game.uri &&
         (MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING || MainActivityRuntime.eState.value == com.armsx2.EmuState.PAUSED)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).panel().padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).softPanel().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_nx_play), null, tint = Blue, modifier = Modifier.size(13.dp))
             Spacer(Modifier.width(8.dp))
@@ -338,7 +343,7 @@ private fun WideContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier,
     val played = PlayTime.formatPlayed(PlayTime.playedSeconds(game.serial))
     val running = MainActivityRuntime.currentGame.value?.uri == game.uri &&
         (MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING || MainActivityRuntime.eState.value == com.armsx2.EmuState.PAUSED)
-    Row(Modifier.fillMaxSize().panel().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxSize().softPanel().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         val shape = RoundedCornerShape(10.dp)
         GameCoverArt(game, Modifier.fillMaxHeight().aspectRatio(0.7f).clip(shape).border(1.dp, Blue.copy(alpha = 0.35f), shape))
         Spacer(Modifier.width(12.dp))
