@@ -118,10 +118,8 @@ internal fun NexusHome(
     val carousel = remember(shown, recents) {
         (recents + shown.sortedBy { it.sortKey(forceEn) }).distinctBy { it.uri.toString() }.take(30)
     }
-    var shownIn by remember { mutableStateOf(false) }
     // The game in the middle of the cover row: the disc below shows it.
     var centred by remember { mutableStateOf<GameInfo?>(null) }
-    LaunchedEffect(Unit) { shownIn = true }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Navy)) {
         HomeBackdrop(last, Modifier.fillMaxSize())
@@ -132,50 +130,75 @@ internal fun NexusHome(
             // The middle row takes exactly what the header and the panels leave (weight), and the
             // carousel sizes its covers from that measured height: nothing is cut on a short screen.
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-                HomeHeader(viewModel, compact = true)
+                Box(Modifier.entrance(0, Enter.Down)) { HomeHeader(viewModel, compact = true) }
                 Row(
                     Modifier.fillMaxWidth().weight(1f).padding(horizontal = 14.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(Modifier.weight(0.42f).fillMaxHeight()) {
+                    Box(Modifier.weight(0.42f).fillMaxHeight().entrance(1, Enter.Left)) {
                         if (last != null) {
                             WideContinuePanel(last, forceEn, Modifier.focusRequester(firstFocus)) { viewModel.launch(last) }
                         } else if (initialized) {
                             EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus), wide = true)
                         }
                     }
-                    BoxWithConstraints(Modifier.weight(0.58f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    BoxWithConstraints(Modifier.weight(0.58f).fillMaxHeight().entrance(2, Enter.Zoom), contentAlignment = Alignment.Center) {
                         if (carousel.isNotEmpty()) CoverCarousel(carousel, forceEn, height = maxHeight, showTitle = true) { centred = it }
                     }
                 }
                 androidx.compose.runtime.CompositionLocalProvider(LocalWideHome provides true) {
-                    if (initialized) HomeBottomCards(centred ?: last, wide = true)
+                    if (initialized) Box(Modifier.entrance(3, Enter.Up)) { HomeBottomCards(centred ?: last, wide = true) }
                 }
             }
             return@BoxWithConstraints
         }
         // Portrait: the whole height is used. Header and the continue panel take what they need, the
         // carousel takes everything left between them and the four panels (weight), measured.
-        val enter by animateFloatAsState(if (shownIn) 1f else 0f, tween(320), label = "home-enter")
         Column(
             Modifier.fillMaxSize().widthIn(max = 900.dp).align(Alignment.TopCenter)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .graphicsLayer { alpha = enter; translationY = (1f - enter) * 24f },
+                .windowInsetsPadding(WindowInsets.statusBars),
         ) {
-            HomeHeader(viewModel)
-            if (last != null) {
-                ContinuePanel(last, forceEn, Modifier.focusRequester(firstFocus)) { viewModel.launch(last) }
-            } else if (initialized) {
-                EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
+            Box(Modifier.entrance(0, Enter.Down)) { HomeHeader(viewModel) }
+            Box(Modifier.entrance(1, Enter.Left)) {
+                if (last != null) {
+                    ContinuePanel(last, forceEn, Modifier.focusRequester(firstFocus)) { viewModel.launch(last) }
+                } else if (initialized) {
+                    EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
+                }
             }
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp).entrance(2, Enter.Zoom), contentAlignment = Alignment.Center) {
                 // Below ~160 dp a cover row stops reading as one; the panels keep the space then.
                 if (carousel.isNotEmpty() && maxHeight >= 160.dp) {
                     CoverCarousel(carousel, forceEn, height = maxHeight.coerceAtMost(460.dp), showTitle = true, titleLines = 2) { centred = it }
                 }
             }
-            if (initialized) HomeBottomCards(centred ?: last, wide = false)
+            if (initialized) Box(Modifier.entrance(3, Enter.Up)) { HomeBottomCards(centred ?: last, wide = false) }
+        }
+    }
+}
+
+/** How each part of the Home arrives when it opens: the header drops in, the continue panel slides
+ *  from the left, the covers grow into place, the disc and clock rise from below — one after the
+ *  other. Only alpha/translation/scale on the layer (no relayout), once per opening, under a second. */
+private enum class Enter { Down, Left, Zoom, Up }
+
+@Composable
+private fun Modifier.entrance(step: Int, style: Enter): Modifier {
+    val a = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(60L + step * 120L)
+        a.animateTo(1f, tween(if (style == Enter.Zoom) 620 else 520, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    return this.graphicsLayer {
+        val v = a.value
+        val r = 1f - v
+        alpha = v
+        when (style) {
+            Enter.Down -> translationY = -r * 28.dp.toPx()
+            Enter.Left -> translationX = -r * 70.dp.toPx()
+            Enter.Zoom -> { val k = 0.82f + 0.18f * v; scaleX = k; scaleY = k }
+            Enter.Up -> translationY = r * 56.dp.toPx()
         }
     }
 }
@@ -439,23 +462,24 @@ private fun EmptyPanel(libraryEmpty: Boolean, focus: Modifier, wide: Boolean = f
  */
 @Composable
 private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1, onCentre: (GameInfo?) -> Unit = {}) {
-    // Open on the second cover, so there is a cover on each side (the first already sits in the
-    // continue panel above); with fewer than three there is nothing to balance.
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = if (games.size >= 3) 1 else 0)
+    // Covers start at the left margin; the selected one is the cover at that start.
+    val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val fling = rememberSnapFlingBehavior(state)
+    val fling = rememberSnapFlingBehavior(state, androidx.compose.foundation.gestures.snapping.SnapPosition.Start)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 44.dp else 30.dp
         val rowH = height - titleH - 4.dp
         // Small enough that the neighbours show whole (three covers across an upright phone).
         val itemW = (rowH * 0.72f).coerceAtMost(maxWidth / 2.7f)
-        val side = ((maxWidth - itemW) / 2).coerceAtLeast(0.dp)
+        val startPad = 14.dp
+        // Room after the last cover so it too can reach the start.
+        val endPad = (maxWidth - itemW - startPad).coerceAtLeast(0.dp)
         // Index of the cover nearest the centre, from the layout the row already computed.
         val centre by remember {
             derivedStateOf {
                 val info = state.layoutInfo
-                val mid = (info.viewportStartOffset + info.viewportEndOffset) / 2
-                info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - mid) }?.index ?: 0
+                // Offsets count from the start of the content (after the start padding).
+                info.visibleItemsInfo.minByOrNull { abs(it.offset) }?.index ?: 0
             }
         }
         // A soft tick each time a new cover settles in the centre while swiping (not on first show).
@@ -469,14 +493,14 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
             LazyRow(
                 state = state,
                 flingBehavior = fling,
-                contentPadding = PaddingValues(horizontal = side),
+                contentPadding = PaddingValues(start = startPad, end = endPad),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth().height(rowH),
             ) {
                 itemsIndexed(games, key = { _, g -> g.uri.toString() }) { index, game ->
                     val selected = index == centre
-                    val scale by animateFloatAsState(if (selected) 1f else 0.84f, tween(220), label = "cover-scale")
+                    val scale by animateFloatAsState(if (selected) 1f else 0.86f, tween(220), label = "cover-scale")
                     val glow by animateFloatAsState(if (selected) 1f else 0f, tween(220), label = "cover-glow")
                     val shape = RoundedCornerShape(12.dp)
                     Box(
@@ -516,8 +540,8 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
                 color = Color(0xFFDDE3F5),
                 maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().height(titleH - 2.dp).padding(horizontal = 24.dp, vertical = 6.dp),
+                textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth().height(titleH - 2.dp).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
             )
         }
     }
@@ -671,11 +695,12 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
                 .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.32f), Color.Transparent), start = Offset.Zero, end = Offset(disc.value * 2f, disc.value * 2f))),
         )
         Box(
-            Modifier.size(disc * 0.30f).clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Color(0xFFDCEBFF).copy(alpha = 0.35f)),
+            Modifier.size(disc * 0.32f).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Color(0xFF070D1C))
+                .border(1.5.dp, Blue.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(disc * 0.16f).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF050E24)))
+            Box(Modifier.size(disc * 0.13f).clip(androidx.compose.foundation.shape.CircleShape).background(Color.Black))
         }
     }
     val label = @Composable {

@@ -333,7 +333,7 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                 Text(str("nexus.game.achievements").uppercase(), fontSize = 11.sp, letterSpacing = 4.sp, color = labelBlue)
                 val list = badges
                 when {
-                    unsupported -> Text(str("nexus.ach.unsupported"), fontSize = 13.sp, color = com.armsx2.ui.nexus.NexusColors.Warn)
+                    unsupported -> Text(str("nexus.game.noAchShort"), fontSize = 13.sp, color = colors.onSurfaceVariant)
                     !list.isNullOrEmpty() -> {
                         val shown = list.take(15)
                         shown.chunked(5).forEach { row ->
@@ -357,7 +357,48 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                         str("nexus.game.achievements.value").replace("{n}", ach.softcore.toString()).replace("{total}", ach.total.toString()),
                         fontSize = 14.sp, color = colors.onSurface,
                     )
-                    else -> Text(str("nexus.game.noAch"), fontSize = 12.sp, lineHeight = 16.sp, color = colors.onSurfaceVariant)
+                    else -> Text(str("nexus.game.noAchShort"), fontSize = 13.sp, color = colors.onSurfaceVariant)
+                }
+
+                // The BIOS this game boots with (its own, else the global one) and whether its region
+                // matches the game's. Read from the BIOS image itself, as the BIOS screen does.
+                val biosInfo by produceState<com.armsx2.BiosInfo?>(null, game.uri) {
+                    value = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val own = game.settingsKey?.let { com.armsx2.config.ConfigStore.resolveForGame(it).system.biosFilename }?.takeIf { it.isNotBlank() }
+                            val file = own?.let { java.io.File(com.armsx2.runtime.MainActivityRuntime.internalBiosDir(context), it) }?.takeIf { it.isFile }
+                                ?: com.armsx2.runtime.MainActivityRuntime.bios.value?.let { java.io.File(it) }?.takeIf { it.isFile }
+                                ?: return@runCatching null
+                            val fd = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+                            kr.co.iefriends.pcsx2.NativeApp.getBiosInfoFromFd(fd.detachFd())
+                        }.getOrNull()
+                    }
+                }
+                biosInfo?.let { bi ->
+                    val biosRegion = when (bi.region) { 0 -> "Japan"; 1 -> "USA"; 2 -> "Europe"; 4 -> "Asia"; 6 -> "China"; else -> null }
+                    val gameRegion = game.region
+                    val mismatch = biosRegion != null && gameRegion != null && biosRegion != gameRegion &&
+                        !(biosRegion == "Asia" && gameRegion in setOf("Hong Kong", "Korea", "Asia"))
+                    fun label(r: String): String { val k = "nexus.region." + r.replace(" ", ""); return str(k).let { if (it == k) r else it } }
+                    val bshape = RoundedCornerShape(16.dp)
+                    Column(
+                        Modifier.fillMaxWidth().clip(bshape)
+                            .background(if (mismatch) androidx.compose.ui.graphics.Color(0xFFFFB86B).copy(alpha = 0.10f) else androidx.compose.ui.graphics.Color(0xFF3C6EC8).copy(alpha = 0.12f))
+                            .clickable { UiNavigator.openFrom(AppRoute.BiosManager(game)) }
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                    ) {
+                        Text(
+                            "BIOS  ${bi.regionFlag}  " + (biosRegion?.let { label(it) } ?: "") + "   ›",
+                            fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.onSurface,
+                        )
+                        if (mismatch) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                str("nexus.game.biosMismatch").replace("{game}", label(gameRegion!!)),
+                                fontSize = 12.sp, lineHeight = 16.sp, color = androidx.compose.ui.graphics.Color(0xFFFFD29A),
+                            )
+                        }
+                    }
                 }
 
                 // Technical facts as quiet tags.
