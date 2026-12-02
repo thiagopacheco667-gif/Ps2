@@ -439,7 +439,9 @@ private fun EmptyPanel(libraryEmpty: Boolean, focus: Modifier, wide: Boolean = f
  */
 @Composable
 private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1) {
-    val state = rememberLazyListState()
+    // Open on the second cover, so there is a cover on each side (the first already sits in the
+    // continue panel above); with fewer than three there is nothing to balance.
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = if (games.size >= 3) 1 else 0)
     val scope = rememberCoroutineScope()
     val fling = rememberSnapFlingBehavior(state)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
