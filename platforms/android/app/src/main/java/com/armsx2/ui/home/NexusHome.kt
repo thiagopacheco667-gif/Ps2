@@ -141,7 +141,9 @@ internal fun NexusHome(
                         if (carousel.isNotEmpty()) CoverCarousel(carousel, forceEn, height = maxHeight, showTitle = true)
                     }
                 }
-                if (initialized) QuickPanels(shown, oneRow = true)
+                androidx.compose.runtime.CompositionLocalProvider(LocalWideHome provides true) {
+                    if (initialized) QuickPanels(shown, oneRow = true)
+                }
             }
             return@BoxWithConstraints
         }
@@ -225,9 +227,11 @@ private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false) {
             }
             HeaderIcon(R.drawable.ic_nx_pad, str("nexus.home.h.controls")) { UiNavigator.openFrom(AppRoute.ControllerManager) }
             HeaderIcon(R.drawable.ic_trophy, str("nexus.home.h.achievements")) { UiNavigator.selectTab(MainTab.Achievements) }
-            Spacer(Modifier.width(4.dp))
-            com.armsx2.ui.common.LibraryStatusCluster(compact = true)
-            Spacer(Modifier.width(8.dp))
+            if (compact) {
+                Spacer(Modifier.width(4.dp))
+                com.armsx2.ui.common.LibraryStatusCluster(compact = true)
+                Spacer(Modifier.width(8.dp))
+            }
         }
     }
 }
@@ -243,6 +247,9 @@ private fun HeaderIcon(@DrawableRes icon: Int, label: String, onClick: () -> Uni
         Icon(painterResource(icon), contentDescription = label, tint = Color(0xFFDDE3F5), modifier = Modifier.size(19.dp))
     }
 }
+
+/** True inside the landscape (console) layout. */
+private val LocalWideHome = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** Glass panel: dark, moderately transparent, thin edge. */
 private fun Modifier.panel(shape: RoundedCornerShape = RoundedCornerShape(20.dp)) =
@@ -429,7 +436,7 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
     val scope = rememberCoroutineScope()
     val fling = rememberSnapFlingBehavior(state)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 44.dp else 26.dp
+        val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 44.dp else 30.dp
         val rowH = height - titleH - 4.dp
         val itemW = (rowH * 0.7f * 0.92f).coerceAtMost(maxWidth * 0.42f)
         val side = ((maxWidth - itemW) / 2).coerceAtLeast(0.dp)
@@ -440,6 +447,12 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
                 val mid = (info.viewportStartOffset + info.viewportEndOffset) / 2
                 info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - mid) }?.index ?: 0
             }
+        }
+        // A soft tick each time a new cover settles in the centre while swiping (not on first show).
+        var lastCentre by remember { mutableStateOf(-1) }
+        LaunchedEffect(centre) {
+            if (lastCentre >= 0 && centre != lastCentre) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
+            lastCentre = centre
         }
         Column {
             LazyRow(
@@ -526,8 +539,6 @@ private fun QuickPanels(shown: List<GameInfo>, oneRow: Boolean) {
     }
     val na = str("nexus.ingame.notAvailable")
     val panels: List<@Composable (Modifier) -> Unit> = listOf(
-        { m -> QuickPanel(R.drawable.ic_nx_games, str("nexus.home.q.collection"),
-            str("nexus.home.library.count").replace("{n}", shown.size.toString()), null, m) { UiNavigator.selectTab(MainTab.Library) } },
         { m -> QuickPanel(R.drawable.ic_nx_card, str("nexus.home.q.cards"),
             cards?.let { str(if (it == 1) "nexus.home.q.card1" else "nexus.home.q.cardsN").replace("{n}", it.toString()) } ?: na,
             null, m) { UiNavigator.openFrom(AppRoute.MemoryCardManager()) } },
@@ -542,10 +553,8 @@ private fun QuickPanels(shown: List<GameInfo>, oneRow: Boolean) {
             if (biosOk && core && shown.isNotEmpty()) NexusColors.Ok else NexusColors.Warn, m) { UiNavigator.selectTab(MainTab.Settings) } },
     )
     Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = if (oneRow) 4.dp else 6.dp, bottom = if (oneRow) 8.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        panels.chunked(if (oneRow) 4 else 2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { it(Modifier.weight(1f).height(if (oneRow) 56.dp else 66.dp)) }
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(if (oneRow) 10.dp else 8.dp)) {
+            panels.forEach { it(Modifier.weight(1f).height(if (oneRow) 56.dp else 92.dp)) }
         }
     }
 }
@@ -553,6 +562,31 @@ private fun QuickPanels(shown: List<GameInfo>, oneRow: Boolean) {
 @Composable
 private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot: Color?, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
+    if (!LocalWideHome.current) {
+        Column(
+            modifier.padFocusRing(shape).panel(shape)
+                .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SUBMENU); onClick() }
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box(
+                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
+                    .background(Brush.linearGradient(listOf(Violet.copy(alpha = 0.35f), Blue.copy(alpha = 0.25f)))),
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(icon), null, tint = Color(0xFFB9C8FF), modifier = Modifier.size(19.dp)) }
+            Spacer(Modifier.height(6.dp))
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF4F5FA), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (dot != null) {
+                    Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(dot))
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(value, fontSize = 11.sp, color = Color(0xFFAEB7D3), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        return
+    }
     Row(
         modifier.padFocusRing(shape).panel(shape)
             .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SUBMENU); onClick() }

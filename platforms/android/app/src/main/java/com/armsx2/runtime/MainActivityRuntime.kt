@@ -2406,6 +2406,7 @@ open class MainActivityRuntime : ComponentActivity() {
         runCatching { com.armsx2.config.ConfigStore.migrateIopThreadLag() }
         runCatching { com.armsx2.config.ConfigStore.migrateIopThreadNarrowTier() }
         runCatching { com.armsx2.config.ConfigStore.migrateAchievementsToSettings() }
+        runCatching { com.armsx2.config.ConfigStore.migrateGameLandscape() }
         // Steer the renderer's Auto resolution. Vulkan HW on Adreno (tile-memory framebuffer-fetch
         // fast path), on any device whose GL driver cannot read the render target in-tile (OpenGL then
         // flushes the tile on every self-referential draw), and on Mali Valhall v9 (G57/G68/G77/G78),

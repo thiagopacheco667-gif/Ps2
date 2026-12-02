@@ -5,6 +5,8 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,7 +111,20 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                         ) { viewModel.toggleFavorite(game) }
                     }
                     Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 18.dp), contentAlignment = Alignment.Center) {
-                        GameCoverArt(game, Modifier.width(180.dp).aspectRatio(0.7f))
+                        // The cover, lit from behind in the Nexus2 colours.
+                        Box(
+                            Modifier.width(230.dp).height(250.dp).background(
+                                androidx.compose.ui.graphics.Brush.radialGradient(
+                                    listOf(androidx.compose.ui.graphics.Color(0xFF35A8FF).copy(alpha = 0.28f), androidx.compose.ui.graphics.Color.Transparent),
+                                ),
+                            ),
+                        )
+                        val cshape = RoundedCornerShape(14.dp)
+                        GameCoverArt(
+                            game,
+                            Modifier.width(190.dp).aspectRatio(0.7f).clip(cshape)
+                                .border(1.dp, androidx.compose.ui.graphics.Color(0xFF8257FF).copy(alpha = 0.45f), cshape),
+                        )
                     }
                 }
             }
@@ -124,18 +139,35 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                     overflow = TextOverflow.Ellipsis,
                     color = colors.onBackground,
                 )
-                game.serial?.takeIf { it.isNotBlank() }?.let {
-                    Spacer(Modifier.height(6.dp))
-                    Text(it, fontSize = 14.sp, color = colors.onSurfaceVariant)
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    game.region?.let { NexusChip(it) }
-                    if (game.extension.isNotBlank()) NexusChip(game.extension)
-                    size?.let { NexusChip(formatSize(it)) }
+                Spacer(Modifier.height(10.dp))
+                // Friendly facts only: where the game is from, and whether it plays.
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    game.region?.let { r ->
+                        val key = "nexus.region." + r.replace(" ", "")
+                        val label = str(key).let { if (it == key) r else it }
+                        NexusChip((com.armsx2.regionFlagFor(r)?.let { "$it  " } ?: "") + label)
+                    }
+                    compatLabelKey(game.compatibility)?.let { key ->
+                        NexusChip(str(key), accent = if (game.compatibility >= 4) com.armsx2.ui.nexus.NexusColors.Ok else null)
+                    }
                 }
                 Spacer(Modifier.height(20.dp))
-                NexusPrimaryButton(str("action.play").uppercase(), Modifier.focusRequester(playFocus)) { viewModel.launch(game) }
+                val pshape = RoundedCornerShape(50)
+                Row(
+                    Modifier.focusRequester(playFocus).fillMaxWidth().height(54.dp).padFocusRing(pshape).clip(pshape)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                listOf(androidx.compose.ui.graphics.Color(0xFF8257FF), androidx.compose.ui.graphics.Color(0xFF5B6CFF), androidx.compose.ui.graphics.Color(0xFF35A8FF)),
+                            ),
+                        )
+                        .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); viewModel.launch(game) },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Icon(painterResource(R.drawable.ic_nx_play), null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(str("action.play").uppercase(), fontSize = 17.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = androidx.compose.ui.graphics.Color.White)
+                }
                 if (hasSaves) {
                     Spacer(Modifier.height(10.dp))
                     NexusSecondaryButton(str("nexus.home.fromSave"), Modifier.fillMaxWidth(), icon = R.drawable.ic_nx_save) {
@@ -154,41 +186,32 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                         UiNavigator.openFrom(AppRoute.MemoryCardManager(game))
                     }
                 }
+
+                // Your history with this game, as three cards.
+                val played = PlayTime.formatPlayed(PlayTime.playedSeconds(game.serial))
+                val last = PlayTime.formatLastPlayed(PlayTime.lastPlayedMillis(game.serial))
+                val ach = PlayTime.achievements(game.serial)
+                val unsupported = PlayTime.achievementsUnsupported(game.serial)
+                Spacer(Modifier.height(22.dp))
+                Text(str("nexus.game.yourHistory"), fontSize = 19.sp, fontWeight = FontWeight.Bold, color = colors.onBackground)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    StatCard(R.drawable.ic_nx_gauge, played.ifEmpty { str("nexus.game.never") }, str("nexus.game.playTime"), Modifier.weight(1f))
+                    StatCard(R.drawable.ic_nx_refresh, last.ifEmpty { str("nexus.game.never") }, str("nexus.game.lastPlayed"), Modifier.weight(1f))
+                    StatCard(
+                        R.drawable.ic_trophy,
+                        when {
+                            unsupported -> str("nexus.ach.unsupported")
+                            ach != null -> "${ach.softcore}/${ach.total}"
+                            else -> "—"
+                        },
+                        str("nexus.game.achievements"),
+                        Modifier.weight(1f),
+                    )
+                }
             }
 
-            Text(
-                str("nexus.game.info"),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.onBackground,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 4.dp),
-            )
-            val played = PlayTime.formatPlayed(PlayTime.playedSeconds(game.serial))
-            val last = PlayTime.formatLastPlayed(PlayTime.lastPlayedMillis(game.serial))
-            val ach = PlayTime.achievements(game.serial)
-            NexusRow(str("nexus.game.playTime"), value = played.ifEmpty { str("nexus.game.never") })
-            NexusDivider()
-            NexusRow(str("nexus.game.lastPlayed"), value = last.ifEmpty { str("nexus.game.never") })
-            compatLabelKey(game.compatibility)?.let { key ->
-                NexusDivider()
-                NexusRow(str("nexus.game.compat"), value = str(key))
-            }
-            PlayTime.revision.value
-            // Nexus2: four separate things, never merged: achievements unlocked, their percentage
-            // (RetroAchievements), an unsupported disc version (no figures at all), and campaign
-            // completion, which only the player can state (no source knows when a PS2 story ends).
-            if (PlayTime.achievementsUnsupported(game.serial)) {
-                NexusDivider()
-                NexusRow(str("nexus.game.achievements"), value = str("nexus.ach.unsupported"), valueColor = com.armsx2.ui.nexus.NexusColors.Warn)
-            } else if (ach != null) {
-                NexusDivider()
-                NexusRow(
-                    str("nexus.game.achievements"),
-                    value = str("nexus.game.achievements.value").replace("{n}", ach.softcore.toString()).replace("{total}", ach.total.toString()) +
-                        " · " + (ach.softcore * 100 / ach.total) + "%",
-                )
-            }
-            NexusDivider()
+            Spacer(Modifier.height(14.dp))
             val completedAt = GameCompletionState(game.serial)
             NexusRow(
                 str("nexus.game.completion"),
@@ -198,13 +221,37 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                 valueColor = if (completedAt > 0L) com.armsx2.ui.nexus.NexusColors.Ok else null,
                 onClick = { com.armsx2.GameCompletion.set(game.serial, completedAt <= 0L) },
             )
-            if (copies > 1) {
-                NexusDivider()
-                NexusRow(str("nexus.game.copies"), value = copies.toString())
-            }
+
+            // The technical facts, folded away: still all here, just not the first thing you read.
+            var techOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             NexusDivider()
-            NexusRow(str("nexus.game.bios"), chevron = true, onClick = { UiNavigator.openFrom(AppRoute.BiosManager(game)) })
+            NexusRow(str("nexus.game.technical"), chevron = true, onClick = { techOpen = !techOpen })
+            if (techOpen) {
+                game.serial?.takeIf { it.isNotBlank() }?.let {
+                    NexusDivider(); NexusRow(str("nexus.ingame.serial"), value = it)
+                }
+                if (game.extension.isNotBlank()) { NexusDivider(); NexusRow(str("nexus.game.format"), value = game.extension) }
+                size?.let { NexusDivider(); NexusRow(str("nexus.home.fileSize"), value = formatSize(it)) }
+                if (copies > 1) { NexusDivider(); NexusRow(str("nexus.game.copies"), value = copies.toString()) }
+                NexusDivider()
+                NexusRow(str("nexus.game.bios"), chevron = true, onClick = { UiNavigator.openFrom(AppRoute.BiosManager(game)) })
+            }
         }
+    }
+}
+
+@Composable
+private fun StatCard(@DrawableRes icon: Int, value: String, label: String, modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).background(colors.surface)
+            .border(1.dp, androidx.compose.ui.graphics.Color(0xFF3A4A8A).copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+    ) {
+        androidx.compose.material3.Icon(painterResource(icon), null, tint = colors.primary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(value, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 11.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

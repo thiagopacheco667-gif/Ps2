@@ -616,7 +616,8 @@ data class OutputSettings(
      *  · 3 Auto-Rotate. Applied via MainActivityRuntime.applyEmulationOrientation, resolved
      *  per-game at game boot (global in the library/menus). Seeded from the legacy global
      *  "ui.orientation" pref on first load. */
-    val orientation: Int = 0,
+    // Nexus2: games landscape by default (the app itself stays upright, see LauncherOrientationPreferences).
+    val orientation: Int = 1,
     /** GitHub #375: in PORTRAIT, top-align the render (true, default) instead of vertical-
      *  centering (false), so the bottom is free for touch controls. Applied live via
      *  NativeApp.setPortraitRenderTop; only affects a portrait window. */

@@ -371,6 +371,8 @@ private val BASE_EN: Map<String, String> = mapOf(
     "nexus.ingame.gameInfo" to "Game info",
     "nexus.ingame.serial" to "Serial",
     "nexus.ingame.customSettings" to "Custom settings",
+    "nexus.game.yourHistory" to "Your history",
+    "nexus.game.technical" to "Technical details",
     "nexus.nav.memory" to "Memory",
     "nexus.nav.achievements" to "Achievements",
     "nexus.nav.system" to "System",
