@@ -5,7 +5,7 @@ App Android de emulação de PS2 ("Nexus2"), fork do ARMSX2 (derivado do PCSX2, 
 ## Regras do dono
 - Não mexer no núcleo C++ (pcsx2/) sem necessidade comprovada; preservar saves, memory cards, ISOs, configurações.
 - Nunca inventar dados, métricas, links ou opções. Dado indisponível = "Não disponível".
-- Paleta: fundo #090B12, superfície #141A27, violeta #8257FF, azul #35A8FF, texto #F4F5FA. Títulos com a fonte de identidade; textos/valores em Inter.
+- Paleta "PS2 clássico" (aprovada 02/12): fundo azul-noite #050B1C, superfície #0C1730, azul #7FB3FF/#8CC0FF, vidro azul com borda fina, texto #EAF2FF; violeta #8257FF só em detalhe. Títulos finos e espaçados; textos/valores em Inter.
 - Nada de recomendações Turnip/Adreno para Mali; nunca trocar o driver sozinho.
 - Desempenho da emulação vem antes de qualquer efeito visual.
 - O dono autorizou executar as etapas sem pedir permissão; antes de cada etapa grande, mostrar arquivos/risco/estratégia.

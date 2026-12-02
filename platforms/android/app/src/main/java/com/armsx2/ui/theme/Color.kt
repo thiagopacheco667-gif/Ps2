@@ -15,12 +15,15 @@ val NexusBlue = Color(0xFF35A8FF)
 // Night palette leans on the OG ARMSX2 blue — a deep navy rather than near-black —
 // so the backdrop scrim, cards, toolbar and search field all read blue (matching
 // vivi's mockups). Kept dark/desaturated so covers still pop; tune the ramp here.
-val NightBackground = Color(0xFF090B12)
-val NightSurface = Color(0xFF141A27)
-val NightSurfaceRaised = Color(0xFF1C2435)
-val NightOutline = Color(0xFF2A3347)
-val NightText = Color(0xFFF4F5FA)
-val NightTextMuted = Color(0xFF9CA3B8)
+// Nexus2 "PS2 clássico" (approved preview, 02/12): night-blue ground, blue glass, blue and white
+// accents; violet only as a small detail.
+val Ps2Blue = Color(0xFF7FB3FF)
+val NightBackground = Color(0xFF050B1C)
+val NightSurface = Color(0xFF0C1730)
+val NightSurfaceRaised = Color(0xFF132447)
+val NightOutline = Color(0xFF26406E)
+val NightText = Color(0xFFEAF2FF)
+val NightTextMuted = Color(0xFFA3B6D8)
 
 val DayBackground = Color(0xFFF4F7FC)
 val DaySurface = Color(0xFFFFFFFF)

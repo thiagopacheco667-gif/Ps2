@@ -158,19 +158,20 @@ private fun TabItem(spec: TabSpec, selected: Boolean, modifier: Modifier = Modif
         verticalArrangement = Arrangement.Center,
     ) {
         val glow by animateFloatAsState(if (selected) 1f else 0f, animationSpec = tween(220), label = "tab-glow")
+        // "PS2 clássico": a thin light line over the selected section instead of a filled pill.
         Box(
-            Modifier.size(width = 56.dp, height = if (compact) 26.dp else 32.dp).clip(RoundedCornerShape(16.dp)).background(pill)
-                .background(
-                    androidx.compose.ui.graphics.Brush.horizontalGradient(
-                        listOf(Color(0xFF8257FF).copy(alpha = 0.55f * glow), Color(0xFF35A8FF).copy(alpha = 0.45f * glow)),
-                    ),
-                ),
+            Modifier.width(26.dp).height(2.dp).clip(RoundedCornerShape(1.dp))
+                .background(Color(0xFF8CC0FF).copy(alpha = glow)),
+        )
+        Spacer(Modifier.height(if (compact) 3.dp else 5.dp))
+        Box(
+            Modifier.size(width = 56.dp, height = if (compact) 22.dp else 26.dp),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painterResource(spec.icon),
                 contentDescription = null,
-                tint = if (selected) colors.onPrimaryContainer else content,
+                tint = if (selected) Color.White else content,
                 modifier = Modifier.size(22.dp),
             )
         }
