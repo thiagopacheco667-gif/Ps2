@@ -212,16 +212,6 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
             }
 
             Spacer(Modifier.height(14.dp))
-            val completedAt = GameCompletionState(game.serial)
-            NexusRow(
-                str("nexus.game.completion"),
-                description = str(if (completedAt > 0L) "nexus.game.completion.unmark" else "nexus.game.completion.mark"),
-                value = if (completedAt > 0L) str("nexus.game.completion.manual").replace("{date}", PlayTime.formatLastPlayed(completedAt))
-                    else str("nexus.game.completion.unverified"),
-                valueColor = if (completedAt > 0L) com.armsx2.ui.nexus.NexusColors.Ok else null,
-                onClick = { com.armsx2.GameCompletion.set(game.serial, completedAt <= 0L) },
-            )
-
             // The technical facts, folded away: still all here, just not the first thing you read.
             var techOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             NexusDivider()
