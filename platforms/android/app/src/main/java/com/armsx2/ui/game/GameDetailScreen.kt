@@ -159,8 +159,8 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                     Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 20.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    val cshape = RoundedCornerShape(4.dp)
-                    GameCoverArt(game, Modifier.width(120.dp).aspectRatio(0.7f).clip(cshape).border(1.dp, glassEdge.copy(alpha = 0.5f), cshape))
+                    val cshape = RoundedCornerShape(10.dp)
+                    GameCoverArt(game, Modifier.width(120.dp).aspectRatio(0.7f).clip(cshape))
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(game.displayTitle(forceEn), fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, color = androidx.compose.ui.graphics.Color.White)
@@ -179,10 +179,10 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
 
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val pshape = RoundedCornerShape(5.dp)
+                    val pshape = RoundedCornerShape(18.dp)
                     Row(
-                        Modifier.focusRequester(playFocus).weight(1f).height(52.dp).padFocusRing(pshape).clip(pshape)
-                            .background(glassFill).border(1.dp, glassEdge, pshape)
+                        Modifier.focusRequester(playFocus).weight(1f).height(54.dp).padFocusRing(pshape).clip(pshape)
+                            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF4F86E0).copy(alpha = 0.55f), androidx.compose.ui.graphics.Color(0xFF2F5CB0).copy(alpha = 0.40f))))
                             .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); viewModel.launch(game) },
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
@@ -212,9 +212,11 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                 // The game's own PS2 icon (save, disc, or the downloaded set), turning.
                 val serial = game.serial?.takeIf { it.isNotBlank() }
                 var iconShown by remember(serial) { androidx.compose.runtime.mutableStateOf(false) }
-                val pshape2 = RoundedCornerShape(6.dp)
+                val pshape2 = RoundedCornerShape(18.dp)
                 Row(
-                    Modifier.fillMaxWidth().clip(pshape2).background(panelFill).border(1.dp, panelEdge, pshape2).padding(14.dp),
+                    Modifier.fillMaxWidth().clip(pshape2)
+                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF3C6EC8).copy(alpha = 0.20f), androidx.compose.ui.graphics.Color(0xFF285096).copy(alpha = 0.06f))))
+                        .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
@@ -226,7 +228,18 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                         if (serial != null) {
                             com.armsx2.ui.home.AnimatedPs2Icon(
                                 key = "detail:${serial.uppercase()}",
-                                load = { withContext(Dispatchers.IO) { com.armsx2.memcard.MemcardCovers.loadIcon(serial) } },
+                                load = {
+                                    withContext(Dispatchers.IO) {
+                                        var icon = com.armsx2.memcard.MemcardCovers.loadIcon(serial)
+                                        var tries = 0
+                                        while (icon == null && tries < 20) {
+                                            kotlinx.coroutines.delay(200)
+                                            icon = com.armsx2.memcard.MemcardCovers.loadIcon(serial)
+                                            tries++
+                                        }
+                                        icon
+                                    }
+                                },
                                 options = com.armsx2.memcard.Ps2IconRenderer.Options(background = false, fill = 0.9f),
                                 aspect = 1f,
                                 maxWidth = 200,
@@ -252,10 +265,15 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                 // History: a ring for this game's share of the most played one, then the last seven days.
                 Text(str("nexus.game.yourHistory").uppercase(), fontSize = 11.sp, letterSpacing = 4.sp, color = labelBlue)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val frac = if (maxSecs > 0) (secs.toFloat() / maxSecs).coerceIn(0f, 1f) else 0f
+                    val target = if (maxSecs > 0) (secs.toFloat() / maxSecs).coerceIn(0f, 1f) else 0f
+                    val ringAnim = remember { androidx.compose.animation.core.Animatable(0f) }
+                    androidx.compose.runtime.LaunchedEffect(target) {
+                        ringAnim.animateTo(target, androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                    }
+                    val frac = ringAnim.value
                     Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
                         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 9.dp.toPx())
+                            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 9.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
                             drawArc(androidx.compose.ui.graphics.Color(0x268CC0FF), -90f, 360f, false, style = stroke)
                             drawArc(androidx.compose.ui.graphics.Color(0xFF8CC0FF), -90f, 360f * frac, false, style = stroke)
                         }
@@ -272,16 +290,41 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                     }
                 }
                 val peak = (week.maxOrNull() ?: 0L).coerceAtLeast(1L)
+                val grow = remember { androidx.compose.animation.core.Animatable(0f) }
+                androidx.compose.runtime.LaunchedEffect(game.serial) {
+                    grow.animateTo(1f, androidx.compose.animation.core.tween(850, delayMillis = 150, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                }
+                val dayNames = remember {
+                    val fmt = java.text.SimpleDateFormat("EEEEE", java.util.Locale.getDefault())
+                    (6 downTo 0).map { back ->
+                        fmt.format(java.util.Date(System.currentTimeMillis() - back * 24L * 60 * 60 * 1000)).uppercase()
+                    }
+                }
                 Row(
-                    Modifier.fillMaxWidth().height(64.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    Modifier.fillMaxWidth().height(84.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     week.forEachIndexed { i, v ->
-                        Box(
-                            Modifier.weight(1f).height((56f * v / peak).coerceAtLeast(if (v > 0) 3f else 1f).dp)
-                                .background(if (i == 6) androidx.compose.ui.graphics.Color(0xFF8CC0FF) else androidx.compose.ui.graphics.Color(0x598CC0FF)),
-                        )
+                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                            val h = (60f * v / peak * grow.value).coerceAtLeast(if (v > 0) 4f else 0f)
+                            Box(Modifier.fillMaxWidth().height(60.dp), contentAlignment = Alignment.BottomCenter) {
+                                // Empty days: a faint dot on the baseline, so the week still reads.
+                                if (v <= 0) Box(Modifier.size(5.dp).clip(RoundedCornerShape(50)).background(androidx.compose.ui.graphics.Color(0x338CC0FF)))
+                                else Box(
+                                    Modifier.fillMaxWidth(0.62f).height(h.dp)
+                                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
+                                        .background(
+                                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                if (i == 6) listOf(androidx.compose.ui.graphics.Color(0xFFB4D6FF), androidx.compose.ui.graphics.Color(0xFF5B92E8))
+                                                else listOf(androidx.compose.ui.graphics.Color(0xB38CC0FF), androidx.compose.ui.graphics.Color(0x408CC0FF)),
+                                            ),
+                                        ),
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(dayNames[i], fontSize = 10.sp, color = if (i == 6) colors.onSurface else colors.onSurfaceVariant)
+                        }
                     }
                 }
                 Text(str("nexus.game.week"), fontSize = 10.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(top = 0.dp))
@@ -298,8 +341,7 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                                 row.forEach { bdg ->
                                     coil.compose.AsyncImage(
                                         bdg.imageUrl, bdg.title,
-                                        Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(4.dp))
-                                            .border(1.dp, if (bdg.unlocked) glassEdge else panelEdge, RoundedCornerShape(4.dp))
+                                        Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp))
                                             .graphicsLayer { alpha = if (bdg.unlocked) 1f else 0.45f },
                                     )
                                 }
@@ -341,15 +383,12 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
 
 @Composable
 private fun Ps2Tag(text: String, color: androidx.compose.ui.graphics.Color, quiet: Boolean = false) {
-    val shape = RoundedCornerShape(3.dp)
+    val shape = RoundedCornerShape(50)
     Text(
         text,
         modifier = Modifier.clip(shape)
-            .then(
-                if (quiet) Modifier.background(androidx.compose.ui.graphics.Color(0x0DFFFFFF))
-                else Modifier.border(1.dp, color.copy(alpha = 0.5f), shape),
-            )
-            .padding(horizontal = 8.dp, vertical = 5.dp),
+            .background(if (quiet) androidx.compose.ui.graphics.Color(0x0FFFFFFF) else color.copy(alpha = 0.14f))
+            .padding(horizontal = 11.dp, vertical = 5.dp),
         fontSize = 11.sp,
         color = color,
         maxLines = 1,

@@ -255,12 +255,13 @@ fun HomeScreen(
     // Nexus2: the icon row above the library reads the same icons, with or without the covers.
     remember { LibraryIconStrip.load() }
     val iconStripOn = LibraryIconStrip.show.value
-    LaunchedEffect(iconStripOn) { com.armsx2.memcard.MemcardCovers.stripActive.value = iconStripOn }
+    // Icons are always read now: the game page and the Memória tab show them (the row is gone).
+    LaunchedEffect(Unit) { com.armsx2.memcard.MemcardCovers.stripActive.value = true }
     val emuState = MainActivityRuntime.eState.value
     // A set of online icons downloaded or deleted changes covers too.
     val onlineIcons = com.armsx2.memcard.OnlineIcons.generation.intValue
     LaunchedEffect(memcardCoversOn, iconStripOn, emuState, state.allGames, onlineIcons) {
-        if (memcardCoversOn || iconStripOn) com.armsx2.memcard.MemcardCovers.refresh(
+        com.armsx2.memcard.MemcardCovers.refresh(
             context,
             state.allGames.filter { it.platform == GamePlatform.PS2 }.mapNotNull { g ->
                 g.serial?.takeIf { it.isNotBlank() }?.let { com.armsx2.memcard.MemcardCovers.DiscGame(it, g.uri) }

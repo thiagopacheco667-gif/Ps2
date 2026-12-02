@@ -81,6 +81,19 @@ fun HomeDashboard(viewModel: HomeViewModel = viewModel()) {
     val nativeReady = MainActivityRuntime.nativeReady.value
     // Same trigger as the library, so opening the app on Home still scans the game folders.
     LaunchedEffect(directories, nativeReady) { viewModel.load(directories, nativeReady) }
+    // Nexus2: read the games' PS2 icons as soon as the library is known (the game page and the
+    // Memória tab show them; the library row that used to start the scan is gone).
+    val homeContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(state.allGames) {
+        if (state.allGames.isEmpty()) return@LaunchedEffect
+        com.armsx2.memcard.MemcardCovers.stripActive.value = true
+        com.armsx2.memcard.MemcardCovers.refresh(
+            homeContext,
+            state.allGames.filter { it.platform == com.armsx2.GamePlatform.PS2 }.mapNotNull { g ->
+                g.serial?.takeIf { it.isNotBlank() }?.let { com.armsx2.memcard.MemcardCovers.DiscGame(it, g.uri) }
+            },
+        )
+    }
     // Nexus2: if the app died during "Analisar desempenho", put the game's own settings back.
     LaunchedEffect(Unit) {
         com.armsx2.perf.NexusBenchmark.recoverIfInterrupted()
