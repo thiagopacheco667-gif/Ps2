@@ -319,10 +319,10 @@ object LauncherOrientationPreferences {
 }
 
 private val NightScheme = darkColorScheme(
-    primary = NexusViolet,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF2E2266),
-    onPrimaryContainer = Color(0xFFE6DEFF),
+    primary = Ps2Blue,
+    onPrimary = Color(0xFF04122E),
+    primaryContainer = Color(0xFF17336A),
+    onPrimaryContainer = Color(0xFFDCEBFF),
     secondary = NexusBlue,
     onSecondary = Color(0xFF00213A),
     secondaryContainer = Color(0xFF113A5C),

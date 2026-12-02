@@ -257,6 +257,39 @@ object RaLibrary {
 
     // ---- hashing ----------------------------------------------------------------------------
 
+    /** Nexus2: one achievement of a game, for the game page's badge row. */
+    data class Badge(val title: String, val imageUrl: String, val unlocked: Boolean)
+
+    /**
+     * Nexus2: [serial]'s achievements with their real badges and the player's unlocks, from the RA web
+     * API (API_GetGameInfoAndUserProgress), matched by the disc's RetroAchievements hash — never by
+     * name. Null without a Web API key, a known hash, a catalogue match or a connection. Blocking.
+     */
+    fun badgesFor(context: Context, serial: String?): List<Badge>? {
+        val s = serial?.takeIf { it.isNotBlank() } ?: return null
+        val key = webApiKey
+        val user = userName
+        if (key.isEmpty() || user.isEmpty()) return null
+        val hash = cachedHash(s) ?: return null
+        val gameId = loadOrFetchCatalog(context, user, key)?.hashToGame?.get(hash) ?: return null
+        val body = get("$API/API_GetGameInfoAndUserProgress.php?g=$gameId&u=${enc(user)}&y=${enc(key)}") ?: return null
+        return runCatching {
+            val ach = JSONObject(body).optJSONObject("Achievements") ?: return null
+            val out = ArrayList<Pair<Int, Badge>>()
+            ach.keys().forEach { k ->
+                val o = ach.optJSONObject(k) ?: return@forEach
+                val badge = o.optString("BadgeName").takeIf { it.isNotBlank() } ?: return@forEach
+                val unlocked = o.optString("DateEarned").isNotBlank() || o.optString("DateEarnedHardcore").isNotBlank()
+                out += o.optInt("DisplayOrder") to Badge(
+                    o.optString("Title"),
+                    "https://media.retroachievements.org/Badge/$badge" + (if (unlocked) "" else "_lock") + ".png",
+                    unlocked,
+                )
+            }
+            out.sortedWith(compareBy({ !it.second.unlocked }, { it.first })).map { it.second }
+        }.getOrNull()
+    }
+
     private fun cachedHash(serial: String): String? = runCatching {
         MainActivityRuntime.prefs.getString(HASH_PREFIX + serial, null)?.takeIf { it.isNotEmpty() }
     }.getOrNull()

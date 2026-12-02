@@ -86,11 +86,15 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
 
-private val Violet = Color(0xFF8257FF)
-private val Blue = Color(0xFF35A8FF)
-private val Navy = Color(0xFF070A16)
-private val PanelFill = Color(0xFF101730).copy(alpha = 0.72f)
-private val PanelEdge = Color(0xFF3A4A8A).copy(alpha = 0.45f)
+// "PS2 clássico" (approved preview): night blue, blue glass, white type, nearly square corners.
+private val Violet = Color(0xFFB4D2FF)
+private val Blue = Color(0xFF8CC0FF)
+private val Navy = Color(0xFF02060F)
+private val PanelFill = Color(0xFF285096).copy(alpha = 0.22f)
+private val PanelEdge = Color(0xFF96C3FF).copy(alpha = 0.30f)
+private val GlassFill = Color(0xFF78AAFF).copy(alpha = 0.20f)
+private val GlassEdge = Color(0xFFB4D2FF).copy(alpha = 0.70f)
+private val LabelBlue = Color(0xFF8FB6F0)
 
 /**
  * Nexus2 Home, console style: compact header, the "Continue playing" panel, a carousel of the
@@ -172,22 +176,23 @@ internal fun NexusHome(
     }
 }
 
-/** Navy with two soft blue/violet glows and a few thin light streaks. Drawn once; no animation. */
+/** Night blue with a fog of light and translucent columns rising from the floor, as on the PS2's
+ *  start screen. Drawn once; no animation. */
 @Composable
 private fun HomeLightBackdrop(modifier: Modifier) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        drawRect(Brush.radialGradient(listOf(Violet.copy(alpha = 0.22f), Color.Transparent), Offset(w * 0.85f, h * 0.18f), w * 0.9f))
-        drawRect(Brush.radialGradient(listOf(Blue.copy(alpha = 0.18f), Color.Transparent), Offset(w * 0.1f, h * 0.55f), w * 0.8f))
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF050711).copy(alpha = 0.8f)), startY = h * 0.6f, endY = h))
-        val streaks = listOf(0.30f to 0.18f, 0.44f to 0.10f, 0.58f to 0.14f)
-        streaks.forEach { (y, a) ->
-            drawLine(
-                Brush.horizontalGradient(listOf(Color.Transparent, Blue.copy(alpha = a), Violet.copy(alpha = a * 0.7f), Color.Transparent)),
-                start = Offset(-w * 0.1f, h * (y + 0.12f)),
-                end = Offset(w * 1.1f, h * (y - 0.08f)),
-                strokeWidth = 1.5f,
+        drawRect(Brush.radialGradient(listOf(Color(0xFF0E2A5C), Color(0xFF061433), Color(0xFF02060F)), Offset(w * 0.5f, h * 0.3f), maxOf(w, h) * 0.75f))
+        val cols = listOf(0.12f to 0.36f, 0.27f to 0.50f, 0.45f to 0.26f, 0.63f to 0.62f, 0.82f to 0.40f)
+        val widths = listOf(0.055f, 0.035f, 0.075f, 0.03f, 0.06f)
+        cols.forEachIndexed { i, (x, height) ->
+            val cw = w * widths[i]
+            val top = h * (1f - height)
+            drawRect(
+                Brush.verticalGradient(listOf(Color(0x0078B4FF), Color(0x2E78B4FF), Color(0x0D78B4FF)), startY = top, endY = h),
+                topLeft = Offset(w * x - cw / 2, top),
+                size = androidx.compose.ui.geometry.Size(cw, h - top),
             )
         }
     }
@@ -207,11 +212,11 @@ private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false) {
         Text(
             buildAnnotatedString {
                 withStyle(SpanStyle(color = Color(0xFFE8ECF7))) { append("NEXUS") }
-                withStyle(SpanStyle(color = Color(0xFF6E8BFF))) { append("2") }
+                withStyle(SpanStyle(color = Color(0xFF7FB3FF), fontWeight = FontWeight.Medium)) { append("2") }
             },
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Light,
+            letterSpacing = 6.sp,
             modifier = Modifier.weight(1f),
             maxLines = 1,
         )
@@ -252,7 +257,7 @@ private fun HeaderIcon(@DrawableRes icon: Int, label: String, onClick: () -> Uni
 private val LocalWideHome = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** Glass panel: dark, moderately transparent, thin edge. */
-private fun Modifier.panel(shape: RoundedCornerShape = RoundedCornerShape(20.dp)) =
+private fun Modifier.panel(shape: RoundedCornerShape = RoundedCornerShape(6.dp)) =
     this.clip(shape).background(PanelFill).border(1.dp, PanelEdge, shape)
 
 /** CONTINUE PLAYING: the last game really played, its last session, its own time, two actions. */
@@ -268,7 +273,7 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_nx_play), null, tint = Blue, modifier = Modifier.size(13.dp))
             Spacer(Modifier.width(8.dp))
-            Text(str("nexus.home.continue").uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp, color = Color(0xFF9DB4FF))
+            Text(str("nexus.home.continue").uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, color = LabelBlue)
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.Top) {
@@ -299,10 +304,10 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val bshape = RoundedCornerShape(50)
+            val bshape = RoundedCornerShape(5.dp)
             Row(
                 focus.weight(1f).height(48.dp).padFocusRing(bshape).clip(bshape)
-                    .background(Brush.horizontalGradient(listOf(Violet, Color(0xFF5B6CFF), Blue)))
+                    .background(GlassFill).border(1.dp, GlassEdge, bshape)
                     .clickable {
                         com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                         if (running) com.armsx2.ui.WindowImpl.showLibrary.value = false else onPlay()
@@ -315,7 +320,7 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
                 Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
             }
             Spacer(Modifier.width(8.dp))
-            val ishape = RoundedCornerShape(50)
+            val ishape = RoundedCornerShape(5.dp)
             Box(
                 Modifier.size(48.dp).padFocusRing(ishape).clip(ishape).border(1.dp, PanelEdge, ishape)
                     .clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) },
@@ -345,7 +350,7 @@ private fun WideContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier,
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(painterResource(R.drawable.ic_nx_play), null, tint = Blue, modifier = Modifier.size(11.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(str("nexus.home.continue").uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, color = Color(0xFF9DB4FF), maxLines = 1)
+                    Text(str("nexus.home.continue").uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, color = LabelBlue, maxLines = 1)
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(game.displayTitle(forceEn), fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -358,10 +363,10 @@ private fun WideContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier,
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val bshape = RoundedCornerShape(50)
+                val bshape = RoundedCornerShape(5.dp)
                 Row(
                     focus.weight(1f).height(38.dp).padFocusRing(bshape).clip(bshape)
-                        .background(Brush.horizontalGradient(listOf(Violet, Color(0xFF5B6CFF), Blue)))
+                        .background(GlassFill).border(1.dp, GlassEdge, bshape)
                         .clickable {
                             com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                             if (running) com.armsx2.ui.WindowImpl.showLibrary.value = false else onPlay()
@@ -374,7 +379,7 @@ private fun WideContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier,
                     Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
                 }
                 Spacer(Modifier.width(6.dp))
-                val ishape = RoundedCornerShape(50)
+                val ishape = RoundedCornerShape(5.dp)
                 Box(
                     Modifier.size(38.dp).padFocusRing(ishape).clip(ishape).border(1.dp, PanelEdge, ishape)
                         .clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) },
@@ -415,10 +420,10 @@ private fun EmptyPanel(libraryEmpty: Boolean, focus: Modifier, wide: Boolean = f
         Spacer(Modifier.height(4.dp))
         Text(str(if (libraryEmpty) "nexus.home.empty.body" else "nexus.home.noHistory.body"), fontSize = 13.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
-        val bshape = RoundedCornerShape(50)
+        val bshape = RoundedCornerShape(5.dp)
         Text(
             str(if (libraryEmpty) "nexus.home.addGames" else "nexus.home.openLibrary"),
-            modifier = focus.padFocusRing(bshape).clip(bshape).background(Brush.horizontalGradient(listOf(Violet, Blue)))
+            modifier = focus.padFocusRing(bshape).clip(bshape).background(GlassFill).border(1.dp, GlassEdge, bshape)
                 .clickable { UiNavigator.selectTab(MainTab.Library) }.padding(horizontal = 28.dp, vertical = 12.dp),
             fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White,
         )
@@ -473,7 +478,7 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
                             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = 0.55f + 0.45f * (0.3f + 0.7f * glow) }
                             .padFocusRing(shape)
                             .clip(shape)
-                            .border(BorderStroke((1 + glow).dp, Brush.verticalGradient(listOf(Violet.copy(alpha = 0.25f + 0.75f * glow), Blue.copy(alpha = 0.25f + 0.75f * glow)))), shape)
+                            .border(BorderStroke((1 + glow).dp, Brush.verticalGradient(listOf(Color(0xFFDCEBFF).copy(alpha = 0.2f + 0.8f * glow), Blue.copy(alpha = 0.2f + 0.8f * glow)))), shape)
                             .clickable {
                                 if (selected) {
                                     com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
@@ -561,7 +566,7 @@ private fun QuickPanels(shown: List<GameInfo>, oneRow: Boolean) {
 
 @Composable
 private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot: Color?, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(6.dp)
     if (!LocalWideHome.current) {
         Column(
             modifier.padFocusRing(shape).panel(shape)
@@ -572,7 +577,7 @@ private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot
         ) {
             Box(
                 Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
-                    .background(Brush.linearGradient(listOf(Violet.copy(alpha = 0.35f), Blue.copy(alpha = 0.25f)))),
+                    .background(Color(0xFF6E9CE6).copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) { Icon(painterResource(icon), null, tint = Color(0xFFB9C8FF), modifier = Modifier.size(19.dp)) }
             Spacer(Modifier.height(6.dp))
@@ -595,7 +600,7 @@ private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot
     ) {
         Box(
             Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(Violet.copy(alpha = 0.35f), Blue.copy(alpha = 0.25f)))),
+                .background(Color(0xFF6E9CE6).copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(painterResource(icon), null, tint = Color(0xFFB9C8FF), modifier = Modifier.size(22.dp))

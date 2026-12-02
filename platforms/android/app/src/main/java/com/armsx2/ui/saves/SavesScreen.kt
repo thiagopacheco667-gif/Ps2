@@ -1,6 +1,14 @@
 package com.armsx2.ui.saves
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -75,6 +83,9 @@ fun SavesScreen(homeViewModel: HomeViewModel = viewModel()) {
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
             )
 
+            // Nexus2 "PS2 clássico": the memory cards' saves as their 3D icons, like the console's browser.
+            MemcardIconGrid(games.mapNotNull { g -> g.serial?.uppercase()?.let { it to g.displayTitle(forceEn) } }.toMap())
+
             NexusSectionHeader(str("nexus.saves.states"))
             val list = entries
             val gameCount = list?.map { it.serial }?.distinct()?.size ?: 0
@@ -121,6 +132,60 @@ fun SavesScreen(homeViewModel: HomeViewModel = viewModel()) {
                 chevron = true,
                 onClick = { UiNavigator.openFrom(AppRoute.Settings(com.armsx2.navigation.SettingsCategory.General)) },
             )
+        }
+    }
+}
+
+/** The saves on the memory cards as turning PS2 icons, three per row; a tap opens the card manager. */
+@Composable
+private fun MemcardIconGrid(titles: Map<String, String>) {
+    val context = LocalContext.current
+    val icons by produceState<List<com.armsx2.memcard.MemcardCovers.ShowIcon>?>(null, titles.size) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                com.armsx2.memcard.MemcardCovers.viewerIcons(context, titles)
+                    .filter { it.origin is com.armsx2.memcard.MemcardCovers.FromCard }
+            }.getOrDefault(emptyList())
+        }
+    }
+    val list = icons ?: return
+    if (list.isEmpty()) return
+    NexusSectionHeader(str("nexus.saves.memcardIcons"))
+    val edge = androidx.compose.ui.graphics.Color(0xFF96C3FF).copy(alpha = 0.3f)
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+        list.take(12).chunked(3).forEach { row ->
+            Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
+                row.forEach { ic ->
+                    val shape = androidx.compose.foundation.shape.RoundedCornerShape(5.dp)
+                    Column(
+                        Modifier.weight(1f).clip(shape).clickable { UiNavigator.openFrom(AppRoute.MemoryCardManager()) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier.fillMaxWidth().aspectRatio(1f).clip(shape)
+                                .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0x3D8CBEFF), androidx.compose.ui.graphics.Color(0x1A14285A))))
+                                .border(1.dp, edge, shape),
+                        ) {
+                            com.armsx2.ui.home.AnimatedPs2Icon(
+                                key = "saves:" + ic.key,
+                                load = { withContext(Dispatchers.IO) { ic.load() } },
+                                options = com.armsx2.memcard.Ps2IconRenderer.Options(background = false, fill = 0.85f),
+                                aspect = 1f,
+                                maxWidth = 200,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            ic.title, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
     }
 }
