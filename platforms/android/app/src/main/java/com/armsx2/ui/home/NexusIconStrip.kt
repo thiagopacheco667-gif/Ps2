@@ -29,6 +29,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.getValue
 
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -116,8 +118,8 @@ internal fun NexusIconStrip(
         LazyRow(
             state = listState,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
         ) {
             itemsIndexed(games, key = { _, g -> g.uri.toString() }) { index, game ->
                 val serial = game.serial
@@ -170,15 +172,17 @@ private fun IconTile(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(16.dp)
+    val scale by androidx.compose.animation.core.animateFloatAsState(if (selected) 1.06f else 1f, label = "icon-sel")
     Column(
-        Modifier.width(78.dp).semantics { contentDescription = title },
+        Modifier.width(84.dp).semantics { contentDescription = title },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             Modifier.size(78.dp)
+                .graphicsLayer { scaleX = scale; scaleY = scale }
                 .padFocusRing(shape)
                 .clip(shape)
-                .background(colors.surface.copy(alpha = 0.75f))
+                .background(if (selected) colors.primary.copy(alpha = 0.16f) else colors.surface.copy(alpha = 0.75f))
                 .then(if (selected) Modifier.border(2.dp, colors.primary, shape) else Modifier)
                 .clickable(onClick = onClick)
                 .padding(6.dp),
@@ -187,11 +191,11 @@ private fun IconTile(
         Spacer(Modifier.height(5.dp))
         Text(
             title,
-            fontSize = 11.sp,
-            lineHeight = 13.sp,
-            color = if (selected) colors.onBackground else colors.onSurfaceVariant,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
+            fontSize = 12.sp,
+            lineHeight = 14.sp,
+            color = if (selected) colors.onBackground else colors.onSurface.copy(alpha = 0.82f),
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
