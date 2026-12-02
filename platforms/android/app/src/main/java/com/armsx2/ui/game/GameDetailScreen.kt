@@ -160,7 +160,7 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     val cshape = RoundedCornerShape(10.dp)
-                    GameCoverArt(game, Modifier.width(120.dp).aspectRatio(0.7f).clip(cshape))
+                    GameCoverArt(game, Modifier.width(120.dp).aspectRatio(0.7f), whole = true)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(game.displayTitle(forceEn), fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, color = androidx.compose.ui.graphics.Color.White)

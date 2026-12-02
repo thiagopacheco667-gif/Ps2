@@ -188,6 +188,27 @@ object InGameOverlay {
         }
     }
 
+    /** Nexus2: the game's picture at the moment the menu opened, for the frosted-glass backdrop.
+     *  The game is paused under the menu, so this IS what the screen shows; null until copied,
+     *  and cleared when the menu closes. A quarter-size copy: it is blurred anyway. */
+    val menuBackdrop = androidx.compose.runtime.mutableStateOf<android.graphics.Bitmap?>(null)
+
+    private fun captureBackdrop() {
+        menuBackdrop.value = null
+        if (android.os.Build.VERSION.SDK_INT < 24) return
+        val view = MainActivityRuntime.surface.value ?: return
+        val w = view.width
+        val h = view.height
+        if (w <= 0 || h <= 0 || !view.holder.surface.isValid) return
+        runCatching {
+            val bmp = android.graphics.Bitmap.createBitmap((w / 4).coerceAtLeast(1), (h / 4).coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
+            android.view.PixelCopy.request(view, bmp, { result ->
+                if (result == android.view.PixelCopy.SUCCESS && WindowImpl.overlayVisible.value) menuBackdrop.value = bmp
+                else bmp.recycle()
+            }, android.os.Handler(android.os.Looper.getMainLooper()))
+        }
+    }
+
     /** Nexus2: the game's FPS at the moment the in-game menu was opened (0 = not known). */
     val fpsAtOpen = androidx.compose.runtime.mutableFloatStateOf(0f)
 
@@ -213,6 +234,8 @@ object InGameOverlay {
             runCatching { NativeApp.getVPS() }.getOrDefault(0f) else 0f
         if (MainActivityRuntime.eState.value != EmuState.STOPPED) MainActivityRuntime.pauseForOverlay()
         com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.MENU_OPEN)
+        // After overlayVisible is set (below) the copy lands; it reads the frame now on screen.
+        android.os.Handler(android.os.Looper.getMainLooper()).post { captureBackdrop() }
         WindowImpl.overlayVisible.value = true
     }
 

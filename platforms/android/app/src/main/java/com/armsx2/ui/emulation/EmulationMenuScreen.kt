@@ -60,6 +60,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -127,6 +130,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
         }
     }
 
+    DisposableEffect(Unit) { onDispose { InGameOverlay.menuBackdrop.value = null } }
     DisposableEffect(viewModel, closeMenu) {
         viewModel.dismissHandler = closeMenu
         EmulationMenuInputController.bind(viewModel)
@@ -191,7 +195,24 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
     val gameAccent = com.armsx2.ui.nexus.rememberGameAccent(MainActivityRuntime.currentGame.value)
     val baseScheme = MaterialTheme.colorScheme
     val menuScheme = androidx.compose.runtime.remember(baseScheme, gameAccent) { baseScheme.withGameAccent(gameAccent) }
-    MaterialTheme(colorScheme = menuScheme) {
+    // Nexus2 (owner's request): the in-game menu reads in Inter throughout; the app's display face
+    // stays for the app's own screens.
+    val baseType = MaterialTheme.typography
+    val menuType = androidx.compose.runtime.remember(baseType) {
+        val inter = com.armsx2.ui.theme.NexusInter
+        baseType.copy(
+            displayLarge = baseType.displayLarge.copy(fontFamily = inter),
+            displayMedium = baseType.displayMedium.copy(fontFamily = inter),
+            displaySmall = baseType.displaySmall.copy(fontFamily = inter),
+            headlineLarge = baseType.headlineLarge.copy(fontFamily = inter),
+            headlineMedium = baseType.headlineMedium.copy(fontFamily = inter),
+            headlineSmall = baseType.headlineSmall.copy(fontFamily = inter),
+            titleLarge = baseType.titleLarge.copy(fontFamily = inter),
+            titleMedium = baseType.titleMedium.copy(fontFamily = inter),
+            titleSmall = baseType.titleSmall.copy(fontFamily = inter),
+        )
+    }
+    MaterialTheme(colorScheme = menuScheme, typography = menuType) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 700.dp
         // The one place the layout is chosen is the one place that tells the pad which way it
@@ -206,12 +227,23 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
             enter = fadeIn(tween(190, easing = EaseOut)),
             exit = fadeOut(tween(190, easing = EaseIn)),
         ) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.62f))
-                    .clickable(onClick = closeMenu),
-            )
+            // Nexus2 frosted glass: the game's own picture (copied as the menu opened; the game is
+            // paused, so it is what the screen shows), blurred, behind everything. Without a copy
+            // (old Android, no surface) the plain dimming stays.
+            val backdrop = InGameOverlay.menuBackdrop.value
+            Box(Modifier.fillMaxSize().clickable(onClick = closeMenu)) {
+                if (backdrop != null) {
+                    val img = androidx.compose.runtime.remember(backdrop) { backdrop.asImageBitmap() }
+                    androidx.compose.foundation.Image(
+                        img, null,
+                        Modifier.fillMaxSize().blur(26.dp),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    )
+                    Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = 0.38f)))
+                } else {
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.62f)))
+                }
+            }
         }
         // Right edge by default, left when the user asks for it. Everything that encodes
         // "which side" moves together — dock alignment, slide direction, which corners are
@@ -233,7 +265,8 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
                     shape = if (menuLeft) RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
                         else RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp),
-                    color = Color(0xF7081634), // "PS2 clássico": night-blue glass
+                    color = Color(0xB8081634), // frosted glass: night blue over the blurred game
+                    border = BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f)))),
                     // Set explicitly: with a translucent colour Surface cannot work out the text
                     // colour, and untinted text (action titles) came out black.
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -258,7 +291,8 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                         .widthIn(max = 900.dp),
                     shape = if (menuLeft) RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
                         else RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp),
-                    color = Color(0xF7081634), // "PS2 clássico": night-blue glass
+                    color = Color(0xB8081634), // frosted glass: night blue over the blurred game
+                    border = BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f)))),
                     // Set explicitly: with a translucent colour Surface cannot work out the text
                     // colour, and untinted text (action titles) came out black.
                     contentColor = MaterialTheme.colorScheme.onSurface,

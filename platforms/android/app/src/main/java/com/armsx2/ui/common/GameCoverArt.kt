@@ -26,7 +26,9 @@ import com.armsx2.CustomCovers
 import com.armsx2.GameInfo
 
 @Composable
-fun GameCoverArt(game: GameInfo, modifier: Modifier = Modifier) {
+/** [whole]: show the art as it is (a 3D box with its spine, or a flat cover), never cropped into a
+ *  rectangle and with no rounded clip — for the places that frame a single cover large. */
+fun GameCoverArt(game: GameInfo, modifier: Modifier = Modifier, whole: Boolean = false) {
     val context = LocalContext.current
     val customCover = remember(game.uri, CustomCovers.version.value) {
         CustomCovers.fileFor(context, game)
@@ -41,8 +43,8 @@ fun GameCoverArt(game: GameInfo, modifier: Modifier = Modifier) {
             .crossfade(true)
             .build(),
         contentDescription = game.title,
-        modifier = modifier.clip(RoundedCornerShape(14.dp)),
-        contentScale = ContentScale.Crop,
+        modifier = if (whole) modifier else modifier.clip(RoundedCornerShape(14.dp)),
+        contentScale = if (whole) ContentScale.Fit else ContentScale.Crop,
         loading = { GameCoverPlaceholder(game.title, game.serial) },
         error = {
             // Cover Region can point at a release the art repo has no cover for; falling straight
