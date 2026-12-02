@@ -305,12 +305,11 @@ object LibraryBackgroundColorPreferences {
 object LauncherOrientationPreferences {
     private const val Key = "ui.launcherOrientation"
 
-    // Nexus2: auto-rotate (3) by default — the app follows how the phone is held: the portrait Home
-    // standing up, the console layout lying down. (Locked landscape showed the landscape layout as a
-    // band on an upright phone.) A saved choice is kept; games keep their own orientation setting.
-    val mode = mutableStateOf(3)
+    // Nexus2: "use device setting" (0) by default — upright, and landscape only when the phone's own
+    // auto-rotate is on and it is turned (owner's request). Games open in landscape on their own tier.
+    val mode = mutableStateOf(0)
 
-    fun load() { mode.value = MainActivityRuntime.prefs.getInt(Key, 3).coerceIn(0, 3) }
+    fun load() { mode.value = MainActivityRuntime.prefs.getInt(Key, 0).coerceIn(0, 3) }
 
     fun set(value: Int) {
         val v = value.coerceIn(0, 3)

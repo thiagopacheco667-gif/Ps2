@@ -343,6 +343,21 @@ object ConfigStore {
         if (migrated !== global) saveGlobal(migrated)
     }
 
+    private const val KEY_GAME_LANDSCAPE_MIGRATED = "config.migrated.nexusGameLandscape"
+
+    /**
+     * Nexus2 (owner's request): games open in landscape. Once: a global emulation orientation still on
+     * "use device setting" (0, the old default) becomes landscape (1). Any other global choice, and
+     * every game's own orientation, is left as it is; changing it back afterwards stays.
+     */
+    fun migrateGameLandscape() {
+        if (MainActivityRuntime.prefs.getBoolean(KEY_GAME_LANDSCAPE_MIGRATED, false)) return
+        MainActivityRuntime.prefs.edit().putBoolean(KEY_GAME_LANDSCAPE_MIGRATED, true).apply()
+        if (MainActivityRuntime.prefs.getString(KEY_GLOBAL, null) == null) return
+        val global = loadGlobal()
+        if (global.output.orientation == 0) saveGlobal(global.copy(output = global.output.copy(orientation = 1)))
+    }
+
     private const val KEY_IOP_THREAD_NARROW_TIER_MIGRATED = "config.migrated.iopThreadNarrowTier"
 
     /**
