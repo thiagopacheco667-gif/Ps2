@@ -70,7 +70,7 @@ import kotlinx.coroutines.flow.first
  * picture is swapped for the same frame in two layers — the scene without the N
  * (boot3d_plate_*) and the N alone (boot3d_n_*), drawn with Screen so its black is see-through —
  * which look identical, so there is no cut. Then the scene fades, the N flies to the Home header
- * logo's exact place, shrinks, the hexagon traces itself around it and it becomes the flat icon;
+ * logo's exact place and shrinks into it — the header shows the same 3D N on a black tile —
  * NEXUS2 appears beside it and the dark falls away over the Home.
  *
  * Once per launch ([com.armsx2.BootSplashActivity] decides). Landscape and portrait have their own
@@ -108,6 +108,9 @@ fun Modifier.bootNameTarget(): Modifier = this
 fun BootTargetsLifecycle() {
     DisposableEffect(Unit) { onDispose { NexusBoot.logoTarget.value = null; NexusBoot.nameTarget.value = null } }
 }
+
+/** Inner padding of the header logo tile, shared so the flight lands exactly on it. */
+val BootLogoPad = 3.dp
 
 /** One clip's frame size, where its N crop sits, and the N itself inside that frame (pixels). */
 private class Clip(val video: Int, val plate: Int, val n: Int, val fw: Float, val fh: Float, val crop: Rect, val nBox: Rect)
@@ -155,9 +158,9 @@ private fun BootScene(clip: Clip) {
         NexusBoot.coverHeader.value = false
     }
     var origin by remember { mutableStateOf(Offset.Zero) }
-    val logo = painterResource(R.drawable.nexus_logo)
     val plate = ImageBitmap.imageResource(clip.plate)
     val nImg = ImageBitmap.imageResource(clip.n)
+    val landImg = ImageBitmap.imageResource(Land.n)
     val measurer = rememberTextMeasurer()
     val base = LocalTextStyle.current
     // Same text and style as the header's, so the hand-off is invisible.
@@ -171,10 +174,6 @@ private fun BootScene(clip: Clip) {
             maxLines = 1,
         )
     }
-    val hexPath = remember {
-        Path().apply { moveTo(54f, 25f); lineTo(79f, 39.5f); lineTo(79f, 68.5f); lineTo(54f, 83f); lineTo(29f, 68.5f); lineTo(29f, 39.5f); close() }
-    }
-    val hexLen = remember { PathMeasure().apply { setPath(hexPath, false) }.length }
 
     Box(
         Modifier.fillMaxSize()
@@ -200,54 +199,45 @@ private fun BootScene(clip: Clip) {
 
             val target = NexusBoot.logoTarget.value?.translate(-origin.x, -origin.y)
             val nameRect = NexusBoot.nameTarget.value?.translate(-origin.x, -origin.y)
-            val n0 = map(clip.nBox)
-            // Where the N ends: the flat icon's N strokes (viewport 40..68 × 39..69 of 108).
+            val crop0 = map(clip.crop)
+            // Where the N ends: the header tile, where the same N image sits fitted inside its padding.
+            val pad = BootLogoPad.toPx()
+            val inner = target?.let { Rect(it.left + pad, it.top + pad, it.right - pad, it.bottom - pad) }
             val fly = if (target != null) seg(now, 250f, 1350f) else 0f
-            val k1 = if (target != null) (target.height * 30f / 108f) / n0.height else 1f
-            val k = 1f + (k1 - 1f) * fly
-            val c1 = target?.let { Offset(it.left + it.width * 54f / 108f, it.top + it.height * 54f / 108f) } ?: n0.center
-            val c = lerpOffset(n0.center, c1, fly)
             val gone = if (target == null) seg(now, 300f, 900f) else 0f
-            val flatIn = if (target != null) seg(now, 1050f, 1350f) else 0f
             val outAfter = 1f - seg(now, HANDOFF, HANDOFF + 250f)
-
-            // The N (its own crop, scaled about its centre), Screen-blended: black adds nothing.
-            val nA = (1f - gone) * (1f - flatIn)
+            // The header's black tile fading in under the N as it lands.
+            if (target != null) {
+                val tileA = seg(now, 1050f, 1350f) * outAfter
+                if (tileA > 0f) drawRoundRect(Color.Black, target.topLeft, target.size, CornerRadius(10.dp.toPx()), alpha = tileA)
+            }
+            // The N travels from its place in the clip to the same image fitted in the header tile
+            // (the header always shows the landscape crop; the portrait one is the same N and swaps
+            // in at landing). Screen-blended, so the image's black adds nothing.
+            val nA = (1f - gone) * outAfter
             if (nA > 0f) {
-                val crop = map(clip.crop)
-                val left = c.x + (crop.left - n0.center.x) * k
-                val top = c.y + (crop.top - n0.center.y) * k
+                val img = if (inner != null && clip !== Land && fly >= 1f) landImg else nImg
+                val cw = if (img === landImg) Land.crop.width else clip.crop.width
+                val ch = if (img === landImg) Land.crop.height else clip.crop.height
+                var r = crop0
+                if (inner != null) {
+                    val sF = minOf(inner.width / cw, inner.height / ch)
+                    val end = Rect(Offset(inner.center.x - cw * sF / 2f, inner.center.y - ch * sF / 2f), Size(cw * sF, ch * sF))
+                    r = Rect(
+                        crop0.left + (end.left - crop0.left) * fly, crop0.top + (end.top - crop0.top) * fly,
+                        crop0.right + (end.right - crop0.right) * fly, crop0.bottom + (end.bottom - crop0.bottom) * fly,
+                    )
+                }
                 drawImage(
-                    nImg, dstOffset = IntOffset(left.toInt(), top.toInt()),
-                    dstSize = IntSize((crop.width * k).toInt().coerceAtLeast(1), (crop.height * k).toInt().coerceAtLeast(1)),
+                    img, dstOffset = IntOffset(r.left.toInt(), r.top.toInt()),
+                    dstSize = IntSize(r.width.toInt().coerceAtLeast(1), r.height.toInt().coerceAtLeast(1)),
                     alpha = nA, blendMode = BlendMode.Screen,
                 )
             }
-
-            if (target != null) {
-                // Icon box that grows from the N's current size: 108 units around its centre.
-                val unit = n0.height * k / 30f
-                val hex = seg(now, 550f, 1250f)
-                if (hex > 0f && flatIn < 1f) {
-                    val part = Path()
-                    PathMeasure().apply { setPath(hexPath, false); getSegment(0f, hexLen * hex, part, true) }
-                    withTransform({ translate(c.x - 54f * unit, c.y - 54f * unit); scale(unit, unit, Offset.Zero) }) {
-                        drawPath(part, Color(0xFF6FA8FF), alpha = 1f - flatIn, style = Stroke(4.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-                    }
-                }
-                // The real header icon (same drawable, same rounded clip) taking over at the end.
-                if (flatIn > 0f) {
-                    val a = flatIn * outAfter
-                    val sz = target.width
-                    val tl = target.topLeft
-                    val clipPath = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(target, CornerRadius(10.dp.toPx()))) }
-                    clipPath(clipPath) { translate(tl.x, tl.y) { with(logo) { draw(Size(sz, sz), alpha = a) } } }
-                }
-                // The header's NEXUS2 beside the icon, then the real one takes over.
-                if (nameRect != null) {
-                    val a = seg(now, 1300f, 1600f) * outAfter
-                    if (a > 0f) drawText(smallName, topLeft = Offset(nameRect.left - 8.dp.toPx() * (1f - a), nameRect.top), alpha = a)
-                }
+            // The header's NEXUS2 beside the icon, then the real one takes over.
+            if (target != null && nameRect != null) {
+                val a = seg(now, 1300f, 1600f) * outAfter
+                if (a > 0f) drawText(smallName, topLeft = Offset(nameRect.left - 8.dp.toPx() * (1f - a), nameRect.top), alpha = a)
             }
         }
         if (!videoDone) BootVideo(clip) { videoDone = true }

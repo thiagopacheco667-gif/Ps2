@@ -236,7 +236,14 @@ private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         com.armsx2.ui.nexus.BootTargetsLifecycle()
-        Image(painterResource(R.drawable.nexus_logo), contentDescription = null, modifier = Modifier.size(if (compact) 32.dp else 38.dp).bootLogoTarget().clip(RoundedCornerShape(10.dp)))
+        // The same 3D N the boot clip shows (it flies here at launch), on a black tile.
+        Box(
+            Modifier.size(if (compact) 32.dp else 38.dp).bootLogoTarget().clip(RoundedCornerShape(10.dp)).background(Color.Black)
+                .padding(com.armsx2.ui.nexus.BootLogoPad),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(painterResource(R.drawable.boot3d_n_land), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        }
         Spacer(Modifier.width(10.dp))
         Text(
             buildAnnotatedString {
@@ -533,11 +540,7 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
                     }
                 }
             }
-            // The lit floor under the centred cover, and its title.
-            Box(
-                Modifier.fillMaxWidth().height(2.dp).padding(horizontal = 40.dp)
-                    .background(Brush.horizontalGradient(listOf(Color.Transparent, Blue.copy(alpha = 0.8f), Violet.copy(alpha = 0.6f), Color.Transparent))),
-            )
+            // The centred cover's title.
             if (showTitle) Text(
                 games.getOrNull(centre)?.displayTitle(forceEn).orEmpty(),
                 fontSize = 14.sp,
@@ -713,13 +716,13 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
             val d = size.minDimension
             drawCircle(
                 Brush.radialGradient(
-                    listOf(Color(0xFFF4F7FB).copy(alpha = 0.78f), Color(0xFFD9E0EA).copy(alpha = 0.62f), Color(0xFFBFC8D6).copy(alpha = 0.55f)),
+                    listOf(Color(0xFFF2F5F9), Color(0xFFE1E6EE), Color(0xFFCCD3DE)), // solid white plastic: the art does not show through
                     center = c, radius = d * 0.19f,
                 ),
                 radius = d * 0.19f, center = c,
             )
             drawCircle(Color(0xFF1B2433).copy(alpha = 0.85f), radius = d * 0.19f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.018f))
-            drawCircle(Color.White.copy(alpha = 0.35f), radius = d * 0.115f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.01f))
+            drawCircle(Color.White, radius = d * 0.115f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.016f))
             drawCircle(Color.White.copy(alpha = 0.22f), radius = d / 2f - d * 0.006f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.012f))
             drawCircle(Color(0xFF0A1430), radius = d * 0.0625f, center = c)
             drawCircle(Color(0xFF8C97A8).copy(alpha = 0.7f), radius = d * 0.0625f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.008f))
