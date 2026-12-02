@@ -379,7 +379,8 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                     val gameRegion = game.region
                     val mismatch = biosRegion != null && gameRegion != null && biosRegion != gameRegion &&
                         !(biosRegion == "Asia" && gameRegion in setOf("Hong Kong", "Korea", "Asia"))
-                    fun label(r: String): String { val k = "nexus.region." + r.replace(" ", ""); return str(k).let { if (it == k) r else it } }
+                    val biosLabel = biosRegion?.let { r -> val k = "nexus.region." + r.replace(" ", ""); str(k).let { if (it == k) r else it } } ?: ""
+                    val gameLabel = gameRegion?.let { r -> val k = "nexus.region." + r.replace(" ", ""); str(k).let { if (it == k) r else it } } ?: ""
                     val bshape = RoundedCornerShape(16.dp)
                     Column(
                         Modifier.fillMaxWidth().clip(bshape)
@@ -388,13 +389,13 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                     ) {
                         Text(
-                            "BIOS  ${bi.regionFlag}  " + (biosRegion?.let { label(it) } ?: "") + "   ›",
+                            "BIOS  ${bi.regionFlag}  " + biosLabel + "   ›",
                             fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.onSurface,
                         )
                         if (mismatch) {
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                str("nexus.game.biosMismatch").replace("{game}", label(gameRegion!!)),
+                                str("nexus.game.biosMismatch").replace("{game}", gameLabel),
                                 fontSize = 12.sp, lineHeight = 16.sp, color = androidx.compose.ui.graphics.Color(0xFFFFD29A),
                             )
                         }
