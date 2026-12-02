@@ -66,7 +66,7 @@ fun SavesScreen(homeViewModel: HomeViewModel = viewModel()) {
     val games = homeViewModel.state.value.allGames
     val firstFocus = rememberInitialFocusRequester()
 
-    Box(Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(com.armsx2.ui.nexus.Ps2NightBrush).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.fillMaxSize().widthIn(max = 840.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Text(
                 str("nexus.saves.title"),

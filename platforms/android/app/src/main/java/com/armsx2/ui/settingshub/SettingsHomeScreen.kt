@@ -51,7 +51,7 @@ fun SettingsHomeScreen(viewModel: SettingsViewModel = viewModel()) {
     fun openGroup(g: SettingsGroup) =
         UiNavigator.openFrom(AppRoute.Settings(category = g.categories.first { it != SettingsCategory.Info }, group = g.name))
 
-    Box(Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(com.armsx2.ui.nexus.Ps2NightBrush).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.fillMaxSize().widthIn(max = 840.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(str("nexus.nav.settings"), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, modifier = Modifier.weight(1f))
@@ -106,7 +106,7 @@ internal object SettingsSearchLauncher {
 fun ProfileScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
     val colors = MaterialTheme.colorScheme
     LaunchedEffect(Unit) { viewModel.load(SettingsCategory.Graphics, null) }
-    Box(Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().background(com.armsx2.ui.nexus.Ps2NightBrush).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.fillMaxSize().widthIn(max = 840.dp).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 NexusIconButton(R.drawable.ic_nx_back, str("nexus.common.back"), onClick = onBack)

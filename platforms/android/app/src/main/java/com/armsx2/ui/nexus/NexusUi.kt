@@ -69,7 +69,7 @@ fun NexusSectionHeader(title: String, modifier: Modifier = Modifier, action: Str
     ) {
         Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, modifier = Modifier.weight(1f))
         if (action != null && onAction != null) {
-            val shape = RoundedCornerShape(10.dp)
+            val shape = RoundedCornerShape(6.dp)
             Text(
                 "$action  →",
                 fontSize = 14.sp,
@@ -104,7 +104,7 @@ fun NexusRow(
     onClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(6.dp)
     Row(
         modifier.fillMaxWidth()
             .then(if (onClick != null) Modifier.padFocusRing(shape).clip(shape).clickable(onClick = onClick) else Modifier)
@@ -115,7 +115,7 @@ fun NexusRow(
     ) {
         if (icon != null) {
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(colors.primaryContainer),
+                Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(colors.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(painterResource(icon), contentDescription = null, tint = colors.onPrimaryContainer, modifier = Modifier.size(22.dp))
@@ -170,7 +170,7 @@ fun NexusPrimaryButton(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(6.dp)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, tween(120), label = "press")
@@ -195,7 +195,7 @@ fun NexusPrimaryButton(
 @Composable
 fun NexusSecondaryButton(label: String, modifier: Modifier = Modifier, @DrawableRes icon: Int? = null, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(6.dp)
     Row(
         modifier.height(48.dp).padFocusRing(shape).clip(shape).background(colors.surfaceVariant)
             .clickable(onClick = onClick).padding(horizontal = 18.dp),
@@ -214,7 +214,7 @@ fun NexusSecondaryButton(label: String, modifier: Modifier = Modifier, @Drawable
 @Composable
 fun NexusIconButton(@DrawableRes icon: Int, description: String, tint: Color? = null, translucent: Boolean = false, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(10.dp)
     Box(
         Modifier.size(48.dp).padFocusRing(shape).clip(shape)
             .background(if (translucent) colors.background.copy(alpha = 0.6f) else colors.surface)
@@ -272,3 +272,8 @@ fun NexusCompatChip(compat: Int) {
     }
     NexusChip(str(key), accent)
 }
+
+/** Nexus2 "PS2 clássico": the night-blue ground of the game page, shared by the main screens. */
+val Ps2NightBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
+    listOf(Color(0xFF0A1F47), Color(0xFF050E24), Color(0xFF02060F)),
+)

@@ -491,7 +491,7 @@ private fun SettingsCategoryBar(
                             .bringIntoViewRequester(bringIntoView)
                             .controllerFocusable(
                                 "settings.chip.group.${group.name}",
-                                RoundedCornerShape(12.dp),
+                                RoundedCornerShape(6.dp),
                                 onConfirm = { if (!active) onSelect(target) },
                             ),
                         selected = active,
@@ -506,7 +506,7 @@ private fun SettingsCategoryBar(
                                 )
                             }
                         },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(6.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = Color.Transparent,
                             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -545,7 +545,7 @@ private fun SettingsCategoryBar(
                             .bringIntoViewRequester(bringIntoView)
                             .controllerFocusable(
                                 "settings.chip.${section.category.name}",
-                                RoundedCornerShape(11.dp),
+                                RoundedCornerShape(6.dp),
                                 onConfirm = { onSelect(section.category) },
                             ),
                         selected = active,
@@ -560,7 +560,7 @@ private fun SettingsCategoryBar(
                                 )
                             }
                         },
-                        shape = RoundedCornerShape(11.dp),
+                        shape = RoundedCornerShape(6.dp),
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = Color.Transparent,
                             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
