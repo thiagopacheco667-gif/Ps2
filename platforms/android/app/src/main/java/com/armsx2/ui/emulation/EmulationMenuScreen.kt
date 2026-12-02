@@ -191,7 +191,24 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
     val gameAccent = com.armsx2.ui.nexus.rememberGameAccent(MainActivityRuntime.currentGame.value)
     val baseScheme = MaterialTheme.colorScheme
     val menuScheme = androidx.compose.runtime.remember(baseScheme, gameAccent) { baseScheme.withGameAccent(gameAccent) }
-    MaterialTheme(colorScheme = menuScheme) {
+    // Nexus2 (owner's request): the in-game menu reads in Inter throughout; the app's display face
+    // stays for the app's own screens.
+    val baseType = MaterialTheme.typography
+    val menuType = androidx.compose.runtime.remember(baseType) {
+        val inter = com.armsx2.ui.theme.NexusInter
+        baseType.copy(
+            displayLarge = baseType.displayLarge.copy(fontFamily = inter),
+            displayMedium = baseType.displayMedium.copy(fontFamily = inter),
+            displaySmall = baseType.displaySmall.copy(fontFamily = inter),
+            headlineLarge = baseType.headlineLarge.copy(fontFamily = inter),
+            headlineMedium = baseType.headlineMedium.copy(fontFamily = inter),
+            headlineSmall = baseType.headlineSmall.copy(fontFamily = inter),
+            titleLarge = baseType.titleLarge.copy(fontFamily = inter),
+            titleMedium = baseType.titleMedium.copy(fontFamily = inter),
+            titleSmall = baseType.titleSmall.copy(fontFamily = inter),
+        )
+    }
+    MaterialTheme(colorScheme = menuScheme, typography = menuType) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 700.dp
         // The one place the layout is chosen is the one place that tells the pad which way it
