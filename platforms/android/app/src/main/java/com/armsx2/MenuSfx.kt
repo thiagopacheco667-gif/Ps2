@@ -231,9 +231,9 @@ object MenuSfx {
 
     /** Measured loudness of each bundled clip (EBU R128) brought to about -25 LUFS. */
     private val trim = mapOf(
-        Event.BOOT to 0.58f, Event.LAUNCH to 0.65f, Event.SUBMENU to 0.70f, Event.WARN to 0.69f,
-        Event.MENU_OPEN to 0.78f, Event.SELECT to 0.79f, Event.PAGE to 0.79f, Event.WAKE to 0.80f,
-        Event.SLEEP to 0.84f, Event.RESET to 0.90f,
+        // The Nexus2 set (nav, click, back, submenu, tab, toggles, popups, notify, warn, launch,
+        // loaded) is already mastered at that level; these are the older clips still in use.
+        Event.BOOT to 0.58f, Event.MENU_OPEN to 0.78f, Event.WAKE to 0.80f, Event.SLEEP to 0.84f, Event.RESET to 0.90f,
     )
 
     private fun fadeOut(p: SoundPool, stream: Int, from: Float) {

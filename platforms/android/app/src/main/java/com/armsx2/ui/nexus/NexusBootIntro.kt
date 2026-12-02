@@ -266,7 +266,12 @@ private fun BootVideo(clip: Clip, onDone: () -> Unit) {
                         runCatching {
                             mp.setDataSource(ctx, Uri.parse("android.resource://${ctx.packageName}/${clip.video}"))
                             mp.setSurface(Surface(st))
-                            mp.setVolume(0f, 0f)
+                            // The clip's own sound, at the interface sounds' level (never over the
+                            // app), and only when the startup sound is on.
+                            val introSound = ctx.getSharedPreferences("ARMSX2", android.content.Context.MODE_PRIVATE).getBoolean("ui.bootIntro.sound", true)
+                            val v = if (introSound && com.armsx2.MenuSfx.enabled.value && com.armsx2.MenuSfx.bootEnabled.value)
+                                com.armsx2.MenuSfx.volumePercent.value.coerceIn(0, 100) / 100f else 0f
+                            mp.setVolume(v, v)
                             mp.setOnPreparedListener {
                                 val s = maxOf(w / clip.fw, h / clip.fh)
                                 setTransform(Matrix().apply { setScale(clip.fw * s / w, clip.fh * s / h, w / 2f, h / 2f) })
