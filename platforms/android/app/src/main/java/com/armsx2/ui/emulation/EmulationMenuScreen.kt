@@ -231,9 +231,9 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                         .fillMaxHeight()
                         .fillMaxWidth(0.96f)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
-                    shape = if (menuLeft) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
-                        else RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                    shape = if (menuLeft) RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
+                        else RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp),
+                    color = Color(0xF7081634), // "PS2 clássico": night-blue glass
                     // Set explicitly: with a translucent colour Surface cannot work out the text
                     // colour, and untinted text (action titles) came out black.
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -256,9 +256,9 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                         .fillMaxHeight()
                         .fillMaxWidth(0.64f)
                         .widthIn(max = 900.dp),
-                    shape = if (menuLeft) RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
-                        else RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                    shape = if (menuLeft) RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
+                        else RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp),
+                    color = Color(0xF7081634), // "PS2 clássico": night-blue glass
                     // Set explicitly: with a translucent colour Surface cannot work out the text
                     // colour, and untinted text (action titles) came out black.
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -316,7 +316,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                     .widthIn(max = 620.dp)
                     .fillMaxHeight(0.9f)
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                 shadowElevation = 24.dp,
@@ -483,7 +483,7 @@ private fun MenuRailTab(tab: EmulationMenuTab, active: Boolean, onSelect: (Emula
     Surface(
         onClick = { onSelect(tab) },
         modifier = Modifier.width(94.dp).bringIntoViewRequester(bring).semantics { contentDescription = label },
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(6.dp),
         color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
     ) {
         Column(
@@ -528,7 +528,7 @@ private fun MenuTab(tab: EmulationMenuTab, active: Boolean, onSelect: (Emulation
     Column(
         Modifier
             .bringIntoViewRequester(bring)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(6.dp))
             .clickable { onSelect(tab) }
             .padding(start = 10.dp, end = 10.dp, top = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -647,8 +647,8 @@ private fun MenuHeader(
             Spacer(Modifier.width(8.dp))
             Surface(
                 onClick = onResume,
-                modifier = Modifier.controllerFocusable("menu.resume", RoundedCornerShape(12.dp), onConfirm = onResume),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.controllerFocusable("menu.resume", RoundedCornerShape(6.dp), onConfirm = onResume),
+                shape = RoundedCornerShape(6.dp),
                 color = colors.primary,
             ) {
                 Row(
@@ -669,8 +669,8 @@ private fun MenuHeader(
             Spacer(Modifier.width(8.dp))
             Surface(
                 onClick = onOpenFriends,
-                modifier = Modifier.controllerFocusable("menu.friends", RoundedCornerShape(14.dp), onConfirm = onOpenFriends),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.controllerFocusable("menu.friends", RoundedCornerShape(6.dp), onConfirm = onOpenFriends),
+                shape = RoundedCornerShape(6.dp),
                 color = colors.surfaceVariant.copy(alpha = 0.7f),
             ) {
                 Box(Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
@@ -723,8 +723,8 @@ private fun QuickActions(viewModel: EmulationMenuViewModel) {
             val active = com.armsx2.ui.settings.SettingsControllerNav.isSelected(id)
             Surface(
                 onClick = item.action,
-                modifier = Modifier.controllerFocusable(id, RoundedCornerShape(11.dp), onConfirm = item.action),
-                shape = RoundedCornerShape(11.dp),
+                modifier = Modifier.controllerFocusable(id, RoundedCornerShape(6.dp), onConfirm = item.action),
+                shape = RoundedCornerShape(6.dp),
                 color = if (active) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -760,7 +760,7 @@ private fun PerformanceOverview(settings: com.armsx2.config.Settings) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (label, value) ->
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                Modifier.weight(1f).clip(RoundedCornerShape(6.dp))
                     .background(colors.surfaceVariant.copy(alpha = 0.45f))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
             ) {
@@ -783,7 +783,7 @@ private fun MenuGroup(title: String, initiallyExpanded: Boolean = false, content
         expanded = !expanded
         com.armsx2.MenuSfx.play(if (expanded) com.armsx2.MenuSfx.Event.TOGGLE_ON else com.armsx2.MenuSfx.Event.TOGGLE_OFF)
     }
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(6.dp)
     Column(
         Modifier.fillMaxWidth().clip(shape).background(colors.surfaceVariant.copy(alpha = 0.28f)),
     ) {
@@ -1864,7 +1864,7 @@ private fun AchievementsPane(state: EmulationMenuUiState, viewModel: EmulationMe
 private fun InGameAchievementRow(item: AchievementItem) {
     Surface(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(6.dp),
         color = if (item.unlocked) MaterialTheme.colorScheme.primaryContainer
         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
         border = BorderStroke(
@@ -1974,9 +1974,9 @@ internal fun SectionCard(title: String, field: String? = null, restart: Boolean 
                 title.uppercase(),
                 modifier = Modifier.padding(horizontal = 4.dp).overrideMarker(tint, MaterialTheme.typography.labelMedium.lineHeight),
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 3.sp,
+                color = Color(0xFF8FB6F0),
             )
             if (restart) {
                 Spacer(Modifier.width(6.dp))
@@ -2061,8 +2061,8 @@ private fun <T> HorizontalOptionRow(
 private fun OptionChip(label: String, selected: Boolean, controllerId: String? = null, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.controllerFocusable(controllerId, RoundedCornerShape(12.dp), onConfirm = onClick),
-        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.controllerFocusable(controllerId, RoundedCornerShape(6.dp), onConfirm = onClick),
+        shape = RoundedCornerShape(6.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer
         else Color.Transparent,
         border = BorderStroke(
@@ -2103,7 +2103,7 @@ private fun MenuSwitchRow(
                 onConfirm = { if (enabled) onCheckedChange(!checked) },
             ),
         enabled = enabled,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(6.dp),
         color = if (flat) Color.Transparent else tint.container,
         border = if (flat) null else BorderStroke(1.dp, tint.border),
     ) {
@@ -2163,7 +2163,7 @@ private fun MenuCycleRow(
                 onLeft = { onStep(-1) },
                 onRight = { onStep(1) },
             ),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(6.dp),
         color = if (flat) Color.Transparent else tint.container,
         border = if (flat) null else BorderStroke(1.dp, tint.border),
     ) {
@@ -2208,7 +2208,7 @@ private fun CompactAction(title: String, glyph: String, modifier: Modifier, onCl
     Surface(
         onClick = onClick,
         modifier = modifier.controllerFocusable("pause.compact.$title", onConfirm = onClick),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(6.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {

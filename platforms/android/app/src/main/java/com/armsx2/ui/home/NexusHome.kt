@@ -52,6 +52,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -120,7 +121,7 @@ internal fun NexusHome(
     LaunchedEffect(Unit) { shownIn = true }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Navy)) {
-        HomeLightBackdrop(Modifier.fillMaxSize())
+        HomeBackdrop(last, Modifier.fillMaxSize())
         // Landscape (the app's default): the reference layout — continue panel left, covers right,
         // the four panels in one row. Sizes come from the height actually available, so it fits a
         // phone on its side without scrolling.
@@ -176,24 +177,20 @@ internal fun NexusHome(
     }
 }
 
-/** Night blue with a fog of light and translucent columns rising from the floor, as on the PS2's
- *  start screen. Drawn once; no animation. */
+/** The game page's look: a night-blue gradient, and the last game's cover enlarged and blurred at
+ *  the top, fading into it. Static. */
 @Composable
-private fun HomeLightBackdrop(modifier: Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        drawRect(Brush.radialGradient(listOf(Color(0xFF0E2A5C), Color(0xFF061433), Color(0xFF02060F)), Offset(w * 0.5f, h * 0.3f), maxOf(w, h) * 0.75f))
-        val cols = listOf(0.12f to 0.36f, 0.27f to 0.50f, 0.45f to 0.26f, 0.63f to 0.62f, 0.82f to 0.40f)
-        val widths = listOf(0.055f, 0.035f, 0.075f, 0.03f, 0.06f)
-        cols.forEachIndexed { i, (x, height) ->
-            val cw = w * widths[i]
-            val top = h * (1f - height)
-            drawRect(
-                Brush.verticalGradient(listOf(Color(0x0078B4FF), Color(0x2E78B4FF), Color(0x0D78B4FF)), startY = top, endY = h),
-                topLeft = Offset(w * x - cw / 2, top),
-                size = androidx.compose.ui.geometry.Size(cw, h - top),
-            )
+private fun HomeBackdrop(last: GameInfo?, modifier: Modifier) {
+    Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF0A1F47), Color(0xFF050E24), Color(0xFF02060F))))) {
+        if (last != null) {
+            Box(Modifier.fillMaxWidth().fillMaxHeight(0.55f)) {
+                GameCoverArt(last, Modifier.fillMaxSize().blur(24.dp).graphicsLayer { alpha = 0.55f })
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(listOf(Color(0x66050E24), Color(0xD9050E24), Color(0xFF050E24))),
+                    ),
+                )
+            }
         }
     }
 }
@@ -256,6 +253,11 @@ private fun HeaderIcon(@DrawableRes icon: Int, label: String, onClick: () -> Uni
 /** True inside the landscape (console) layout. */
 private val LocalWideHome = androidx.compose.runtime.staticCompositionLocalOf { false }
 
+/** The continue-playing area: no frame, just a soft glow of blue that fades out downwards. */
+private fun Modifier.softPanel() = this.clip(RoundedCornerShape(18.dp)).background(
+    Brush.verticalGradient(listOf(Color(0xFF3C6EC8).copy(alpha = 0.20f), Color(0xFF285096).copy(alpha = 0.06f), Color.Transparent)),
+)
+
 /** Glass panel: dark, moderately transparent, thin edge. */
 private fun Modifier.panel(shape: RoundedCornerShape = RoundedCornerShape(6.dp)) =
     this.clip(shape).background(PanelFill).border(1.dp, PanelEdge, shape)
@@ -269,7 +271,7 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
     val played = PlayTime.formatPlayed(PlayTime.playedSeconds(game.serial))
     val running = MainActivityRuntime.currentGame.value?.uri == game.uri &&
         (MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING || MainActivityRuntime.eState.value == com.armsx2.EmuState.PAUSED)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).panel().padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).softPanel().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(R.drawable.ic_nx_play), null, tint = Blue, modifier = Modifier.size(13.dp))
             Spacer(Modifier.width(8.dp))
@@ -341,7 +343,7 @@ private fun WideContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier,
     val played = PlayTime.formatPlayed(PlayTime.playedSeconds(game.serial))
     val running = MainActivityRuntime.currentGame.value?.uri == game.uri &&
         (MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING || MainActivityRuntime.eState.value == com.armsx2.EmuState.PAUSED)
-    Row(Modifier.fillMaxSize().panel().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxSize().softPanel().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         val shape = RoundedCornerShape(10.dp)
         GameCoverArt(game, Modifier.fillMaxHeight().aspectRatio(0.7f).clip(shape).border(1.dp, Blue.copy(alpha = 0.35f), shape))
         Spacer(Modifier.width(12.dp))
@@ -443,7 +445,8 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 44.dp else 30.dp
         val rowH = height - titleH - 4.dp
-        val itemW = (rowH * 0.7f * 0.92f).coerceAtMost(maxWidth * 0.42f)
+        // Small enough that the neighbours show whole (three covers across an upright phone).
+        val itemW = (rowH * 0.7f * 0.92f).coerceAtMost((maxWidth - 24.dp) / 3.2f)
         val side = ((maxWidth - itemW) / 2).coerceAtLeast(0.dp)
         // Index of the cover nearest the centre, from the layout the row already computed.
         val centre by remember {
@@ -559,24 +562,24 @@ private fun QuickPanels(shown: List<GameInfo>, oneRow: Boolean) {
     )
     Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = if (oneRow) 4.dp else 6.dp, bottom = if (oneRow) 8.dp else 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(if (oneRow) 10.dp else 8.dp)) {
-            panels.forEach { it(Modifier.weight(1f).height(if (oneRow) 56.dp else 92.dp)) }
+            panels.forEach { it(Modifier.weight(1f).height(if (oneRow) 56.dp else 104.dp)) }
         }
     }
 }
 
 @Composable
 private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot: Color?, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(18.dp)
     if (!LocalWideHome.current) {
         Column(
-            modifier.padFocusRing(shape).panel(shape)
+            modifier.padFocusRing(shape).softPanel()
                 .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SUBMENU); onClick() }
                 .padding(horizontal = 8.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Box(
-                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
+                Modifier.size(30.dp).clip(RoundedCornerShape(6.dp))
                     .background(Color(0xFF6E9CE6).copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
             ) { Icon(painterResource(icon), null, tint = Color(0xFFB9C8FF), modifier = Modifier.size(19.dp)) }
@@ -593,7 +596,7 @@ private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot
         return
     }
     Row(
-        modifier.padFocusRing(shape).panel(shape)
+        modifier.padFocusRing(shape).softPanel()
             .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SUBMENU); onClick() }
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

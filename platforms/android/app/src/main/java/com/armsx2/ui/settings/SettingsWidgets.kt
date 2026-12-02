@@ -570,7 +570,7 @@ internal fun settingsSectionMatchesLabel(id: String, label: String): Boolean = i
 
 internal fun Modifier.controllerFocusable(
     controllerId: String? = null,
-    shape: RoundedCornerShape = RoundedCornerShape(16.dp),
+    shape: RoundedCornerShape = RoundedCornerShape(6.dp),
     onConfirm: (() -> Unit)? = null,
     onLeft: (() -> Unit)? = null,
     onRight: (() -> Unit)? = null,
@@ -786,7 +786,7 @@ fun ToggleRow(
                 // Only A flips it, so Left/Right can move focus past the switch without toggling it.
                 onConfirm = { emit(!value) },
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(6.dp),
         color = tint.container,
         border = androidx.compose.foundation.BorderStroke(1.dp, tint.border),
     ) {
@@ -866,7 +866,7 @@ fun IntSliderRow(
                 onLeft = { onChangeSfx((value - 1).coerceAtLeast(min)) },
                 onRight = { onChangeSfx((value + 1).coerceAtMost(max)) },
             ),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(6.dp),
         color = tint.container,
         border = androidx.compose.foundation.BorderStroke(1.dp, tint.border),
     ) {
@@ -908,7 +908,7 @@ fun IntSliderRow(
                     // modified parameter would only pad the D-pad walk.
                     Surface(
                         onClick = onResetSfx ?: onReset,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(6.dp),
                         color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                     ) {
                         Text(
@@ -1153,9 +1153,9 @@ fun SegmentedRow(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(6.dp))
             .background(tint.container)
-            .border(1.dp, tint.border, RoundedCornerShape(16.dp))
+            .border(1.dp, tint.border, RoundedCornerShape(6.dp))
             .controllerFocusable(
                 controllerId = "segmented:$label",
                 onConfirm = {
@@ -1205,12 +1205,12 @@ fun SegmentedRow(
                     Box(
                         Modifier
                             .defaultMinSize(minHeight = 42.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(6.dp))
                             .background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
                             .border(
                                 1.dp,
                                 if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-                                RoundedCornerShape(12.dp),
+                                RoundedCornerShape(6.dp),
                             )
                             .clickable { emit(idx) }
                             .padding(horizontal = 13.dp, vertical = 8.dp),
@@ -1246,9 +1246,9 @@ fun SegmentedGridRow(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(6.dp))
             .background(tint.container)
-            .border(1.dp, tint.border, RoundedCornerShape(16.dp))
+            .border(1.dp, tint.border, RoundedCornerShape(6.dp))
             .controllerFocusable(
                 controllerId = "segmented-grid:$label",
                 onConfirm = {
@@ -1296,12 +1296,12 @@ fun SegmentedGridRow(
                                 Modifier
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 50.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(6.dp))
                                     .background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
                                     .border(
                                         1.dp,
                                         if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-                                        RoundedCornerShape(12.dp),
+                                        RoundedCornerShape(6.dp),
                                     )
                                     .clickable { onChange(idx) }
                                     .padding(horizontal = 7.dp, vertical = 8.dp),
@@ -1443,7 +1443,7 @@ internal fun RevertToGlobalButton(field: String?) {
         maxLines = 1,
         modifier = Modifier
             .padding(start = 6.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(6.dp))
             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
             .clickable { scope.revert(field) }
             .padding(horizontal = 10.dp, vertical = 6.dp),
