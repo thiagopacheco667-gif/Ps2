@@ -280,10 +280,7 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.Top) {
             val shape = RoundedCornerShape(12.dp)
-            GameCoverArt(
-                game,
-                Modifier.width(128.dp).aspectRatio(0.7f).clip(shape).border(1.dp, Blue.copy(alpha = 0.35f), shape),
-            )
+            GameCoverArt(game, Modifier.width(128.dp).aspectRatio(0.7f), whole = true)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -345,7 +342,7 @@ private fun WideContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier,
         (MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING || MainActivityRuntime.eState.value == com.armsx2.EmuState.PAUSED)
     Row(Modifier.fillMaxSize().softPanel().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         val shape = RoundedCornerShape(10.dp)
-        GameCoverArt(game, Modifier.fillMaxHeight().aspectRatio(0.7f).clip(shape).border(1.dp, Blue.copy(alpha = 0.35f), shape))
+        GameCoverArt(game, Modifier.fillMaxHeight().aspectRatio(0.7f), whole = true)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
             Column {
@@ -483,7 +480,6 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
                             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = 0.55f + 0.45f * (0.3f + 0.7f * glow) }
                             .padFocusRing(shape)
                             .clip(shape)
-                            .border(BorderStroke((1 + glow).dp, Brush.verticalGradient(listOf(Color(0xFFDCEBFF).copy(alpha = 0.2f + 0.8f * glow), Blue.copy(alpha = 0.2f + 0.8f * glow)))), shape)
                             .clickable {
                                 if (selected) {
                                     com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
@@ -493,7 +489,14 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
                                     scope.launch { state.animateScrollToItem(index) }
                                 }
                             },
-                    ) { GameCoverArt(game, Modifier.fillMaxSize()) }
+                    ) {
+                        // The selected cover: a soft blue light behind it, not a frame around it.
+                        Box(
+                            Modifier.fillMaxSize().graphicsLayer { alpha = glow }
+                                .background(Brush.radialGradient(listOf(Blue.copy(alpha = 0.45f), Color.Transparent))),
+                        )
+                        GameCoverArt(game, Modifier.fillMaxSize().padding(4.dp), whole = true)
+                    }
                 }
             }
             // The lit floor under the centred cover, and its title.
