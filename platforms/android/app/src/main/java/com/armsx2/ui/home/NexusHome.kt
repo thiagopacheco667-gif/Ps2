@@ -306,10 +306,10 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
         }
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val bshape = RoundedCornerShape(5.dp)
+            val bshape = RoundedCornerShape(16.dp)
             Row(
                 focus.weight(1f).height(48.dp).padFocusRing(bshape).clip(bshape)
-                    .background(GlassFill).border(1.dp, GlassEdge, bshape)
+                    .background(Brush.verticalGradient(listOf(Color(0xFF4F86E0).copy(alpha = 0.55f), Color(0xFF2F5CB0).copy(alpha = 0.40f))))
                     .clickable {
                         com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                         if (running) com.armsx2.ui.WindowImpl.showLibrary.value = false else onPlay()
@@ -322,9 +322,9 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
                 Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
             }
             Spacer(Modifier.width(8.dp))
-            val ishape = RoundedCornerShape(5.dp)
+            val ishape = RoundedCornerShape(16.dp)
             Box(
-                Modifier.size(48.dp).padFocusRing(ishape).clip(ishape).border(1.dp, PanelEdge, ishape)
+                Modifier.size(48.dp).padFocusRing(ishape).clip(ishape).background(Color(0xFF3C6EC8).copy(alpha = 0.18f))
                     .clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) },
                 contentAlignment = Alignment.Center,
             ) {
@@ -365,10 +365,10 @@ private fun WideContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier,
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val bshape = RoundedCornerShape(5.dp)
+                val bshape = RoundedCornerShape(16.dp)
                 Row(
                     focus.weight(1f).height(38.dp).padFocusRing(bshape).clip(bshape)
-                        .background(GlassFill).border(1.dp, GlassEdge, bshape)
+                        .background(Brush.verticalGradient(listOf(Color(0xFF4F86E0).copy(alpha = 0.55f), Color(0xFF2F5CB0).copy(alpha = 0.40f))))
                         .clickable {
                             com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                             if (running) com.armsx2.ui.WindowImpl.showLibrary.value = false else onPlay()
@@ -381,9 +381,9 @@ private fun WideContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier,
                     Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
                 }
                 Spacer(Modifier.width(6.dp))
-                val ishape = RoundedCornerShape(5.dp)
+                val ishape = RoundedCornerShape(16.dp)
                 Box(
-                    Modifier.size(38.dp).padFocusRing(ishape).clip(ishape).border(1.dp, PanelEdge, ishape)
+                    Modifier.size(38.dp).padFocusRing(ishape).clip(ishape).background(Color(0xFF3C6EC8).copy(alpha = 0.18f))
                         .clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -422,10 +422,10 @@ private fun EmptyPanel(libraryEmpty: Boolean, focus: Modifier, wide: Boolean = f
         Spacer(Modifier.height(4.dp))
         Text(str(if (libraryEmpty) "nexus.home.empty.body" else "nexus.home.noHistory.body"), fontSize = 13.sp, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
         Spacer(Modifier.height(16.dp))
-        val bshape = RoundedCornerShape(5.dp)
+        val bshape = RoundedCornerShape(16.dp)
         Text(
             str(if (libraryEmpty) "nexus.home.addGames" else "nexus.home.openLibrary"),
-            modifier = focus.padFocusRing(bshape).clip(bshape).background(GlassFill).border(1.dp, GlassEdge, bshape)
+            modifier = focus.padFocusRing(bshape).clip(bshape).background(Brush.verticalGradient(listOf(Color(0xFF4F86E0).copy(alpha = 0.55f), Color(0xFF2F5CB0).copy(alpha = 0.40f))))
                 .clickable { UiNavigator.selectTab(MainTab.Library) }.padding(horizontal = 28.dp, vertical = 12.dp),
             fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White,
         )
