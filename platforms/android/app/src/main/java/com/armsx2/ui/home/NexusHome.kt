@@ -691,22 +691,38 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
     val disc = if (wide) 56.dp else 78.dp
     @Composable
     fun Disc() = Box(Modifier.size(disc), contentAlignment = Alignment.Center) {
-        GameCoverArt(
-            game,
-            Modifier.fillMaxSize().graphicsLayer { rotationZ = angle }.clip(androidx.compose.foundation.shape.CircleShape),
-        )
+        // A perfect circle: the clip stays still and the art turns inside it, enlarged so the box
+        // art's spine and transparent edges fall outside the disc (they read as flat sides).
+        Box(
+            Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF1A2236)),
+        ) {
+            GameCoverArt(
+                game,
+                Modifier.fillMaxSize().graphicsLayer { rotationZ = angle; scaleX = 1.45f; scaleY = 1.45f },
+            )
+        }
         // Light across the disc, then the hub.
         Box(
             Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape)
                 .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.32f), Color.Transparent), start = Offset.Zero, end = Offset(disc.value * 2f, disc.value * 2f))),
         )
-        Box(
-            Modifier.size(disc * 0.32f).clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Color(0xFF070D1C))
-                .border(1.5.dp, Blue.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.size(disc * 0.13f).clip(androidx.compose.foundation.shape.CircleShape).background(Color.Black))
+        // A real CD's centre: clear plastic hub (light, see-through), a thin dark stacking ring
+        // at its edge, and a small hole (1/8 of the disc, as on a 120 mm disc) showing the panel.
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val c = center
+            val d = size.minDimension
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Color(0xFFF4F7FB).copy(alpha = 0.78f), Color(0xFFD9E0EA).copy(alpha = 0.62f), Color(0xFFBFC8D6).copy(alpha = 0.55f)),
+                    center = c, radius = d * 0.19f,
+                ),
+                radius = d * 0.19f, center = c,
+            )
+            drawCircle(Color(0xFF1B2433).copy(alpha = 0.85f), radius = d * 0.19f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.018f))
+            drawCircle(Color.White.copy(alpha = 0.35f), radius = d * 0.115f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.01f))
+            drawCircle(Color.White.copy(alpha = 0.22f), radius = d / 2f - d * 0.006f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.012f))
+            drawCircle(Color(0xFF0A1430), radius = d * 0.0625f, center = c)
+            drawCircle(Color(0xFF8C97A8).copy(alpha = 0.7f), radius = d * 0.0625f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.008f))
         }
     }
     val label = @Composable {
