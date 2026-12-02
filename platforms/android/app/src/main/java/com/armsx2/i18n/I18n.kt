@@ -371,6 +371,8 @@ private val BASE_EN: Map<String, String> = mapOf(
     "nexus.ingame.gameInfo" to "Game info",
     "nexus.ingame.serial" to "Serial",
     "nexus.ingame.customSettings" to "Custom settings",
+        "nexus.game.noAchShort" to "No achievements",
+        "nexus.game.biosMismatch" to "This BIOS is not from the game's region ({game}). The game may not start or may run wrong. Tap to pick another.",
     "nexus.home.disc.ready" to "Disc ready",
     "nexus.home.clock.good" to "Good to play",
     "nexus.home.clock.hot" to "Phone warming up",

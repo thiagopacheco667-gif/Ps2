@@ -42,7 +42,15 @@ class BootSplashActivity : ComponentActivity() {
         val bootLogoEnabled = prefs.getBoolean("ui.bootLogo", true)
         // Nexus2: the intro's sound has its own switch (Ajustes › App); muted plays the picture only.
         val introSound = prefs.getBoolean("ui.bootIntro.sound", true)
-        if (!preview && (!bootLogoEnabled || playedThisProcess)) {
+        if (!preview && (!bootLogoEnabled || playedThisProcess || animatedThisProcess)) {
+            launchMainAndFinish()
+            return
+        }
+        // Nexus2: with no intro video of the user's own, the boot is drawn in Main itself
+        // (NexusBootOverlay), so the logo can fly into the Home header instead of cutting to it.
+        if (BootIntro.customFile(this).length() <= 0L) {
+            if (!preview) { animatedThisProcess = true; if (!introSound) playedThisProcess = true }
+            com.armsx2.ui.nexus.NexusBoot.start()
             launchMainAndFinish()
             return
         }
@@ -169,6 +177,10 @@ class BootSplashActivity : ComponentActivity() {
         /** Read by Main: when the intro has played, the separate startup chime stays quiet. */
         @Volatile
         var playedThisProcess = false
+            private set
+        /** The drawn boot logo already ran in this process (it plays once per launch too). */
+        @Volatile
+        var animatedThisProcess = false
             private set
         // The bundled Nexus2 intro runs ~6.5 s; the backstop sits past its end.
         private const val HARD_TIMEOUT_MS = 9000L

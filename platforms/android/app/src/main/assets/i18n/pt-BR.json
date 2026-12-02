@@ -209,6 +209,8 @@
  "nexus.ingame.gameInfo": "Informações do jogo",
  "nexus.ingame.serial": "Serial",
  "nexus.ingame.customSettings": "Configurações personalizadas",
+  "nexus.game.noAchShort": "Sem conquistas",
+  "nexus.game.biosMismatch": "Esta BIOS não é da região do jogo ({game}). O jogo pode não abrir ou rodar errado. Toque para escolher outra.",
  "nexus.home.disc.ready": "Disco pronto",
  "nexus.home.clock.good": "Bom para jogar",
  "nexus.home.clock.hot": "Aparelho esquentando",
