@@ -213,6 +213,7 @@
   "nexus.game.biosOwn": "Só deste jogo",
   "nexus.game.biosGlobal": "Padrão do app",
   "nexus.ingame.pauseMusic": "Música da pausa",
+  "nexus.ingame.settingsTitle": "Ajustes",
   "nexus.ingame.pauseMusic.own": "Deste jogo: %s",
   "nexus.ingame.pauseMusic.none": "Nenhuma música escolhida para este jogo. Escolha uma (por exemplo, a trilha dele) para tocar no lugar do som capturado.",
   "nexus.ingame.pauseMusic.choose": "Escolher música",

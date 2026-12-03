@@ -89,6 +89,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import androidx.compose.animation.animateColorAsState
 
 /** The Friends panel's nav layer: only its controls answer the pad while it is open. */
 private const val FRIENDS_NAV_LAYER = "menu.friends"
@@ -194,7 +197,10 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
     // Nexus2: the menu takes the running game's colour (from its cover, computed once per game).
     val gameAccent = com.armsx2.ui.nexus.rememberGameAccent(MainActivityRuntime.currentGame.value)
     val baseScheme = MaterialTheme.colorScheme
-    val menuScheme = androidx.compose.runtime.remember(baseScheme, gameAccent) { baseScheme.withGameAccent(gameAccent) }
+    // Redesign (owner's request): the menu wears the app's own "PS2 clássico" blues, not the cover's
+    // colour, so it reads as part of Nexus2's system. The game's colour stays on the Home.
+    @Suppress("UNUSED_VARIABLE") val unusedAccent = gameAccent
+    val menuScheme = androidx.compose.runtime.remember(baseScheme) { baseScheme.nexusInGame() }
     // Nexus2 (owner's request): the in-game menu reads in Inter throughout; the app's display face
     // stays for the app's own screens.
     val baseType = MaterialTheme.typography
@@ -221,6 +227,8 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
         // fall out of step with the UI (which is exactly what it had done).
         androidx.compose.runtime.SideEffect {
             EmulationMenuInputController.tabsHorizontal.value = compact
+            // Wide layout: the category column is on the LEFT of the content now.
+            EmulationMenuInputController.railLeft.value = !compact
         }
         AnimatedVisibility(
             visible = shown,
@@ -265,7 +273,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
                     shape = if (menuLeft) RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
                         else RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp),
-                    color = Color(0xB8081634), // frosted glass: night blue over the blurred game
+                    color = Nx.Glass, // frosted glass: night blue over the blurred game
                     border = BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f)))),
                     // Set explicitly: with a translucent colour Surface cannot work out the text
                     // colour, and untinted text (action titles) came out black.
@@ -281,27 +289,44 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                         onResume = closeMenu,
                     )
                 }
-            } else {
-                // Nexus2: one panel glued to the screen edge, the tab column inside it (still on the
-                // content's right, where the pad expects it), instead of two floating cards.
+            } else Unit
+        }
+        if (!compact) {
+            // Redesign: one centred frosted-glass panel over the blurred game — the categories in a
+            // column on the left (game identity on top, the categories in capsules), the settings on
+            // the right. Opens with a short fade and a slight scale-up.
+            AnimatedVisibility(
+                visible = shown,
+                enter = fadeIn(tween(220, easing = EaseOut)) + androidx.compose.animation.scaleIn(tween(260, easing = EaseOut), initialScale = 0.96f),
+                exit = fadeOut(tween(170, easing = EaseIn)) + androidx.compose.animation.scaleOut(tween(170, easing = EaseIn), targetScale = 0.97f),
+                modifier = Modifier.align(Alignment.Center),
+            ) {
+                val panelShape = RoundedCornerShape(28.dp)
                 Surface(
                     modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(0.64f)
-                        .widthIn(max = 900.dp),
-                    shape = if (menuLeft) RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
-                        else RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp),
-                    color = Color(0xB8081634), // frosted glass: night blue over the blurred game
-                    border = BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f)))),
-                    // Set explicitly: with a translucent colour Surface cannot work out the text
-                    // colour, and untinted text (action titles) came out black.
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+                        .fillMaxWidth(0.94f)
+                        .widthIn(max = 1180.dp)
+                        .fillMaxHeight(0.94f),
+                    shape = panelShape,
+                    color = Nx.Glass,
+                    border = BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.04f)))),
+                    contentColor = Nx.Text,
                     shadowElevation = 22.dp,
                 ) {
-                    Row(
-                        Modifier.fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
-                    ) {
+                    Row(Modifier.fillMaxSize().padding(10.dp)) {
+                        val colShape = RoundedCornerShape(22.dp)
+                        Column(
+                            Modifier.width(226.dp).fillMaxHeight().clip(colShape)
+                                .background(Brush.verticalGradient(listOf(Nx.GlassHi, Color(0xFF0E1C3A).copy(alpha = 0.35f))))
+                                .border(1.dp, Nx.Edge, colShape),
+                        ) {
+                            MenuIdentity(compact = false, hardcore = state.hardcore)
+                            Box(Modifier.weight(1f).fillMaxWidth()) {
+                                MenuRail(state.tab, viewModel::selectTab)
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
                         MenuPage(
                             state = state,
                             viewModel = viewModel,
@@ -310,12 +335,6 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                             onOpenFriends = { friendsOpen = true },
                             onResume = closeMenu,
                         )
-                        Box(
-                            Modifier.width(108.dp).fillMaxHeight()
-                                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.55f)),
-                        ) {
-                            MenuRail(state.tab, viewModel::selectTab)
-                        }
                     }
                 }
             }
@@ -437,10 +456,18 @@ private fun MenuPage(
             MenuHeader(compact, state.hardcore, state.richPresence, state.gameCRC, onOpenFriends, onResume, viewModel)
             HorizontalDivider(
                 modifier = Modifier.padding(horizontal = 16.dp),
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f),
+                color = Nx.Hair,
             )
+            // Switching category: the new page rises in and fades up (a short, cheap layer animation;
+            // only the shown pane is composed, so the pad's registry never sees two pages at once).
+            val enter = remember(state.tab) { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(state.tab) { enter.animateTo(1f, tween(240, easing = EaseOut)) }
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp)
+                    .graphicsLayer {
+                        alpha = 0.25f + 0.75f * enter.value
+                        translationY = (1f - enter.value) * 14.dp.toPx()
+                    },
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 when (state.tab) {
@@ -491,17 +518,12 @@ private fun MenuRail(
 ) {
     Column(
         Modifier
-            .fillMaxHeight()
+            .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        // Centred, not top-aligned: the rail fills the full height, so with the tabs pinned
-        // to the top the column left a block of dead space at the bottom once the duplicate
-        // All Settings shortcut was removed from under them. Centring keeps the group
-        // balanced regardless of how many tabs there are, and still scrolls if it ever
-        // outgrows the rail.
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
+        NxLabel(str("nexus.ingame.settingsTitle"), Modifier.padding(start = 8.dp, bottom = 4.dp, top = 2.dp))
         EmulationMenuTab.entries.forEach { tab ->
             MenuRailTab(tab, tab == selected, onSelect)
         }
@@ -513,79 +535,76 @@ private fun MenuRailTab(tab: EmulationMenuTab, active: Boolean, onSelect: (Emula
     val bring = remember { BringIntoViewRequester() }
     val label = str(tab.titleKey)
     LaunchedEffect(active) { if (active) runCatching { bring.bringIntoView() } }
-    // Nexus2: icon AND name; the selected tab gets the game's colour: a short bar on top and a fill.
-    Surface(
-        onClick = { onSelect(tab) },
-        modifier = Modifier.width(94.dp).bringIntoViewRequester(bring).semantics { contentDescription = label },
-        shape = RoundedCornerShape(6.dp),
-        color = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+    // Redesign: icon + name on one line; the selected category sits in a soft blue capsule (the
+    // reference's pill), which fades in rather than snapping.
+    val shape = RoundedCornerShape(50)
+    val fill by animateColorAsState(if (active) Nx.Capsule else Color.Transparent, tween(200), label = "rail-fill")
+    val edge by animateColorAsState(if (active) Nx.CapsuleEdge else Color.Transparent, tween(200), label = "rail-edge")
+    val ink by animateColorAsState(if (active) Nx.Text else Nx.Text2, tween(200), label = "rail-ink")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bring)
+            .semantics { contentDescription = label }
+            .clip(shape)
+            .background(fill)
+            .border(1.dp, edge, shape)
+            .clickable { onSelect(tab) }
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            Modifier.padding(top = 7.dp, bottom = 9.dp, start = 4.dp, end = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Box(
-                Modifier.width(18.dp).height(3.dp).clip(RoundedCornerShape(2.dp))
-                    .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent),
-            )
-            Spacer(Modifier.height(6.dp))
-            androidx.compose.material3.Icon(
-                androidx.compose.ui.res.painterResource(tabIcon(tab)),
-                contentDescription = null,
-                tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.height(5.dp))
-            Text(
-                label,
-                fontSize = 11.sp,
-                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(tabIcon(tab)),
+            contentDescription = null,
+            tint = if (active) Nx.Blue else Nx.Text2,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            label,
+            fontSize = 14.sp,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+            color = ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
 private fun MenuTab(tab: EmulationMenuTab, active: Boolean, onSelect: (EmulationMenuTab) -> Unit) {
     // Keep the active tab scrolled into view so controller nav reaches tabs that fall off
-    // the rail on short screens — e.g. the 7th "Achievements" (RA) tab on a Retroid Pocket
-    // in landscape. Mirrors the settings-hub / library camera-follow. Resolves against the
-    // nearest scrollable ancestor, so it works for both the vertical rail and the compact
-    // horizontal strip.
+    // the strip on short screens. Resolves against the nearest scrollable ancestor.
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(active) { if (active) runCatching { bring.bringIntoView() } }
-    // Nexus2: a tab strip (icon + name, the game's colour under the selected one) instead of
-    // the inherited bordered pills.
-    Column(
+    // Redesign: the same capsule as the wide layout's column, laid out in a row.
+    val shape = RoundedCornerShape(50)
+    val fill by animateColorAsState(if (active) Nx.Capsule else Color.Transparent, tween(200), label = "tab-fill")
+    val edge by animateColorAsState(if (active) Nx.CapsuleEdge else Color.Transparent, tween(200), label = "tab-edge")
+    Row(
         Modifier
+            .padding(top = 8.dp)
             .bringIntoViewRequester(bring)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(shape)
+            .background(fill)
+            .border(1.dp, edge, shape)
             .clickable { onSelect(tab) }
-            .padding(start = 10.dp, end = 10.dp, top = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            androidx.compose.material3.Icon(
-                androidx.compose.ui.res.painterResource(tabIcon(tab)),
-                contentDescription = null,
-                tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = str(tab.titleKey),
-                color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Box(
-            Modifier.height(3.dp).width(24.dp).clip(RoundedCornerShape(2.dp))
-                .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent),
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(tabIcon(tab)),
+            contentDescription = null,
+            tint = if (active) Nx.Blue else Nx.Text2,
+            modifier = Modifier.size(17.dp),
+        )
+        Text(
+            text = str(tab.titleKey),
+            color = if (active) Nx.Text else Nx.Text2,
+            fontSize = 13.sp,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
         )
     }
 }
@@ -615,6 +634,63 @@ private fun tabGlyph(tab: EmulationMenuTab): String = when (tab) {
     EmulationMenuTab.Achievements -> "🏆"
 }
 
+/**
+ * Redesign: who is playing — the cover with its PS2 disc sliding out from behind it, the title and
+ * whether the game runs on its own settings. The disc spins as the menu opens and, after three
+ * seconds, slows to a stop and stays still: the system has paused. Visual only.
+ */
+@Composable
+private fun MenuIdentity(compact: Boolean, hardcore: Boolean) {
+    val game = MainActivityRuntime.currentGame.value
+    val custom = remember(game?.settingsKey, InGameOverlay.settingsState.value) {
+        game?.settingsKey?.let { com.armsx2.config.ConfigStore.loadOverrides(it)?.length() ?: 0 }?.let { it > 0 } == true
+    }
+    val coverW = if (compact) 42.dp else 48.dp
+    val coverH = if (compact) 58.dp else 66.dp
+    val disc = coverH - 4.dp
+    val angle = com.armsx2.ui.nexus.rememberSpinDownAngle(game?.serial ?: game?.title)
+    Row(
+        Modifier.fillMaxWidth().padding(start = if (compact) 0.dp else 14.dp, end = if (compact) 0.dp else 10.dp, top = if (compact) 0.dp else 14.dp, bottom = if (compact) 0.dp else 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (game != null) {
+            Box(Modifier.width(coverW + disc * 0.62f).height(coverH)) {
+                com.armsx2.ui.nexus.NexusDisc(
+                    game, disc, angle,
+                    Modifier.align(Alignment.CenterEnd),
+                )
+                GameCoverArt(
+                    game,
+                    Modifier.align(Alignment.CenterStart).width(coverW).height(coverH)
+                        .shadow(8.dp, RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(6.dp)),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text("NEXUS2", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp, color = Nx.Blue, maxLines = 1)
+            Text(
+                game?.title ?: "PlayStation 2",
+                fontSize = if (compact) 15.sp else 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 17.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                color = Nx.Text,
+            )
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                HeaderChip(
+                    str(if (custom) "nexus.ingame.profileCustom" else "nexus.ingame.profileGlobal"),
+                    highlight = custom,
+                )
+                if (hardcore) HardcoreBadge()
+            }
+        }
+    }
+}
+
 @Composable
 private fun MenuHeader(
     compact: Boolean,
@@ -625,68 +701,26 @@ private fun MenuHeader(
     onResume: () -> Unit,
     viewModel: EmulationMenuViewModel,
 ) {
-    val game = MainActivityRuntime.currentGame.value
     val colors = MaterialTheme.colorScheme
-    // The game's frame rate, read ONCE when the menu opens (the game is paused behind it): no
-    // polling, nothing running while the menu is up.
-    val fps = InGameOverlay.fpsAtOpen.floatValue
-    // Whether this game has settings of its own (an override file) or runs on the global ones.
-    val custom = remember(game?.settingsKey, InGameOverlay.settingsState.value) {
-        game?.settingsKey?.let { com.armsx2.config.ConfigStore.loadOverrides(it)?.length() ?: 0 }?.let { it > 0 } == true
-    }
-    Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 14.dp, vertical = 12.dp)) {
+        // Compact: the game's identity heads the sheet. Wide: it heads the category column instead.
+        if (compact) {
+            MenuIdentity(compact = true, hardcore = hardcore)
+            Spacer(Modifier.height(10.dp))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (game != null) {
-                GameCoverArt(
-                    game,
-                    Modifier.width(if (compact) 40.dp else 46.dp).height(if (compact) 54.dp else 62.dp)
-                        .clip(RoundedCornerShape(8.dp)),
-                )
-                Spacer(Modifier.width(12.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "NEXUS2",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp,
-                    color = colors.primary,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        game?.title ?: "PlayStation 2",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = colors.onSurface,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (hardcore) {
-                        Spacer(Modifier.width(8.dp))
-                        HardcoreBadge()
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HeaderChip(
-                        str(if (custom) "nexus.ingame.profileCustom" else "nexus.ingame.profileGlobal"),
-                        highlight = custom,
-                    )
-                    if (fps > 0.5f) HeaderChip("${fps.roundToInt()} FPS", highlight = false)
-                }
-            }
+            NexusStatusStrip(Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            com.armsx2.ui.common.LibraryStatusCluster(Modifier.align(Alignment.CenterVertically))
-            Spacer(Modifier.width(8.dp))
+            com.armsx2.ui.common.ClockIndicator()
+            Spacer(Modifier.width(10.dp))
             Surface(
                 onClick = onResume,
-                modifier = Modifier.controllerFocusable("menu.resume", RoundedCornerShape(6.dp), onConfirm = onResume),
-                shape = RoundedCornerShape(6.dp),
+                modifier = Modifier.controllerFocusable("menu.resume", RoundedCornerShape(50), onConfirm = onResume),
+                shape = RoundedCornerShape(50),
                 color = colors.primary,
             ) {
                 Row(
-                    Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
@@ -694,21 +728,22 @@ private fun MenuHeader(
                         androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_play),
                         contentDescription = null,
                         tint = colors.onPrimary,
-                        modifier = Modifier.size(15.dp),
+                        modifier = Modifier.size(14.dp),
                     )
-                    Text(str("action.resume"), color = colors.onPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+                    Text(str("action.resume"), color = colors.onPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
                 }
             }
             // Friends (and remote play hosting), always reachable from the header.
             Spacer(Modifier.width(8.dp))
             Surface(
                 onClick = onOpenFriends,
-                modifier = Modifier.controllerFocusable("menu.friends", RoundedCornerShape(6.dp), onConfirm = onOpenFriends),
-                shape = RoundedCornerShape(6.dp),
-                color = colors.surfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.controllerFocusable("menu.friends", RoundedCornerShape(50), onConfirm = onOpenFriends),
+                shape = RoundedCornerShape(50),
+                color = Color.White.copy(alpha = 0.07f),
+                border = BorderStroke(1.dp, Nx.Edge),
             ) {
-                Box(Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
-                    com.armsx2.ui.friends.FriendsGlyphWithBadge(color = colors.onSurface, glyphSize = 19.sp)
+                Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    com.armsx2.ui.friends.FriendsGlyphWithBadge(color = colors.onSurface, glyphSize = 18.sp)
                 }
             }
         }
@@ -719,15 +754,14 @@ private fun MenuHeader(
 
 @Composable
 private fun HeaderChip(text: String, highlight: Boolean) {
-    val colors = MaterialTheme.colorScheme
     Text(
         text,
-        modifier = Modifier.clip(RoundedCornerShape(7.dp))
-            .background(if (highlight) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant.copy(alpha = 0.6f))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = if (highlight) colors.primary else colors.onSurfaceVariant,
+        modifier = Modifier.clip(RoundedCornerShape(50))
+            .background(if (highlight) Nx.Capsule else Color.White.copy(alpha = 0.06f))
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Medium,
+        color = if (highlight) Nx.Blue else Nx.Text2,
         maxLines = 1,
     )
 }
@@ -757,22 +791,49 @@ private fun QuickActions(viewModel: EmulationMenuViewModel) {
             val active = com.armsx2.ui.settings.SettingsControllerNav.isSelected(id)
             Surface(
                 onClick = item.action,
-                modifier = Modifier.controllerFocusable(id, RoundedCornerShape(6.dp), onConfirm = item.action),
-                shape = RoundedCornerShape(6.dp),
-                color = if (active) MaterialTheme.colorScheme.primaryContainer
-                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                contentColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.controllerFocusable(id, RoundedCornerShape(50), onConfirm = item.action),
+                shape = RoundedCornerShape(50),
+                color = if (active) Nx.Capsule else Color.White.copy(alpha = 0.05f),
+                border = BorderStroke(1.dp, if (active) Nx.CapsuleEdge else Nx.Edge),
+                contentColor = Nx.Text,
             ) {
                 Row(
-                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    Text(item.glyph, color = item.accent ?: MaterialTheme.colorScheme.primary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Text(item.title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    ActionGlyph(item.glyph, item.accent ?: Nx.Blue)
+                    Text(item.title, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
             }
         }
+    }
+}
+
+/** One icon family for the actions: the app's stroke icons where one fits, the glyph otherwise. */
+@Composable
+private fun ActionGlyph(glyph: String, tint: Color) {
+    val icon = when (glyph) {
+        "⏩" -> com.armsx2.R.drawable.ic_nx_rocket
+        "↻" -> com.armsx2.R.drawable.ic_nx_refresh
+        "⏏" -> com.armsx2.R.drawable.ic_nx_disc
+        "▤" -> com.armsx2.R.drawable.ic_nx_card
+        "✦" -> com.armsx2.R.drawable.ic_nx_patch
+        "⚙" -> com.armsx2.R.drawable.ic_nx_settings
+        "⚑" -> com.armsx2.R.drawable.ic_nx_info
+        "⧉" -> com.armsx2.R.drawable.ic_nx_texture
+        "♪" -> com.armsx2.R.drawable.ic_nx_audio
+        else -> null
+    }
+    if (icon != null) {
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(icon),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(15.dp),
+        )
+    } else {
+        Text(glyph, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -793,13 +854,15 @@ private fun PerformanceOverview(settings: com.armsx2.config.Settings) {
     )
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (label, value) ->
+            val tile = RoundedCornerShape(16.dp)
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(6.dp))
-                    .background(colors.surfaceVariant.copy(alpha = 0.45f))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                Modifier.weight(1f).clip(tile)
+                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.02f))))
+                    .border(1.dp, Nx.Hair, tile)
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
             ) {
-                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(label, fontSize = 11.sp, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Light, color = Nx.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label.uppercase(), fontSize = 9.sp, letterSpacing = 2.sp, color = Nx.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -811,32 +874,36 @@ private fun PerformanceOverview(settings: com.armsx2.config.Settings) {
  */
 @Composable
 private fun MenuGroup(title: String, initiallyExpanded: Boolean = false, content: @Composable () -> Unit) {
-    val colors = MaterialTheme.colorScheme
     var expanded by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
     val toggle = {
         expanded = !expanded
         com.armsx2.MenuSfx.play(if (expanded) com.armsx2.MenuSfx.Event.TOGGLE_ON else com.armsx2.MenuSfx.Event.TOGGLE_OFF)
     }
-    val shape = RoundedCornerShape(6.dp)
+    val shape = RoundedCornerShape(16.dp)
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 90f else 0f, tween(200), label = "group-chevron")
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(colors.surfaceVariant.copy(alpha = 0.28f)),
+        Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.035f)).border(1.dp, Nx.Hair, shape),
     ) {
         Row(
             Modifier.fillMaxWidth()
                 .controllerFocusable("group.$title", shape, onConfirm = toggle)
                 .clickable(onClick = toggle)
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface, modifier = Modifier.weight(1f))
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Nx.Text, modifier = Modifier.weight(1f))
             androidx.compose.material3.Icon(
                 androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_chevron),
                 contentDescription = null,
-                tint = colors.onSurfaceVariant,
-                modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = if (expanded) 90f else 0f },
+                tint = Nx.Text2,
+                modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = turn },
             )
         }
-        if (expanded) {
+        AnimatedVisibility(
+            visible = expanded,
+            enter = androidx.compose.animation.expandVertically(tween(220, easing = EaseOut)) + fadeIn(tween(200)),
+            exit = androidx.compose.animation.shrinkVertically(tween(180, easing = EaseIn)) + fadeOut(tween(140)),
+        ) {
             Column(
                 Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1996,15 +2063,15 @@ private data class MenuAction(
 internal fun SectionCard(title: String, field: String? = null, restart: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     // Nexus2: a titled group on a hairline, not a bordered card: the menu lists groups, not tiles.
     val tint = com.armsx2.ui.settings.rowTint(field, fillAlpha = 0.42f, outlineAlpha = 0.34f)
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
-        Spacer(Modifier.height(10.dp))
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        HorizontalDivider(color = Nx.Hair)
+        Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title.uppercase(),
-                modifier = Modifier.padding(horizontal = 4.dp).overrideMarker(tint, MaterialTheme.typography.labelMedium.lineHeight),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 6.dp).overrideMarker(tint, MaterialTheme.typography.labelMedium.lineHeight),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
                 letterSpacing = 3.sp,
                 color = Color(0xFF8FB6F0),
             )
@@ -2089,23 +2156,24 @@ private fun <T> HorizontalOptionRow(
 
 @Composable
 private fun OptionChip(label: String, selected: Boolean, controllerId: String? = null, onClick: () -> Unit) {
+    // Redesign: capsules; the active one is filled blue glass with a blue edge and bright text, the
+    // rest are quiet outlines. The change fades.
+    val shape = RoundedCornerShape(50)
+    val fill by animateColorAsState(if (selected) Nx.Capsule else Color.Transparent, tween(180), label = "chip-fill")
+    val edge by animateColorAsState(if (selected) Nx.CapsuleEdge else Color.White.copy(alpha = 0.12f), tween(180), label = "chip-edge")
     Surface(
         onClick = onClick,
-        modifier = Modifier.controllerFocusable(controllerId, RoundedCornerShape(6.dp), onConfirm = onClick),
-        shape = RoundedCornerShape(6.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer
-        else Color.Transparent,
-        border = BorderStroke(
-            1.dp,
-            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.38f),
-        ),
+        modifier = Modifier.controllerFocusable(controllerId, shape, onConfirm = onClick),
+        shape = shape,
+        color = fill,
+        border = BorderStroke(1.dp, edge),
     ) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            color = if (selected) Nx.Text else Nx.Text2,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 2,
         )
     }
@@ -2133,7 +2201,7 @@ private fun MenuSwitchRow(
                 onConfirm = { if (enabled) onCheckedChange(!checked) },
             ),
         enabled = enabled,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (flat) Color.Transparent else tint.container,
         border = if (flat) null else BorderStroke(1.dp, tint.border),
     ) {
@@ -2165,8 +2233,8 @@ private fun MenuSwitchRow(
                     )
                 }
             }
-            Spacer(Modifier.width(10.dp))
-            Switch(checked = checked, onCheckedChange = if (enabled) onCheckedChange else null)
+            Spacer(Modifier.width(12.dp))
+            NexusSwitch(checked, enabled)
         }
     }
 }
@@ -2193,12 +2261,12 @@ private fun MenuCycleRow(
                 onLeft = { onStep(-1) },
                 onRight = { onStep(1) },
             ),
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (flat) Color.Transparent else tint.container,
         border = if (flat) null else BorderStroke(1.dp, tint.border),
     ) {
         Row(
-            Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+            Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -2209,11 +2277,17 @@ private fun MenuCycleRow(
                 maxLines = 2,
             )
             Spacer(Modifier.width(10.dp))
-            Text(
-                valueLabel,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("‹", color = Nx.Text2, fontSize = 15.sp)
+                Text(
+                    valueLabel,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Nx.Blue,
+                )
+                Text("›", color = Nx.Text2, fontSize = 15.sp)
+            }
         }
     }
 }
@@ -2238,17 +2312,18 @@ private fun CompactAction(title: String, glyph: String, modifier: Modifier, onCl
     Surface(
         onClick = onClick,
         modifier = modifier.controllerFocusable("pause.compact.$title", onConfirm = onClick),
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White.copy(alpha = 0.045f),
+        border = BorderStroke(1.dp, Nx.Hair),
+        contentColor = Nx.Text,
     ) {
         Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(glyph, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 2)
+            ActionGlyph(glyph, Nx.Blue)
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2)
         }
     }
 }

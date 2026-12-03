@@ -375,6 +375,7 @@ private val BASE_EN: Map<String, String> = mapOf(
         "nexus.game.biosOwn" to "This game only",
         "nexus.game.biosGlobal" to "App default",
         "nexus.ingame.pauseMusic" to "Pause music",
+        "nexus.ingame.settingsTitle" to "Settings",
         "nexus.ingame.pauseMusic.own" to "This game: %s",
         "nexus.ingame.pauseMusic.none" to "No song chosen for this game. Pick one (for example, its soundtrack) to play instead of the captured sound.",
         "nexus.ingame.pauseMusic.choose" to "Choose song",
