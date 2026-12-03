@@ -376,6 +376,7 @@ private val BASE_EN: Map<String, String> = mapOf(
         "nexus.game.biosGlobal" to "App default",
         "nexus.ingame.pauseMusic" to "Pause music",
         "nexus.ingame.settingsTitle" to "Settings",
+        "nexus.discs.reading" to "READING DISC",
         "nexus.discs.browse" to "Browse for a file…",
         "nexus.discs.loading" to "Loading the library…",
         "nexus.discs.empty" to "The library is empty. Add a games folder in Games.",

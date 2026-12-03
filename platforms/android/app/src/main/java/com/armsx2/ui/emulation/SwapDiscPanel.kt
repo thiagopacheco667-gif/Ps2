@@ -106,8 +106,12 @@ internal fun SwapDiscList(onClose: () -> Unit, onResumeMenu: () -> Unit) {
 /** One cover on the shelf: lifts and takes the accent edge when the pad is on it. */
 @Composable
 private fun DiscShelfItem(g: GameInfo, inUse: Boolean, onClose: () -> Unit, onResumeMenu: () -> Unit) {
-    val swap = { onClose(); onResumeMenu(); MainActivityRuntime.swapDiscTo(g.uri.toString()) }
-    val boot = { onClose(); onResumeMenu(); MainActivityRuntime.launchGame(g.uri.toString(), g) }
+    // The core takes a plain path for file:// games (decoded: "NBA Street Vol. 2.iso", not
+    // "NBA%20Street…", which it could not find) and the URI itself for content://, exactly as the
+    // library's own launch does.
+    val path = if (g.uri.scheme == "file") g.uri.path ?: g.uri.toString() else g.uri.toString()
+    val swap = { onClose(); onResumeMenu(); com.armsx2.ui.nexus.DiscSwapAnim.play(g); MainActivityRuntime.swapDiscTo(path) }
+    val boot = { onClose(); onResumeMenu(); MainActivityRuntime.launchGame(path, g) }
     val id = "discs.${g.uri}"
     val focused = com.armsx2.ui.settings.SettingsControllerNav.isSelected(id)
     val lift by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.06f else 1f, androidx.compose.animation.core.tween(160), label = "shelf-lift")

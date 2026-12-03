@@ -38,7 +38,7 @@ object PauseMusic {
     private const val EnabledKey = "pauseMusic.enabled"
     private const val VolumeKey = "pauseMusic.volumePercent"
     private const val CustomNameKey = "pauseMusic.customName"
-    private const val DefaultVolumePercent = 45
+    private const val DefaultVolumePercent = 35
 
     // Ease in from silence rather than slamming on at full volume, and ease back out so resuming the
     // game isn't a hard cut. Ambient track, so a long, gentle fade-in suits it.
@@ -91,7 +91,8 @@ object PauseMusic {
         enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
         volumePercent.value = MainActivityRuntime.prefs.getInt(VolumeKey, DefaultVolumePercent)
         customName.value = MainActivityRuntime.prefs.getString(CustomNameKey, null)
-        gameAudio.value = MainActivityRuntime.prefs.getBoolean(GameAudioKey, true)
+        // Owner's choice (03/12): the standard track for every pause; the game-sound capture stays off.
+        gameAudio.value = false
         syncTap()
     }
 
@@ -302,13 +303,12 @@ object PauseMusic {
             // reopening the menu. Cancel any ramp, make sure it's running, and go straight to full
             // volume (no dip): a resume from background was already at full, and a snap up on a quick
             // reopen reads as instant rather than abrupt.
+            // Already playing (a repeat call while the menu is up, or mid fade-in): leave it alone.
+            // Snapping to full volume here is what cut the fade-in short.
+            if (isPlaying()) return
             cancelFade()
-            runCatching {
-                player?.let {
-                    if (!it.isPlaying) it.start()
-                    it.setVolume(gain(), gain())
-                }
-            }
+            runCatching { player?.start() }
+            fadeIn()
             return
         }
         createPlayer(context, null)
