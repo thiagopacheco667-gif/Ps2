@@ -453,7 +453,7 @@ private fun MenuPage(
                         CompatibilitySection(state, viewModel)
                         MenuGroup(str("tab.recompiler")) { RecompilerSection(state, viewModel) }
                         MenuGroup(str("nexus.ingame.advancedFixes")) {
-                            com.armsx2.ui.settings.FixesTab(InGameOverlay.settingsState)
+                            com.armsx2.ui.settings.FixesTab(InGameOverlay.settingsState, inGame = true)
                         }
                     }
                     EmulationMenuTab.Performance -> PerformancePane(state, viewModel)
@@ -1789,6 +1789,7 @@ private fun OptionsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVie
         }
     }
     SaveStateSection(state, viewModel)
+    NexusPauseMusicSection()
     SectionCard(str("nexus.ingame.sysParams")) {
     MenuSwitchRow(str("perf.fix.skipBios"), settings.emuCore.enableFastBoot, field = "enableFastBoot") {
         viewModel.updateSettings { current -> current.copy(emuCore = current.emuCore.copy(enableFastBoot = it)) }
@@ -2269,5 +2270,40 @@ private fun Modifier.bleedHorizontal(edge: androidx.compose.ui.unit.Dp): Modifie
     )
     layout(constraints.maxWidth, placeable.height) {
         placeable.placeRelative(-edgePx, 0)
+    }
+}
+
+/** Nexus2: this game's own pause-menu track (the general one stays in App settings). */
+@Composable
+private fun NexusPauseMusicSection() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { com.armsx2.PauseMusic.refreshGame() }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val name = androidx.documentfile.provider.DocumentFile.fromSingleUri(context, uri)?.name ?: "Track"
+            com.armsx2.PauseMusic.setGameTrack(context, uri, name)
+        }
+    }
+    val own = com.armsx2.PauseMusic.gameTrackName.value
+    SectionCard(str("nexus.ingame.pauseMusic")) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                if (own != null) str("nexus.ingame.pauseMusic.own").format(own) else str("nexus.ingame.pauseMusic.none"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CompactAction(str("nexus.ingame.pauseMusic.choose"), "♪", Modifier.weight(1f)) {
+                    picker.launch(arrayOf("audio/*"))
+                }
+                if (own != null) {
+                    CompactAction(str("nexus.ingame.pauseMusic.remove"), "✕", Modifier.weight(1f)) {
+                        com.armsx2.PauseMusic.clearGameTrack(context)
+                    }
+                }
+            }
+        }
     }
 }
