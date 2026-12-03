@@ -18,6 +18,8 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -48,14 +50,34 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
     // again a couple of times, a little later each time, before settling for the box-art disc.
     var attempt by remember(discUrl) { androidx.compose.runtime.mutableIntStateOf(0) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    Box(modifier.size(size), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF1A2236))) {
+    // The flat front scan for the box-art disc (a custom cover first, as everywhere else); the 3D
+    // case only if that fails.
+    val flatModel = remember(game.uri, com.armsx2.CustomCovers.version.value) {
+        runCatching { com.armsx2.CustomCovers.fileFor(ctx, game) }.getOrNull() ?: game.flatCoverUrl
+    }
+    var flatFailed by remember(flatModel) { mutableStateOf(flatModel == null) }
+    // A soft contact shadow under the disc: static, drawn once, no animation cost.
+    Box(modifier.size(size).shadow(6.dp, CircleShape), contentAlignment = Alignment.Center) {
+        // The official scan already has its edge and hub: nothing dark behind it (that showed as a
+        // second ring through the scan's soft, half-transparent edge).
+        Box(Modifier.fillMaxSize().clip(CircleShape).background(if (official) Color.Transparent else Color(0xFF1A2236))) {
             if (!official) {
-                // Enlarged so the box art's spine and transparent edges fall outside the circle.
-                GameCoverArt(
-                    game,
-                    Modifier.fillMaxSize().graphicsLayer { rotationZ = angle(); scaleX = 1.45f; scaleY = 1.45f },
-                )
+                if (!flatFailed) {
+                    // Centre square of the front scan, cropped (never stretched) into the circle.
+                    coil.compose.AsyncImage(
+                        model = flatModel,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        onError = { flatFailed = true },
+                        modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle() },
+                    )
+                } else {
+                    // Last resort: the 3D case, enlarged so its spine falls outside the circle.
+                    GameCoverArt(
+                        game,
+                        Modifier.fillMaxSize().graphicsLayer { rotationZ = angle(); scaleX = 1.45f; scaleY = 1.45f },
+                    )
+                }
             }
             if (discUrl != null) {
                 coil.compose.AsyncImage(
@@ -71,34 +93,41 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
                             attempt++
                         }
                     },
-                    modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle() },
+                    // A hair larger than the circle: the scans are 256×254, so the clip trims the
+                    // soft edge evenly instead of leaving a sliver at top and bottom.
+                    modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle(); scaleX = 1.02f; scaleY = 1.02f },
                 )
             }
         }
-        // Fixed light: a soft diagonal sheen and two faint streaks across the surface.
+        // Fixed light (the disc turns under it): a soft diagonal sheen, two faint streaks and the
+        // barest rainbow of a pressed disc's surface.
         Canvas(Modifier.fillMaxSize().clip(CircleShape)) {
             val d = this.size.minDimension
             drawRect(
                 Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = if (official) 0.14f else 0.26f), Color.Transparent, Color.White.copy(alpha = 0.05f)),
+                    listOf(Color.White.copy(alpha = if (official) 0.12f else 0.20f), Color.Transparent, Color.White.copy(alpha = 0.04f)),
                     start = Offset.Zero, end = Offset(d, d),
                 ),
             )
             drawRect(
                 Brush.sweepGradient(
                     listOf(
-                        Color.Transparent, Color.White.copy(alpha = 0.10f), Color.Transparent, Color.Transparent,
-                        Color.Transparent, Color.White.copy(alpha = 0.07f), Color.Transparent, Color.Transparent,
+                        Color.Transparent, Color.White.copy(alpha = 0.09f), Color.Transparent,
+                        Color(0xFF7FD8FF).copy(alpha = 0.05f), Color(0xFFB98CFF).copy(alpha = 0.05f), Color.Transparent,
+                        Color.White.copy(alpha = 0.06f), Color.Transparent, Color(0xFFFFE08A).copy(alpha = 0.04f), Color.Transparent,
                     ),
                     center = center,
                 ),
             )
         }
-        Canvas(Modifier.fillMaxSize()) {
-            val c = center
-            val d = this.size.minDimension
-            if (!official) {
-                // A real disc's centre: solid white hub, a thin dark stacking ring, the clamp ring, the hole.
+        if (!official) {
+            Canvas(Modifier.fillMaxSize()) {
+                val c = center
+                val d = this.size.minDimension
+                // The clear inner ring of a PS2 disc, between the label and the hub.
+                drawCircle(Color(0xFFB9C3D3).copy(alpha = 0.30f), radius = d * 0.2225f, center = c, style = Stroke(d * 0.065f))
+                drawCircle(Color.White.copy(alpha = 0.35f), radius = d * 0.255f, center = c, style = Stroke(d * 0.006f))
+                // Hub: solid white plastic, a thin dark stacking ring, the clamp ring, the hole.
                 drawCircle(
                     Brush.radialGradient(listOf(Color(0xFFF2F5F9), Color(0xFFE1E6EE), Color(0xFFCCD3DE)), center = c, radius = d * 0.19f),
                     radius = d * 0.19f, center = c,
@@ -107,9 +136,9 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
                 drawCircle(Color.White, radius = d * 0.115f, center = c, style = Stroke(d * 0.016f))
                 drawCircle(Color(0xFF0A1430), radius = d * 0.0625f, center = c)
                 drawCircle(Color(0xFF8C97A8).copy(alpha = 0.7f), radius = d * 0.0625f, center = c, style = Stroke(d * 0.008f))
+                // Outer edge, once.
+                drawCircle(Color.White.copy(alpha = 0.20f), radius = d / 2f - d * 0.006f, center = c, style = Stroke(d * 0.012f))
             }
-            // Outer rim.
-            drawCircle(Color.White.copy(alpha = 0.22f), radius = d / 2f - d * 0.006f, center = c, style = Stroke(d * 0.012f))
         }
     }
 }
@@ -121,7 +150,7 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
  * open. Purely visual; it knows nothing about the emulator.
  */
 @Composable
-fun rememberSpinDownAngle(key: Any?, degPerSec: Float = 220f, spinMs: Long = 3000, slowMs: Long = 2600): () -> Float {
+fun rememberSpinDownAngle(key: Any?, degPerSec: Float = 150f, spinMs: Long = 3000, slowMs: Long = 2600): () -> Float {
     val angle = remember(key) { mutableFloatStateOf(0f) }
     LaunchedEffect(key) {
         val w = degPerSec / 1000f // degrees per ms

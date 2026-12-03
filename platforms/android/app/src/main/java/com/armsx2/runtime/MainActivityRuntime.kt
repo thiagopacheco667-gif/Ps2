@@ -1606,6 +1606,17 @@ open class MainActivityRuntime : ComponentActivity() {
             runCatching { activity.swapDiscAction.launch(intent) }
         }
 
+        /** Nexus2: swap the mounted disc for [uri] (a library game picked in the in-game menu), the same
+         *  way the file picker's result does: off-thread changeDisc, then resume either way. */
+        fun swapDiscTo(uri: String) {
+            if (uri.isBlank()) return
+            println("@@ANDROID_SWAP_DISC@@ uri=${uri.take(240)} from=library")
+            kotlin.concurrent.thread {
+                runCatching { NativeApp.changeDisc(uri) }
+                instance?.runOnUiThread { resume() }
+            }
+        }
+
         /**
          * Open a file picker and boot whatever is chosen, without adding it to the library.
          *

@@ -440,6 +440,19 @@ data class GameInfo(
      *  a cover you previously had is worse than simply not getting the regional one. */
     val discCoverUrl: String? get() = serial?.let { coverUrlFor(it) }
 
+    /** The flat 2D front scan whatever the 3D-cover setting says — the disc (NexusDisc) cuts its
+     *  circle out of this one, since the 3D case's spine and transparent edges read as bands. */
+    val flatCoverUrl: String? get() = serial?.let { rawSerial ->
+        val s = CoverRegionIndex.coverSerialFor(rawSerial) ?: rawSerial
+        arcadeCoverUrl(s) ?: run {
+            val repo = when (platform) {
+                GamePlatform.PS2 -> "ps2-covers"
+                GamePlatform.PS1 -> "psx-covers"
+            }
+            "https://raw.githubusercontent.com/xlenore/$repo/main/covers/default/$s.jpg"
+        }
+    }
+
     private fun coverUrlFor(s: String): String {
         arcadeCoverUrl(s)?.let { return it }
         val repo = when (platform) {
