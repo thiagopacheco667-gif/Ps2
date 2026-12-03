@@ -1473,7 +1473,7 @@
  "renderer.tvShader.description": "Filtros de CRT/TV de pós-processamento. Aplica ao vivo em renderizadores compatíveis.",
  "renderer.tvShader.label": "Shader CRT / TV",
  "renderer.upscale.description": "Resolução interna. Valores mais altos são mais nítidos, mas podem expor bloom ou artefatos de alinhamento específicos do jogo.",
- "renderer.upscale.label": "Upscale",
+ "renderer.upscale.label": "Resolução interna",
  "renderer.upscaler.label": "Escalador de exibição",
  "renderer.vr.description": "Desenha o jogo duas vezes, uma em cada metade da tela, para óculos de VR de celular como o Google Cardboard. Jogue com um controle: os controles na tela ficam ocultos enquanto o modo está ativado.",
  "renderer.vr.distance": "Distância da imagem VR",

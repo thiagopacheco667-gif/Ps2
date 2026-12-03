@@ -1462,13 +1462,8 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
             onSelect = viewModel::setSpeed,
         )
     }
-    HorizontalOptions(
-        title = str("nexus.ingame.ov.res"),
-        options = com.armsx2.ui.settings.UPSCALE_OPTIONS.map { it.value to it.label },
-        selected = settings.output.upscaleFloat,
-        onSelect = viewModel::setUpscale,
-        field = "upscaleFloat",
-    )
+    // Internal resolution lives only in Graphics (presets + fine slider together); it used to be
+    // repeated here under another name and read as two different settings.
     SectionCard(str("nexus.ingame.perfInfo")) {
         MenuSwitchRow(str("overlay.toggle.fps"), settings.osd.osdShowFps, field = "osdShowFps") { value ->
             viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowFps = value)) }
