@@ -42,8 +42,8 @@ object PauseMusic {
 
     // Ease in from silence rather than slamming on at full volume, and ease back out so resuming the
     // game isn't a hard cut. Ambient track, so a long, gentle fade-in suits it.
-    private const val FadeInMs = 1600L
-    private const val FadeOutMs = 500L
+    private const val FadeInMs = 2600L
+    private const val FadeOutMs = 900L
     private const val FadeSteps = 32
 
     /** On by default — the menu was silent and this fills it; the toggle turns it off. */
@@ -355,7 +355,8 @@ object PauseMusic {
         cancelFade()
         fadeJob = scope.launch {
             for (i in 1..FadeSteps) {
-                val v = gain() * i / FadeSteps // read gain() each step so a live volume change tracks
+                val f = i.toFloat() / FadeSteps
+                val v = gain() * f * f // eased (ear-even) rise; gain() read each step so a live volume change tracks
                 runCatching { player?.setVolume(v, v) }
                 delay(FadeInMs / FadeSteps) // throws on cancel, ending the ramp
             }
@@ -379,7 +380,8 @@ object PauseMusic {
         fadeJob = scope.launch {
             try {
                 for (i in FadeSteps - 1 downTo 0) {
-                    val v = gain() * i / FadeSteps
+                    val f = i.toFloat() / FadeSteps
+                    val v = gain() * f * f // eased fall, same curve as the rise
                     runCatching { p.setVolume(v, v) }
                     delay(FadeOutMs / FadeSteps)
                 }
