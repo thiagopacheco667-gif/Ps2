@@ -59,6 +59,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
@@ -717,27 +718,33 @@ fun CollapsibleSection(
             if (expanded) com.armsx2.MenuSfx.Event.TOGGLE_ON else com.armsx2.MenuSfx.Event.TOGGLE_OFF
         )
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(10.dp))
+    // Nexus2 redesign: a glass header with a chevron that turns as the section opens.
+    val headShape = RoundedCornerShape(16.dp)
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 90f else 0f, androidx.compose.animation.core.tween(200), label = "section-chevron")
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .controllerFocusable("section.$title", onConfirm = toggle)
+            .clip(headShape)
+            .background(Color.White.copy(alpha = 0.035f))
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), headShape)
+            .controllerFocusable("section.$title", headShape, onConfirm = toggle)
             .clickable(onClick = toggle)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             title,
-            color = MaterialTheme.colorScheme.primary,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
-        Text(
-            if (expanded) "▾" else "▸",
-            color = MaterialTheme.colorScheme.primary,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_chevron),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = turn },
         )
     }
     // Collapsed content is not composed at all, so its rows also drop out of the controller-focus
@@ -786,7 +793,7 @@ fun ToggleRow(
                 // Only A flips it, so Left/Right can move focus past the switch without toggling it.
                 onConfirm = { emit(!value) },
             ),
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(16.dp),
         color = tint.container,
         border = androidx.compose.foundation.BorderStroke(1.dp, tint.border),
     ) {
@@ -799,7 +806,7 @@ fun ToggleRow(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).overrideMarker(tint, 23.sp))
+                    Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).overrideMarker(tint, 21.sp))
                     RevertToGlobalButton(field)
                     if (description != null) InfoHint(label, description)
                 }
@@ -816,7 +823,7 @@ fun ToggleRow(
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Switch(checked = value, onCheckedChange = emit)
+            com.armsx2.ui.nexus.NexusPillSwitch(value)
         }
     }
 }
@@ -866,7 +873,7 @@ fun IntSliderRow(
                 onLeft = { onChangeSfx((value - 1).coerceAtLeast(min)) },
                 onRight = { onChangeSfx((value + 1).coerceAtMost(max)) },
             ),
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(16.dp),
         color = tint.container,
         border = androidx.compose.foundation.BorderStroke(1.dp, tint.border),
     ) {
@@ -879,7 +886,7 @@ fun IntSliderRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).overrideMarker(tint, 23.sp))
+                        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).overrideMarker(tint, 21.sp))
                         RevertToGlobalButton(field)
                         if (description != null) InfoHint(label, description)
                     }
@@ -1153,9 +1160,9 @@ fun SegmentedRow(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(tint.container)
-            .border(1.dp, tint.border, RoundedCornerShape(6.dp))
+            .border(1.dp, tint.border, RoundedCornerShape(16.dp))
             .controllerFocusable(
                 controllerId = "segmented:$label",
                 onConfirm = {
@@ -1179,7 +1186,7 @@ fun SegmentedRow(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).overrideMarker(tint, 23.sp))
+                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).overrideMarker(tint, 21.sp))
                 RevertToGlobalButton(field)
                 if (description != null) InfoHint(label, description)
             }
@@ -1202,24 +1209,27 @@ fun SegmentedRow(
             ) {
                 options.forEachIndexed { idx, option ->
                     val on = idx == selectedIndex
+                    // Nexus2 redesign: capsules — the active one in the screen's accent glass.
+                    val pill = RoundedCornerShape(50)
                     Box(
                         Modifier
-                            .defaultMinSize(minHeight = 42.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+                            .defaultMinSize(minHeight = 38.dp)
+                            .clip(pill)
+                            .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent)
                             .border(
                                 1.dp,
-                                if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-                                RoundedCornerShape(6.dp),
+                                if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.12f),
+                                pill,
                             )
                             .clickable { emit(idx) }
-                            .padding(horizontal = 13.dp, vertical = 8.dp),
+                            .padding(horizontal = 15.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             option,
-                            color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                         )
                     }
                 }
@@ -1246,9 +1256,9 @@ fun SegmentedGridRow(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(tint.container)
-            .border(1.dp, tint.border, RoundedCornerShape(6.dp))
+            .border(1.dp, tint.border, RoundedCornerShape(16.dp))
             .controllerFocusable(
                 controllerId = "segmented-grid:$label",
                 onConfirm = {
@@ -1269,7 +1279,7 @@ fun SegmentedGridRow(
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).overrideMarker(tint, 23.sp))
+                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).overrideMarker(tint, 21.sp))
                 RevertToGlobalButton(field)
                 if (description != null) InfoHint(label, description)
             }

@@ -5,6 +5,8 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -277,3 +279,38 @@ fun NexusCompatChip(compat: Int) {
 val Ps2NightBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
     listOf(Color(0xFF0A1F47), Color(0xFF050E24), Color(0xFF02060F)),
 )
+
+/**
+ * Nexus2 switch for the app's settings — the same pill as the in-game menu's: the knob slides over
+ * with a soft spring, the track takes the screen's accent (a game's genre colour on its own page).
+ */
+@Composable
+fun NexusPillSwitch(checked: Boolean, enabled: Boolean = true) {
+    val accent = MaterialTheme.colorScheme.primary
+    val track by androidx.compose.animation.animateColorAsState(
+        if (checked) accent.copy(alpha = if (enabled) 0.92f else 0.4f) else Color.White.copy(alpha = 0.08f),
+        androidx.compose.animation.core.tween(180), label = "nx-pill-track",
+    )
+    val knob by androidx.compose.animation.animateColorAsState(
+        if (checked) Color(0xFF050B1C) else Color(0xFFA9BBDA).copy(alpha = if (enabled) 1f else 0.5f),
+        androidx.compose.animation.core.tween(180), label = "nx-pill-knob",
+    )
+    val x by androidx.compose.animation.core.animateDpAsState(
+        if (checked) 20.dp else 2.dp,
+        androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+        label = "nx-pill-x",
+    )
+    Box(
+        Modifier.size(width = 42.dp, height = 24.dp).clip(androidx.compose.foundation.shape.CircleShape).background(track)
+            .border(1.dp, if (checked) Color.Transparent else Color.White.copy(alpha = 0.20f), androidx.compose.foundation.shape.CircleShape),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.offset(x = x).size(20.dp).clip(androidx.compose.foundation.shape.CircleShape).background(knob))
+    }
+}
+
+/** Frosted-glass card used by the redesigned settings pages. */
+fun Modifier.nexusGlassCard(shape: RoundedCornerShape = RoundedCornerShape(22.dp)): Modifier =
+    this.clip(shape)
+        .background(Brush.verticalGradient(listOf(Color(0xFF16284D).copy(alpha = 0.55f), Color(0xFF0E1C3A).copy(alpha = 0.35f))))
+        .border(1.dp, Color.White.copy(alpha = 0.12f), shape)

@@ -199,8 +199,10 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
     val baseScheme = MaterialTheme.colorScheme
     // Redesign (owner's request): the menu wears the app's own "PS2 clássico" blues, not the cover's
     // colour, so it reads as part of Nexus2's system. The game's colour stays on the Home.
-    @Suppress("UNUSED_VARIABLE") val unusedAccent = gameAccent
-    val menuScheme = androidx.compose.runtime.remember(baseScheme) { baseScheme.nexusInGame() }
+    // Accent = the game's genre colour (action red, adventure blue…) over the Nexus2 night blue.
+    val accent = gameAccent ?: Color(0xFF8CC0FF)
+    androidx.compose.runtime.SideEffect { Nx.accent.value = accent }
+    val menuScheme = androidx.compose.runtime.remember(baseScheme, accent) { baseScheme.nexusInGame(accent) }
     // Nexus2 (owner's request): the in-game menu reads in Inter throughout; the app's display face
     // stays for the app's own screens.
     val baseType = MaterialTheme.typography
@@ -685,6 +687,10 @@ private fun MenuIdentity(compact: Boolean, hardcore: Boolean) {
                     str(if (custom) "nexus.ingame.profileCustom" else "nexus.ingame.profileGlobal"),
                     highlight = custom,
                 )
+                // The genre whose colour the menu wears (only when the index knows it).
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val genre = remember(game?.serial) { com.armsx2.ui.nexus.GameGenre.of(ctx, game?.serial) }
+                if (genre != null) HeaderChip(str(genre.labelKey), highlight = true)
                 if (hardcore) HardcoreBadge()
             }
         }

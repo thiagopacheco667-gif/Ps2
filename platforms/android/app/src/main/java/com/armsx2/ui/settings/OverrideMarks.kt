@@ -222,7 +222,8 @@ private fun OverrideMark.accent(): Color? = when (this) {
  */
 @Composable
 internal fun rowTint(field: String?, fillAlpha: Float = 0.72f, outlineAlpha: Float = 0.46f): RowTint {
-    val base = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = fillAlpha)
+    // Nexus2 redesign: rows are light glass over the page, not solid blocks.
+    val base = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = fillAlpha * 0.55f)
     val outline = MaterialTheme.colorScheme.outline.copy(alpha = outlineAlpha)
     val mark = field?.let { OverrideMarks.current().markFor(it) } ?: OverrideMark.None
     // Nexus2: plain rows have no outline (a flat block); the outline stays for overridden values,

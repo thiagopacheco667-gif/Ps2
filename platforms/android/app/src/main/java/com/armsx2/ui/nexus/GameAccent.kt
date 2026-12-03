@@ -126,7 +126,13 @@ fun rememberGameAccent(game: GameInfo?): Color? {
     // Start from the cached colour, so a menu reopened for the same game never flashes violet.
     var accent by remember(game?.uri) { mutableStateOf(GameAccent.cached(game)?.let { Color(it) }) }
     LaunchedEffect(game?.uri) {
-        accent = game?.let { GameAccent.load(context.applicationContext, it) }?.let { Color(it) }
+        // Owner's request: the genre's colour first (action red, adventure blue…); the cover's own
+        // colour only for a game whose genre is not known.
+        val genre = game?.let { g ->
+            kotlinx.coroutines.withContext(Dispatchers.IO) { GameGenre.of(context.applicationContext, g.serial) }
+        }
+        accent = genre?.color
+            ?: game?.let { GameAccent.load(context.applicationContext, it) }?.let { Color(it) }
     }
     return accent
 }
