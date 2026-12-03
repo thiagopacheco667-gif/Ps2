@@ -2119,6 +2119,11 @@ private fun FramerateSlider(title: String, value: Float, onValue: (Float) -> Uni
                 value = value.coerceIn(20f, 120f),
                 onValueChange = { onValue(canonicalFramerate(Math.round(it))) },
                 valueRange = 20f..120f,
+                colors = androidx.compose.material3.SliderDefaults.colors(
+                    thumbColor = Nx.Blue,
+                    activeTrackColor = Nx.Blue,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.16f),
+                ),
             )
         }
     }
