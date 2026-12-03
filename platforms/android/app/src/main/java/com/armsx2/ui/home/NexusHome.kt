@@ -696,13 +696,37 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
     fun Disc() = Box(Modifier.size(disc), contentAlignment = Alignment.Center) {
         // A perfect circle: the clip stays still and the art turns inside it, enlarged so the box
         // art's spine and transparent edges fall outside the disc (they read as flat sides).
+        val ctx = LocalContext.current
+        val discUrl = remember(game.serial) { com.armsx2.DiscArt.urlFor(ctx, game.serial) }
+        // The official disc scan when the set has this game (it has its own hub and PlayStation 2
+        // print, so nothing is drawn over it); otherwise the box art made into a disc, as before.
+        var official by remember(discUrl) { mutableStateOf(false) }
         Box(
             Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF1A2236)),
         ) {
-            GameCoverArt(
-                game,
-                Modifier.fillMaxSize().graphicsLayer { rotationZ = angle; scaleX = 1.45f; scaleY = 1.45f },
+            if (!official) {
+                GameCoverArt(
+                    game,
+                    Modifier.fillMaxSize().graphicsLayer { rotationZ = angle; scaleX = 1.45f; scaleY = 1.45f },
+                )
+            }
+            if (discUrl != null) {
+                coil.compose.AsyncImage(
+                    model = discUrl,
+                    contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    onSuccess = { official = true },
+                    modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle },
+                )
+            }
+        }
+        if (official) {
+            // Only a soft light and a thin rim: the scan is the real disc.
+            Box(
+                Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent), start = Offset.Zero, end = Offset(disc.value * 2f, disc.value * 2f))),
             )
+            return@Box
         }
         // Light across the disc, then the hub.
         Box(
