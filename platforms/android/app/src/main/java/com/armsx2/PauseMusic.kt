@@ -118,6 +118,50 @@ object PauseMusic {
         runCatching { player?.setVolume(gain(), gain()) }
     }
 
+    // ---- per-game track (Nexus2) ----
+    // The game's own soundtrack is inside the disc and comes out mixed into the game's audio, so it
+    // cannot be pulled out on its own. What we can do: let each game have its own pause track — a
+    // file the user picks (their own copy of that game's music, for example) — played in place of
+    // the general one while that game is paused.
+    private const val GameNamePrefix = "pauseMusic.game."
+    /** Name of the current game's own pause track, or null. Refreshed by [refreshGame]. */
+    val gameTrackName = mutableStateOf<String?>(null)
+    /** Serial the playing player was built for, so reopening the menu in another game rebuilds it. */
+    private var playingSerial: String? = null
+
+    private fun safe(serial: String) = serial.replace(Regex("[^A-Za-z0-9_.-]"), "_")
+    private fun gameFile(context: Context, serial: String): java.io.File =
+        java.io.File(java.io.File(context.filesDir, "pause_music_games").apply { mkdirs() }, safe(serial))
+    private fun currentSerial(): String? =
+        com.armsx2.ui.InGameOverlay.currentSerial.value?.takeIf { it.isNotBlank() }
+
+    fun refreshGame() {
+        gameTrackName.value = currentSerial()?.let { MainActivityRuntime.prefs.getString(GameNamePrefix + safe(it), null) }
+    }
+
+    fun setGameTrack(context: Context, uri: android.net.Uri, displayName: String): Boolean {
+        val serial = currentSerial() ?: return false
+        val ok = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                gameFile(context, serial).outputStream().use { input.copyTo(it) }
+            } != null
+        }.getOrDefault(false)
+        if (ok) {
+            MainActivityRuntime.prefs.edit { putString(GameNamePrefix + safe(serial), displayName) }
+            gameTrackName.value = displayName
+            restart(context)
+        }
+        return ok
+    }
+
+    fun clearGameTrack(context: Context) {
+        val serial = currentSerial() ?: return
+        runCatching { gameFile(context, serial).delete() }
+        MainActivityRuntime.prefs.edit { remove(GameNamePrefix + safe(serial)) }
+        gameTrackName.value = null
+        restart(context)
+    }
+
     fun setCustomTrack(context: Context, uri: android.net.Uri, displayName: String): Boolean {
         val ok = runCatching {
             context.contentResolver.openInputStream(uri)?.use { input ->
@@ -158,6 +202,8 @@ object PauseMusic {
      */
     fun start(context: Context) {
         if (!enabled.value || !foreground) return
+        refreshGame()
+        if (player != null && playingSerial != currentSerial()) stop()
         if (player != null) {
             // Already have a player — paused in the background, or a fade-out we're interrupting by
             // reopening the menu. Cancel any ramp, make sure it's running, and go straight to full
@@ -181,7 +227,11 @@ object PauseMusic {
                         .build()
                 )
                 val custom = customFile(context)
-                if (customName.value != null && custom.length() > 0L) {
+                val serial = currentSerial()
+                val own = serial?.let { gameFile(context, it) }
+                if (gameTrackName.value != null && own != null && own.length() > 0L) {
+                    setDataSource(own.absolutePath)
+                } else if (customName.value != null && custom.length() > 0L) {
                     setDataSource(custom.absolutePath)
                 } else {
                     setDataSource(
@@ -194,6 +244,7 @@ object PauseMusic {
                 prepare()
                 start()
                 player = this
+                playingSerial = serial
             }
         }.isSuccess
         if (created) fadeIn() else Log.w(TAG, "start failed")
