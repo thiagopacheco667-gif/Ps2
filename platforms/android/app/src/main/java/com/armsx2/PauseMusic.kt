@@ -42,8 +42,8 @@ object PauseMusic {
 
     // Ease in from silence rather than slamming on at full volume, and ease back out so resuming the
     // game isn't a hard cut. Ambient track, so a long, gentle fade-in suits it.
-    private const val FadeInMs = 1600L
-    private const val FadeOutMs = 500L
+    private const val FadeInMs = 2600L
+    private const val FadeOutMs = 900L
     private const val FadeSteps = 32
 
     /** On by default — the menu was silent and this fills it; the toggle turns it off. */
@@ -141,6 +141,7 @@ object PauseMusic {
 
     private fun syncTap() {
         runCatching { kr.co.iefriends.pcsx2.NativeApp.setPauseAudioTap(enabled.value && gameAudio.value) }
+            .onFailure { gameAudioStatus.value = "error:${it.javaClass.simpleName}"; Log.w(TAG, "tap enable", it) }
     }
 
     fun setGameAudio(context: Context, on: Boolean) {
@@ -152,16 +153,29 @@ object PauseMusic {
 
     /** The captured sound as a seamless loop (WAV in cache), or null when there is too little of it
      *  or it is silence. The loop's end is cross-faded into its start, so it never clicks. */
+    /** Why the last pause did or did not play the game's own sound, for the menu to show:
+     *  "ok:<seconds>", "short:<seconds>", "silent", "error:<what>". Null before any try. */
+    val gameAudioStatus = mutableStateOf<String?>(null)
+
     private fun buildGameLoop(context: Context): java.io.File? {
-        val rate = runCatching { kr.co.iefriends.pcsx2.NativeApp.getPauseAudioRate() }.getOrDefault(0)
+        val rate = runCatching { kr.co.iefriends.pcsx2.NativeApp.getPauseAudioRate() }
+            .onFailure { gameAudioStatus.value = "error:${it.javaClass.simpleName}"; Log.w(TAG, "tap rate", it) }
+            .getOrDefault(0)
         if (rate <= 0) return null
         val buf = ShortArray(rate * 2 * 30)
-        val frames = runCatching { kr.co.iefriends.pcsx2.NativeApp.copyPauseAudio(buf) }.getOrDefault(0)
-        if (frames < rate * GameAudioMinSec) return null
+        val frames = runCatching { kr.co.iefriends.pcsx2.NativeApp.copyPauseAudio(buf) }
+            .onFailure { gameAudioStatus.value = "error:${it.javaClass.simpleName}"; Log.w(TAG, "tap copy", it) }
+            .getOrDefault(0)
+        Log.i(TAG, "game audio: $frames frames at $rate Hz")
+        if (frames < rate * GameAudioMinSec) {
+            if (gameAudioStatus.value?.startsWith("error") != true) gameAudioStatus.value = "short:${frames / rate}"
+            return null
+        }
         var sum = 0.0
         for (i in 0 until frames * 2) { val v = buf[i] / 32768.0; sum += v * v }
         val rmsDb = 10 * kotlin.math.log10(sum / (frames * 2) + 1e-12)
-        if (rmsDb < -50) return null
+        if (rmsDb < -50) { gameAudioStatus.value = "silent"; return null }
+        gameAudioStatus.value = "ok:${frames / rate}"
         val x = minOf((rate * GameAudioFadeSec).toInt(), frames / 4)
         val len = frames - x
         val out = ShortArray(len * 2)
@@ -341,7 +355,8 @@ object PauseMusic {
         cancelFade()
         fadeJob = scope.launch {
             for (i in 1..FadeSteps) {
-                val v = gain() * i / FadeSteps // read gain() each step so a live volume change tracks
+                val f = i.toFloat() / FadeSteps
+                val v = gain() * f * f // eased (ear-even) rise; gain() read each step so a live volume change tracks
                 runCatching { player?.setVolume(v, v) }
                 delay(FadeInMs / FadeSteps) // throws on cancel, ending the ramp
             }
@@ -365,7 +380,8 @@ object PauseMusic {
         fadeJob = scope.launch {
             try {
                 for (i in FadeSteps - 1 downTo 0) {
-                    val v = gain() * i / FadeSteps
+                    val f = i.toFloat() / FadeSteps
+                    val v = gain() * f * f // eased fall, same curve as the rise
                     runCatching { p.setVolume(v, v) }
                     delay(FadeOutMs / FadeSteps)
                 }

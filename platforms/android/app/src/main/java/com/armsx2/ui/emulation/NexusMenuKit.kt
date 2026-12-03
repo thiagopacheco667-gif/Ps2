@@ -50,7 +50,10 @@ import kotlin.math.roundToInt
 internal object Nx {
     val Night = Color(0xFF050B1C)
     val Surface = Color(0xFF0C1730)
-    val Blue = Color(0xFF8CC0FF)
+    /** The menu's accent: the running game's genre colour, or the Nexus2 blue. Read from state, so
+     *  everything drawn with it follows when it is set. */
+    val accent = androidx.compose.runtime.mutableStateOf(Color(0xFF8CC0FF))
+    val Blue: Color get() = accent.value
     val BlueDeep = Color(0xFF7FB3FF)
     val Text = Color(0xFFEAF2FF)
     val Text2 = Color(0xFFA9BBDA)
@@ -62,17 +65,17 @@ internal object Nx {
     val Edge = Color.White.copy(alpha = 0.14f)
     val Hair = Color(0xFF7FB3FF).copy(alpha = 0.16f)
     /** The selected capsule. */
-    val Capsule = Color(0xFF7FB3FF).copy(alpha = 0.16f)
-    val CapsuleEdge = Color(0xFF8CC0FF).copy(alpha = 0.38f)
+    val Capsule: Color get() = accent.value.copy(alpha = 0.16f)
+    val CapsuleEdge: Color get() = accent.value.copy(alpha = 0.40f)
 }
 
 /** The menu's colours: the app's own blues instead of the game's cover colour. */
-internal fun ColorScheme.nexusInGame(): ColorScheme = copy(
-    primary = Nx.Blue,
+internal fun ColorScheme.nexusInGame(accent: Color = Nx.Blue): ColorScheme = copy(
+    primary = accent,
     onPrimary = Nx.Night,
-    primaryContainer = Color(0xFF1F3762),
+    primaryContainer = androidx.compose.ui.graphics.lerp(Nx.Surface, accent, 0.30f),
     onPrimaryContainer = Nx.Text,
-    secondary = Nx.Blue,
+    secondary = accent,
     onSecondary = Nx.Night,
     secondaryContainer = Color(0xFF1F3762),
     onSecondaryContainer = Nx.Text,

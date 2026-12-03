@@ -25,6 +25,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.armsx2.ui.nexus.nexusGlassCard
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.armsx2.R
 import com.armsx2.i18n.str
@@ -54,14 +55,19 @@ fun SettingsHomeScreen(viewModel: SettingsViewModel = viewModel()) {
     Box(Modifier.fillMaxSize().background(com.armsx2.ui.nexus.Ps2NightBrush).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.fillMaxSize().widthIn(max = 840.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(str("nexus.nav.settings"), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = colors.onBackground, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text("NEXUS2", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp, color = colors.primary)
+                    Text(str("nexus.nav.settings"), fontSize = 28.sp, fontWeight = FontWeight.Light, letterSpacing = 1.sp, color = colors.onBackground)
+                }
                 NexusIconButton(R.drawable.ic_nx_search, str("action.search")) {
                     // Settings search lives on the settings page; open it there.
                     UiNavigator.openFrom(AppRoute.Settings(SettingsCategory.Graphics))
                     SettingsSearchLauncher.pending = true
                 }
             }
-            Spacer(Modifier.size(12.dp))
+            Spacer(Modifier.size(14.dp))
+            // Redesign: the categories in one frosted-glass card, like the in-game menu.
+            Column(Modifier.padding(horizontal = 12.dp).nexusGlassCard().padding(vertical = 4.dp)) {
             NexusRow(str("nexus.settings.group.graphics"), Modifier.focusRequester(firstFocus), description = str("nexus.settings.graphics.desc"),
                 icon = R.drawable.ic_nx_texture, chevron = true, onClick = { openGroup(SettingsGroup.Graphics) })
             NexusDivider(inset = 74.dp)
@@ -86,11 +92,14 @@ fun SettingsHomeScreen(viewModel: SettingsViewModel = viewModel()) {
             NexusDivider(inset = 74.dp)
             NexusRow(str("nexus.about.title"), description = str("nexus.about.row.desc"),
                 icon = R.drawable.ic_nx_pulse, chevron = true, onClick = { UiNavigator.openFrom(AppRoute.About) })
+            }
 
             NexusSectionHeader(str("nexus.settings.profile"))
             val profile = str(com.armsx2.ui.settings.currentProfileKey(viewModel.settings.value))
-            NexusRow(str("nexus.settings.profile.current"), description = profile, icon = R.drawable.ic_nx_rocket, chevron = true,
-                onClick = { UiNavigator.openFrom(AppRoute.Profile) })
+            Column(Modifier.padding(horizontal = 12.dp).nexusGlassCard().padding(vertical = 4.dp)) {
+                NexusRow(str("nexus.settings.profile.current"), description = profile, icon = R.drawable.ic_nx_rocket, chevron = true,
+                    onClick = { UiNavigator.openFrom(AppRoute.Profile) })
+            }
         }
     }
 }

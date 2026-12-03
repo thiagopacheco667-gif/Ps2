@@ -173,7 +173,31 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
     // Back closes the friends overlay first when it is up. Without this, opening Friends and
     // pressing Back would dismiss the entire pause menu and resume the game, which is not what
     // anyone means by "go back" from a panel sitting on top of another panel.
-    BackHandler(onBack = { if (friendsOpen) friendsOpen = false else closeMenu() })
+    // Swap disc: the library panel, with its own nav layer like Friends.
+    val discsOpen by SwapDiscPanel.open
+    DisposableEffect(Unit) { onDispose { SwapDiscPanel.open.value = false } }
+    DisposableEffect(discsOpen) {
+        if (!discsOpen) return@DisposableEffect onDispose {}
+        EmulationMenuInputController.overlayDismiss = { SwapDiscPanel.open.value = false }
+        com.armsx2.ui.settings.SettingsControllerNav.pushLayer(SwapDiscPanel.LAYER)
+        onDispose {
+            EmulationMenuInputController.overlayDismiss = null
+            com.armsx2.ui.settings.SettingsControllerNav.popLayer(SwapDiscPanel.LAYER)
+        }
+    }
+    LaunchedEffect(discsOpen) {
+        if (discsOpen) {
+            delay(260)
+            if (SwapDiscPanel.open.value) com.armsx2.ui.settings.SettingsControllerNav.selectFirstInLayer()
+        }
+    }
+    BackHandler(onBack = {
+        when {
+            discsOpen -> SwapDiscPanel.open.value = false
+            friendsOpen -> friendsOpen = false
+            else -> closeMenu()
+        }
+    })
 
     state.pendingHardcore?.let { enabling ->
         androidx.compose.runtime.DisposableEffect(Unit) {
@@ -199,8 +223,10 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
     val baseScheme = MaterialTheme.colorScheme
     // Redesign (owner's request): the menu wears the app's own "PS2 clássico" blues, not the cover's
     // colour, so it reads as part of Nexus2's system. The game's colour stays on the Home.
-    @Suppress("UNUSED_VARIABLE") val unusedAccent = gameAccent
-    val menuScheme = androidx.compose.runtime.remember(baseScheme) { baseScheme.nexusInGame() }
+    // Accent = the game's genre colour (action red, adventure blue…) over the Nexus2 night blue.
+    val accent = gameAccent ?: Color(0xFF8CC0FF)
+    androidx.compose.runtime.SideEffect { Nx.accent.value = accent }
+    val menuScheme = androidx.compose.runtime.remember(baseScheme, accent) { baseScheme.nexusInGame(accent) }
     // Nexus2 (owner's request): the in-game menu reads in Inter throughout; the app's display face
     // stays for the app's own screens.
     val baseType = MaterialTheme.typography
@@ -410,6 +436,55 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                         if (com.armsx2.DiscordPresence.available()) {
                             com.armsx2.ui.friends.FriendsPanel(Modifier.padding(horizontal = 12.dp))
                         }
+                    }
+                }
+            }
+        }
+
+        // Swap disc: the library over the menu (same pattern as Friends: drawn here, not a Dialog,
+        // so the pad keeps working).
+        AnimatedVisibility(
+            visible = discsOpen,
+            enter = fadeIn(tween(160, easing = EaseOut)),
+            exit = fadeOut(tween(140, easing = EaseIn)),
+        ) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { SwapDiscPanel.open.value = false })
+        }
+        AnimatedVisibility(
+            visible = discsOpen,
+            enter = fadeIn(tween(200, easing = EaseOut)) + androidx.compose.animation.scaleIn(tween(220, easing = EaseOut), initialScale = 0.97f),
+            exit = fadeOut(tween(150, easing = EaseIn)),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            Surface(
+                modifier = Modifier
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+                    .fillMaxWidth(0.94f)
+                    .widthIn(max = 1180.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = Color(0xFF0A1530).copy(alpha = 0.94f),
+                border = BorderStroke(1.dp, Nx.Edge),
+                contentColor = Nx.Text,
+                shadowElevation = 24.dp,
+            ) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.armsx2.ui.settings.LocalNavLayer provides SwapDiscPanel.LAYER,
+                ) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                NxLabel(str("action.swapDisc"))
+                                Text(str("nexus.discs.hint"), fontSize = 12.sp, color = Nx.Text2, modifier = Modifier.padding(start = 4.dp))
+                            }
+                            TextButton(
+                                onClick = { SwapDiscPanel.open.value = false },
+                                modifier = Modifier.controllerFocusable("discs.close", onConfirm = { SwapDiscPanel.open.value = false }),
+                            ) { Text(str("action.close")) }
+                        }
+                        SwapDiscList(onClose = { SwapDiscPanel.open.value = false }, onResumeMenu = closeMenu)
                     }
                 }
             }
@@ -654,7 +729,8 @@ private fun MenuIdentity(compact: Boolean, hardcore: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (game != null) {
-            Box(Modifier.width(coverW + disc * 0.62f).height(coverH)) {
+            // The cover a little in front of the disc, which shows most of its face (about 70%).
+            Box(Modifier.width(coverW + disc * 0.70f).height(coverH)) {
                 com.armsx2.ui.nexus.NexusDisc(
                     game, disc, angle,
                     Modifier.align(Alignment.CenterEnd),
@@ -662,7 +738,7 @@ private fun MenuIdentity(compact: Boolean, hardcore: Boolean) {
                 GameCoverArt(
                     game,
                     Modifier.align(Alignment.CenterStart).width(coverW).height(coverH)
-                        .shadow(8.dp, RoundedCornerShape(6.dp))
+                        .shadow(10.dp, RoundedCornerShape(6.dp))
                         .clip(RoundedCornerShape(6.dp)),
                 )
             }
@@ -685,6 +761,10 @@ private fun MenuIdentity(compact: Boolean, hardcore: Boolean) {
                     str(if (custom) "nexus.ingame.profileCustom" else "nexus.ingame.profileGlobal"),
                     highlight = custom,
                 )
+                // The genre whose colour the menu wears (only when the index knows it).
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val genre = remember(game?.serial) { com.armsx2.ui.nexus.GameGenre.of(ctx, game?.serial) }
+                if (genre != null) HeaderChip(str(genre.labelKey), highlight = true)
                 if (hardcore) HardcoreBadge()
             }
         }
@@ -778,7 +858,8 @@ private fun QuickActions(viewModel: EmulationMenuViewModel) {
             MainActivityRuntime.instance?.toggleFastForward(); viewModel.resume()
         },
         MenuAction(str("memcard.restart"), "", "↻", null, MainActivityRuntime::restart),
-        MenuAction(str("action.swapDisc"), "", "⏏", null, MainActivityRuntime::promptSwapDisc),
+        // Nexus2: the library in a panel, not the system file picker (which stays one tap away in it).
+        MenuAction(str("action.swapDisc"), "", "⏏", null) { SwapDiscPanel.open.value = true },
     ) + arcadeActions(viewModel) + listOf(
         MenuAction(str("action.close"), "", "■", Danger) { MainActivityRuntime.closeGame() },
     )
@@ -2369,6 +2450,22 @@ private fun NexusPauseMusicSection() {
                 com.armsx2.PauseMusic.gameAudio.value,
                 description = str("nexus.ingame.pauseMusic.gameAudio.desc"),
             ) { com.armsx2.PauseMusic.setGameAudio(context, it) }
+            // What happened on this pause, read from the capture (never guessed).
+            val st = com.armsx2.PauseMusic.gameAudioStatus.value
+            if (com.armsx2.PauseMusic.gameAudio.value && st != null) {
+                val n = st.substringAfter(':', "")
+                Text(
+                    when {
+                        st.startsWith("ok") -> str("nexus.ingame.pauseMusic.st.ok").format(n)
+                        st.startsWith("short") -> str("nexus.ingame.pauseMusic.st.short").format(n)
+                        st == "silent" -> str("nexus.ingame.pauseMusic.st.silent")
+                        else -> str("nexus.ingame.pauseMusic.st.error").format(n)
+                    },
+                    fontSize = 12.sp,
+                    color = if (st.startsWith("ok")) Nx.Blue else com.armsx2.ui.nexus.NexusColors.Warn,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+            }
             Text(
                 if (own != null) str("nexus.ingame.pauseMusic.own").format(own) else str("nexus.ingame.pauseMusic.none"),
                 style = MaterialTheme.typography.bodySmall,
