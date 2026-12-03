@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -314,3 +315,22 @@ fun Modifier.nexusGlassCard(shape: RoundedCornerShape = RoundedCornerShape(22.dp
     this.clip(shape)
         .background(Brush.verticalGradient(listOf(Color(0xFF16284D).copy(alpha = 0.55f), Color(0xFF0E1C3A).copy(alpha = 0.35f))))
         .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+
+/**
+ * Nexus2: a cover that stands out of the page. Rounded corners like the covers on the shelf, a thin
+ * light edge, and a real shadow (black underneath, a faint Nexus blue in the light) so it reads as
+ * lifted above the art behind it. The one place that draws the large cover on Home and on the game's
+ * page; the caller sets the size and the aspect ratio.
+ */
+@Composable
+fun NexusCoverCard(game: GameInfo, modifier: Modifier = Modifier, radius: Dp = 14.dp, elevation: Dp = 18.dp) {
+    val shape = RoundedCornerShape(radius)
+    Box(
+        modifier
+            .shadow(elevation, shape, ambientColor = Color.Black, spotColor = Color(0xFF7FB3FF).copy(alpha = 0.5f))
+            .clip(shape)
+            .border(1.dp, Color.White.copy(alpha = 0.16f), shape),
+    ) {
+        GameCoverArt(game, Modifier.fillMaxSize(), whole = true)
+    }
+}
