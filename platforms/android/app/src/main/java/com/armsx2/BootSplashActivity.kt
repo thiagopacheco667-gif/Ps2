@@ -49,7 +49,7 @@ class BootSplashActivity : ComponentActivity() {
         // Nexus2: with no intro video of the user's own, the boot is drawn in Main itself
         // (NexusBootOverlay), so the logo can fly into the Home header instead of cutting to it.
         if (BootIntro.customFile(this).length() <= 0L) {
-            if (!preview) { animatedThisProcess = true; if (!introSound) playedThisProcess = true }
+            if (!preview) { animatedThisProcess = true; playedThisProcess = true } // the clip carries its own sound
             com.armsx2.ui.nexus.NexusBoot.start()
             launchMainAndFinish()
             return

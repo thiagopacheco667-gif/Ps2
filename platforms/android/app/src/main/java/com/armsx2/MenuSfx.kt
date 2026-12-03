@@ -209,8 +209,41 @@ object MenuSfx {
         } else (sampleIds[event] ?: return)
         lastPlayMs[event] = now
         lastPlayedMs = now
-        val g = gain()
-        runCatching { p.play(id, g, g, 1, 0, 1f) }
+        // Nexus2: the bundled clips were mastered at different loudness (the startup chime ~5 dB
+        // over a click); each is trimmed to sit level with the rest. Imported clips play as given.
+        val g = gain() * (if (packName.value == null) trim[event] ?: 1f else 1f)
+        // One sound does not run over the next: the previous interface sound fades out in ~80 ms
+        // as the new one starts. Long ambient ones (startup, launch, menu, sleep/wake) are left to
+        // ring; a highlight tick only cuts an earlier tick.
+        val prev = lastStream
+        val prevEv = lastEvent
+        if (prev != 0 && prevEv != null && prevEv !in ringOn && (event !in ticks || prevEv in ticks)) fadeOut(p, prev, lastGain)
+        val sid = runCatching { p.play(id, g, g, 1, 0, 1f) }.getOrDefault(0)
+        if (sid != 0) { lastStream = sid; lastEvent = event; lastGain = g }
+    }
+
+    private var lastStream = 0
+    private var lastEvent: Event? = null
+    private var lastGain = 0f
+    private val ringOn = setOf(Event.BOOT, Event.LAUNCH, Event.MENU_OPEN, Event.SLEEP, Event.WAKE)
+    private val ticks = setOf(Event.NAV, Event.SLIDER)
+    private val fadeHandler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Measured loudness of each bundled clip (EBU R128) brought to about -25 LUFS. */
+    private val trim = mapOf(
+        // The Nexus2 set (nav, click, back, submenu, tab, toggles, popups, notify, warn, launch,
+        // loaded) is already mastered at that level; these are the older clips still in use.
+        Event.BOOT to 0.58f, Event.MENU_OPEN to 0.78f, Event.WAKE to 0.80f, Event.SLEEP to 0.84f, Event.RESET to 0.90f,
+    )
+
+    private fun fadeOut(p: SoundPool, stream: Int, from: Float) {
+        val steps = 5
+        for (i in 1..steps) {
+            fadeHandler.postDelayed({
+                val v = from * (1f - i / steps.toFloat())
+                runCatching { if (i == steps) p.stop(stream) else p.setVolume(stream, v, v) }
+            }, i * 16L)
+        }
     }
 
     /** Map an incoming filename to an event by its base name (case/extension-insensitive). */
