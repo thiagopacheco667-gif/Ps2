@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +44,10 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
     val ctx = LocalContext.current
     val discUrl = remember(game.serial) { com.armsx2.DiscArt.urlFor(ctx, game.serial) }
     var official by remember(discUrl) { mutableStateOf(false) }
+    // The Archive sometimes answers slowly or with a 503 when several discs are asked at once: try
+    // again a couple of times, a little later each time, before settling for the box-art disc.
+    var attempt by remember(discUrl) { androidx.compose.runtime.mutableIntStateOf(0) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Box(Modifier.fillMaxSize().clip(CircleShape).background(Color(0xFF1A2236))) {
             if (!official) {
@@ -54,10 +59,18 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
             }
             if (discUrl != null) {
                 coil.compose.AsyncImage(
-                    model = discUrl,
+                    model = remember(discUrl, attempt) {
+                        coil.request.ImageRequest.Builder(ctx).data(discUrl).setParameter("try", attempt, memoryCacheKey = null).build()
+                    },
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     onSuccess = { official = true },
+                    onError = {
+                        if (attempt < 3) scope.launch {
+                            kotlinx.coroutines.delay(1500L * (attempt + 1))
+                            attempt++
+                        }
+                    },
                     modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle() },
                 )
             }

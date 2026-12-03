@@ -2369,6 +2369,22 @@ private fun NexusPauseMusicSection() {
                 com.armsx2.PauseMusic.gameAudio.value,
                 description = str("nexus.ingame.pauseMusic.gameAudio.desc"),
             ) { com.armsx2.PauseMusic.setGameAudio(context, it) }
+            // What happened on this pause, read from the capture (never guessed).
+            val st = com.armsx2.PauseMusic.gameAudioStatus.value
+            if (com.armsx2.PauseMusic.gameAudio.value && st != null) {
+                val n = st.substringAfter(':', "")
+                Text(
+                    when {
+                        st.startsWith("ok") -> str("nexus.ingame.pauseMusic.st.ok").format(n)
+                        st.startsWith("short") -> str("nexus.ingame.pauseMusic.st.short").format(n)
+                        st == "silent" -> str("nexus.ingame.pauseMusic.st.silent")
+                        else -> str("nexus.ingame.pauseMusic.st.error").format(n)
+                    },
+                    fontSize = 12.sp,
+                    color = if (st.startsWith("ok")) Nx.Blue else com.armsx2.ui.nexus.NexusColors.Warn,
+                    modifier = Modifier.padding(horizontal = 6.dp),
+                )
+            }
             Text(
                 if (own != null) str("nexus.ingame.pauseMusic.own").format(own) else str("nexus.ingame.pauseMusic.none"),
                 style = MaterialTheme.typography.bodySmall,
