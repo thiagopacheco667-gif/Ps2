@@ -106,8 +106,12 @@ internal fun SwapDiscList(onClose: () -> Unit, onResumeMenu: () -> Unit) {
 /** One cover on the shelf: lifts and takes the accent edge when the pad is on it. */
 @Composable
 private fun DiscShelfItem(g: GameInfo, inUse: Boolean, onClose: () -> Unit, onResumeMenu: () -> Unit) {
-    val swap = { onClose(); onResumeMenu(); MainActivityRuntime.swapDiscTo(g.uri.toString()) }
-    val boot = { onClose(); onResumeMenu(); MainActivityRuntime.launchGame(g.uri.toString(), g) }
+    // A file:// URI has to reach the core as a plain path: toString() keeps the %20 of
+    // "Metal%20Slug..." and the core then looks for a file with that literal name ("does not
+    // exist"). nativePath() decodes it, the same as the library, Settings and the shortcuts do.
+    val path = com.armsx2.DiscIdentity.nativePath(g.uri)
+    val swap = { onClose(); onResumeMenu(); MainActivityRuntime.swapDiscTo(path) }
+    val boot = { onClose(); onResumeMenu(); MainActivityRuntime.launchGame(path, g) }
     val id = "discs.${g.uri}"
     val focused = com.armsx2.ui.settings.SettingsControllerNav.isSelected(id)
     val lift by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.06f else 1f, androidx.compose.animation.core.tween(160), label = "shelf-lift")
