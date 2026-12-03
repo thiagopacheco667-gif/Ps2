@@ -105,6 +105,11 @@ public class NativeApp {
 	// Save a GS dump (.gs of GPU commands) to the snaps folder for diagnosing
 	// rendering bugs. frames <= 0 captures a single frame.
 	public static native void captureGsDump(int frames);
+	/** Nexus2: keep the last seconds of game audio for the pause menu (see PauseMusic). */
+	public static native void setPauseAudioTap(boolean enabled);
+	/** Interleaved stereo 16-bit, oldest first; returns frames copied. */
+	public static native int copyPauseAudio(short[] out);
+	public static native int getPauseAudioRate();
 	/** PNG screenshot into the snapshots folder. No-op with no VM. */
 	public static native void saveScreenshot(String pngPath);
 

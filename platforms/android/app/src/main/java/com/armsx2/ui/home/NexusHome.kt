@@ -685,49 +685,15 @@ private fun HomeBottomCards(last: GameInfo?, wide: Boolean) {
 @Composable
 private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
     val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "disc")
-    val angle by spin.animateFloat(
+    // Read in the draw phase only (NexusDisc's graphicsLayer): the spin never recomposes the card.
+    val angle = spin.animateFloat(
         0f, 360f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
         label = "disc-angle",
     )
-    val shape = RoundedCornerShape(18.dp)
     val disc = if (wide) 56.dp else 78.dp
     @Composable
-    fun Disc() = Box(Modifier.size(disc), contentAlignment = Alignment.Center) {
-        // A perfect circle: the clip stays still and the art turns inside it, enlarged so the box
-        // art's spine and transparent edges fall outside the disc (they read as flat sides).
-        Box(
-            Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF1A2236)),
-        ) {
-            GameCoverArt(
-                game,
-                Modifier.fillMaxSize().graphicsLayer { rotationZ = angle; scaleX = 1.45f; scaleY = 1.45f },
-            )
-        }
-        // Light across the disc, then the hub.
-        Box(
-            Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.CircleShape)
-                .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.32f), Color.Transparent), start = Offset.Zero, end = Offset(disc.value * 2f, disc.value * 2f))),
-        )
-        // A real CD's centre: clear plastic hub (light, see-through), a thin dark stacking ring
-        // at its edge, and a small hole (1/8 of the disc, as on a 120 mm disc) showing the panel.
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val c = center
-            val d = size.minDimension
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(Color(0xFFF2F5F9), Color(0xFFE1E6EE), Color(0xFFCCD3DE)), // solid white plastic: the art does not show through
-                    center = c, radius = d * 0.19f,
-                ),
-                radius = d * 0.19f, center = c,
-            )
-            drawCircle(Color(0xFF1B2433).copy(alpha = 0.85f), radius = d * 0.19f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.018f))
-            drawCircle(Color.White, radius = d * 0.115f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.016f))
-            drawCircle(Color.White.copy(alpha = 0.22f), radius = d / 2f - d * 0.006f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.012f))
-            drawCircle(Color(0xFF0A1430), radius = d * 0.0625f, center = c)
-            drawCircle(Color(0xFF8C97A8).copy(alpha = 0.7f), radius = d * 0.0625f, center = c, style = androidx.compose.ui.graphics.drawscope.Stroke(d * 0.008f))
-        }
-    }
+    fun Disc() = com.armsx2.ui.nexus.NexusDisc(game, disc, { angle.value })
     val label = @Composable {
         Text(str("nexus.home.disc.ready").uppercase(), fontSize = 10.sp, letterSpacing = 3.sp, color = LabelBlue, maxLines = 1)
         Text(game.displayTitle(com.armsx2.EnglishTitles.enabled.value), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FF), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = if (wide) TextAlign.Start else TextAlign.Center)

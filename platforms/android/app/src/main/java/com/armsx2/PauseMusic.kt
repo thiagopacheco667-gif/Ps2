@@ -91,11 +91,14 @@ object PauseMusic {
         enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
         volumePercent.value = MainActivityRuntime.prefs.getInt(VolumeKey, DefaultVolumePercent)
         customName.value = MainActivityRuntime.prefs.getString(CustomNameKey, null)
+        gameAudio.value = MainActivityRuntime.prefs.getBoolean(GameAudioKey, true)
+        syncTap()
     }
 
     fun set(context: Context, value: Boolean) {
         enabled.value = value
         MainActivityRuntime.prefs.edit { putBoolean(EnabledKey, value) }
+        syncTap()
         // Start immediately if a menu is already up — the most likely place to flip this toggle is
         // the in-game Settings screen, which is inGameScreen (overlayVisible is false by then), so
         // checking only the pause menu would have made the switch look dead exactly where it's used.
@@ -124,6 +127,66 @@ object PauseMusic {
     // file the user picks (their own copy of that game's music, for example) — played in place of
     // the general one while that game is paused.
     private const val GameNamePrefix = "pauseMusic.game."
+    /** Play back the game's own last seconds of sound (captured by the core) when the game has no
+     *  track of its own. On by default — this is what "the game's music in the pause" can mean
+     *  without the user picking a file. */
+    private const val GameAudioKey = "pauseMusic.gameAudio"
+    private const val GameAudioMinSec = 4
+    private const val GameAudioFadeSec = 1.5
+    val gameAudio = mutableStateOf(true)
+    /** True while the current player is the captured game sound. */
+    val playingGameAudio = mutableStateOf(false)
+    private var preparing = false
+    private var token = 0
+
+    private fun syncTap() {
+        runCatching { kr.co.iefriends.pcsx2.NativeApp.setPauseAudioTap(enabled.value && gameAudio.value) }
+    }
+
+    fun setGameAudio(context: Context, on: Boolean) {
+        gameAudio.value = on
+        MainActivityRuntime.prefs.edit { putBoolean(GameAudioKey, on) }
+        syncTap()
+        restart(context)
+    }
+
+    /** The captured sound as a seamless loop (WAV in cache), or null when there is too little of it
+     *  or it is silence. The loop's end is cross-faded into its start, so it never clicks. */
+    private fun buildGameLoop(context: Context): java.io.File? {
+        val rate = runCatching { kr.co.iefriends.pcsx2.NativeApp.getPauseAudioRate() }.getOrDefault(0)
+        if (rate <= 0) return null
+        val buf = ShortArray(rate * 2 * 30)
+        val frames = runCatching { kr.co.iefriends.pcsx2.NativeApp.copyPauseAudio(buf) }.getOrDefault(0)
+        if (frames < rate * GameAudioMinSec) return null
+        var sum = 0.0
+        for (i in 0 until frames * 2) { val v = buf[i] / 32768.0; sum += v * v }
+        val rmsDb = 10 * kotlin.math.log10(sum / (frames * 2) + 1e-12)
+        if (rmsDb < -50) return null
+        val x = minOf((rate * GameAudioFadeSec).toInt(), frames / 4)
+        val len = frames - x
+        val out = ShortArray(len * 2)
+        System.arraycopy(buf, x * 2, out, 0, len * 2)
+        for (i in 0 until x) {
+            val g = i.toDouble() / x
+            val a = kotlin.math.sqrt(1 - g); val b = kotlin.math.sqrt(g)
+            for (c in 0..1) {
+                val o = (len - x + i) * 2 + c
+                out[o] = (out[o] * a + buf[i * 2 + c] * b).toInt().coerceIn(-32768, 32767).toShort()
+            }
+        }
+        val f = java.io.File(context.cacheDir, "pause_game_audio.wav")
+        val dataBytes = len * 4
+        val hdr = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()); putInt(36 + dataBytes); put("WAVE".toByteArray())
+            put("fmt ".toByteArray()); putInt(16); putShort(1); putShort(2); putInt(rate); putInt(rate * 4)
+            putShort(4); putShort(16); put("data".toByteArray()); putInt(dataBytes)
+        }
+        val body = java.nio.ByteBuffer.allocate(dataBytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        body.asShortBuffer().put(out)
+        f.outputStream().use { it.write(hdr.array()); it.write(body.array()) }
+        return f
+    }
+
     /** Name of the current game's own pause track, or null. Refreshed by [refreshGame]. */
     val gameTrackName = mutableStateOf<String?>(null)
     /** Serial the playing player was built for, so reopening the menu in another game rebuilds it. */
@@ -204,6 +267,22 @@ object PauseMusic {
         if (!enabled.value || !foreground) return
         refreshGame()
         if (player != null && playingSerial != currentSerial()) stop()
+        if (player == null && preparing) return
+        if (player == null && gameTrackName.value == null && gameAudio.value && currentSerial() != null) {
+            // The game's own sound: build the loop off the main thread, then play it; if there is
+            // not enough of it, fall back to the general track as before.
+            preparing = true
+            val my = ++token
+            scope.launch {
+                val loop = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { buildGameLoop(context) }.getOrNull() }
+                preparing = false
+                if (my != token || player != null || !enabled.value || !foreground) return@launch
+                val menuUp = com.armsx2.ui.WindowImpl.overlayVisible.value || com.armsx2.ui.WindowImpl.inGameScreen.value != null
+                if (!menuUp) return@launch
+                createPlayer(context, loop)
+            }
+            return
+        }
         if (player != null) {
             // Already have a player — paused in the background, or a fade-out we're interrupting by
             // reopening the menu. Cancel any ramp, make sure it's running, and go straight to full
@@ -218,6 +297,10 @@ object PauseMusic {
             }
             return
         }
+        createPlayer(context, null)
+    }
+
+    private fun createPlayer(context: Context, gameLoop: java.io.File?) {
         val created = runCatching {
             MediaPlayer().apply {
                 setAudioAttributes(
@@ -229,7 +312,9 @@ object PauseMusic {
                 val custom = customFile(context)
                 val serial = currentSerial()
                 val own = serial?.let { gameFile(context, it) }
-                if (gameTrackName.value != null && own != null && own.length() > 0L) {
+                if (gameLoop != null) {
+                    setDataSource(gameLoop.absolutePath)
+                } else if (gameTrackName.value != null && own != null && own.length() > 0L) {
                     setDataSource(own.absolutePath)
                 } else if (customName.value != null && custom.length() > 0L) {
                     setDataSource(custom.absolutePath)
@@ -245,6 +330,7 @@ object PauseMusic {
                 start()
                 player = this
                 playingSerial = serial
+                playingGameAudio.value = gameLoop != null
             }
         }.isSuccess
         if (created) fadeIn() else Log.w(TAG, "start failed")
@@ -270,7 +356,10 @@ object PauseMusic {
      * releases the old one even if that start() cancels this ramp, so nothing leaks.
      */
     fun stop() {
+        token++
+        preparing = false
         val p = player ?: return
+        playingGameAudio.value = false
         player = null
         cancelFade()
         fadeJob = scope.launch {

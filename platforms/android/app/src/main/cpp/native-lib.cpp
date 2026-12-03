@@ -244,6 +244,34 @@ Java_kr_co_iefriends_pcsx2_NativeApp_dumpPgoProfile(JNIEnv*, jclass) {
 #endif
 }
 
+// Nexus2: the pause menu plays back the last seconds of the game's own sound. See SPU2::SetPauseTapEnabled.
+extern "C"
+JNIEXPORT void JNICALL
+Java_kr_co_iefriends_pcsx2_NativeApp_setPauseAudioTap(JNIEnv*, jclass, jboolean enabled) {
+    SPU2::SetPauseTapEnabled(enabled == JNI_TRUE);
+}
+
+// Copies the kept audio (interleaved stereo int16, oldest first) into `out`; returns frames copied.
+extern "C"
+JNIEXPORT jint JNICALL
+Java_kr_co_iefriends_pcsx2_NativeApp_copyPauseAudio(JNIEnv* env, jclass, jshortArray out) {
+    if (!out)
+        return 0;
+    const jsize len = env->GetArrayLength(out);
+    jshort* dst = env->GetShortArrayElements(out, nullptr);
+    if (!dst)
+        return 0;
+    const u32 frames = SPU2::CopyPauseTap(reinterpret_cast<s16*>(dst), static_cast<u32>(len));
+    env->ReleaseShortArrayElements(out, dst, 0);
+    return static_cast<jint>(frames);
+}
+
+extern "C"
+JNIEXPORT jint JNICALL
+Java_kr_co_iefriends_pcsx2_NativeApp_getPauseAudioRate(JNIEnv*, jclass) {
+    return static_cast<jint>(SPU2::GetPauseTapRate());
+}
+
 // Save a GS dump (.gs) to EmuFolders::Snapshots — a replayable capture of the
 // GPU command stream, for diagnosing rendering bugs (replay in desktop PCSX2).
 // Mirrors the GSDumpSingleFrame/MultiFrame hotkeys (GS.cpp).

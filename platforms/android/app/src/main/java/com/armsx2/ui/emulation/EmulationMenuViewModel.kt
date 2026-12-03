@@ -331,6 +331,9 @@ object EmulationMenuInputController {
      * that was below or to the left.
      */
     val tabsHorizontal = androidx.compose.runtime.mutableStateOf(true)
+    /** True when the vertical category column sits to the LEFT of the content (the redesigned wide
+     *  panel), so Right steps into the content and Left, off its near edge, steps back out. */
+    val railLeft = androidx.compose.runtime.mutableStateOf(false)
     private val nav get() = com.armsx2.ui.settings.SettingsControllerNav
 
     // Set by a modal panel drawn OVER the menu (Friends) for as long as it is open; the lambda
@@ -413,7 +416,8 @@ object EmulationMenuInputController {
                 horizontal && dy > 0 -> enterContent()
                 !horizontal && dy < 0 -> viewModel.cycleTab(-1)
                 !horizontal && dy > 0 -> viewModel.cycleTab(1)
-                !horizontal && dx < 0 -> enterContent()
+                !horizontal && !railLeft.value && dx < 0 -> enterContent()
+                !horizontal && railLeft.value && dx > 0 -> enterContent()
             }
             return true
         }
@@ -425,6 +429,12 @@ object EmulationMenuInputController {
                 dy < 0 -> if (!nav.moveSpatial(0, -1)) exitContent()
                 dy > 0 -> nav.moveSpatial(0, 1)
                 dx != 0 -> if (!nav.adjust(dx)) nav.moveSpatial(dx, 0)
+            }
+        } else if (railLeft.value) {
+            when {
+                dy != 0 -> nav.moveSpatial(0, dy)
+                dx < 0 -> if (!nav.adjust(-1) && !nav.moveSpatial(-1, 0)) exitContent()
+                dx > 0 -> if (!nav.adjust(1)) nav.moveSpatial(1, 0)
             }
         } else {
             when {

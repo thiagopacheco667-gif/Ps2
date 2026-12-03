@@ -53,6 +53,11 @@ private data class BatteryInfo(
     val minutesRemaining: Long?,
 )
 
+/** Battery charge 0..100 (-1 when unknown) and whether it is charging — the same reading as
+ *  [BatteryIndicator], for screens that draw their own battery. */
+@Composable
+fun batteryLevel(): Pair<Int, Boolean> = batteryInfo().let { it.percent to it.charging }
+
 @Composable
 private fun batteryInfo(): BatteryInfo {
     val context = LocalContext.current

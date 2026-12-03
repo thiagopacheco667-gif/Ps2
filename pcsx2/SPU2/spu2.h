@@ -83,6 +83,15 @@ u32 GetConsoleSampleRate();
 	// libretro: direct access to the output stream so the frontend can pull
 	// mixed frames from retro_run.
 	AudioStream* GetOutputStream();
+/// Nexus2: keeps the last few seconds of game audio (16-bit stereo) so the pause menu can loop the
+/// game's own sound. Off until the app turns it on; when off it costs one relaxed atomic load per
+/// 64-frame chunk.
+void SetPauseTapEnabled(bool enabled);
+/// Copies the kept audio, oldest first, as interleaved stereo int16 into dest (capacity in samples).
+/// Returns the number of FRAMES copied. Meant to be called while the VM is paused.
+u32 CopyPauseTap(s16* dest, u32 capacity_samples);
+/// Sample rate of the kept audio.
+u32 GetPauseTapRate();
 } // namespace SPU2
 
 void SPU2write(u32 mem, u16 value);

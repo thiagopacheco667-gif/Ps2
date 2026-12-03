@@ -211,6 +211,9 @@ object InGameOverlay {
 
     /** Nexus2: the game's FPS at the moment the in-game menu was opened (0 = not known). */
     val fpsAtOpen = androidx.compose.runtime.mutableFloatStateOf(0f)
+    /** Nexus2: EE-thread and GPU load as they were while playing, read with [fpsAtOpen] (0 = none). */
+    val cpuAtOpen = androidx.compose.runtime.mutableFloatStateOf(0f)
+    val gpuAtOpen = androidx.compose.runtime.mutableFloatStateOf(0f)
 
     fun open() {
         if (WindowImpl.overlayVisible.value) return
@@ -232,6 +235,9 @@ object InGameOverlay {
         // it, the menu showed the paused game's few frames ("6 FPS"). One read, nothing polled.
         fpsAtOpen.floatValue = if (MainActivityRuntime.eState.value == EmuState.RUNNING)
             runCatching { NativeApp.getVPS() }.getOrDefault(0f) else 0f
+        val running = MainActivityRuntime.eState.value == EmuState.RUNNING
+        cpuAtOpen.floatValue = if (running) runCatching { NativeApp.getCpuThreadUsage() }.getOrDefault(0f).takeIf { it.isFinite() } ?: 0f else 0f
+        gpuAtOpen.floatValue = if (running) runCatching { NativeApp.getGpuUsage() }.getOrDefault(0f).takeIf { it.isFinite() } ?: 0f else 0f
         if (MainActivityRuntime.eState.value != EmuState.STOPPED) MainActivityRuntime.pauseForOverlay()
         com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.MENU_OPEN)
         // After overlayVisible is set (below) the copy lands; it reads the frame now on screen.

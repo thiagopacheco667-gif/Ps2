@@ -24,6 +24,18 @@
 #include "SPU2/spu2_neon.h"
 #endif
 
+#include <algorithm>
+#include <vector>
+
+// Nexus2 pause tap state (see PauseTapPush below).
+static constexpr u32 PAUSE_TAP_SECONDS = 30;
+static std::atomic<bool> s_pause_tap_on{false};
+static std::vector<s16> s_pause_tap;
+static u32 s_pause_tap_frames = 0;
+static std::atomic<u64> s_pause_tap_written{0};
+static std::atomic<u32> s_pause_tap_rate{SPU2::SAMPLE_RATE};
+static void PauseTapPush(const float* chunk, u32 frames);
+
 const StereoOut32 StereoOut32::Empty(0, 0);
 
 namespace SPU2
@@ -366,6 +378,8 @@ void SPU2::OnTargetSpeedChanged()
 
 bool SPU2::Open()
 {
+	// Nexus2: a new boot starts with an empty pause tap, so the last game's sound never plays here.
+	s_pause_tap_written.store(0, std::memory_order_release);
 #ifdef PCSX2_DEVBUILD
 	if (SPU2::AccessLog())
 		SPU2::OpenFileLog();
@@ -622,6 +636,66 @@ __forceinline void spu2Output(StereoOut32 out)
 			GSRemotePlay::PushAudio(s_current_chunk.data(), AudioStream::CHUNK_SIZE);
 		}
 
+		// Nexus2 pause tap: keep a copy of what the game just played (see SetPauseTapEnabled).
+		if (s_pause_tap_on.load(std::memory_order_relaxed)) [[unlikely]]
+			PauseTapPush(s_current_chunk.data(), AudioStream::CHUNK_SIZE);
+
 		s_output_stream->WriteChunk(s_current_chunk.data());
 	}
+}
+
+// ---- Nexus2 pause tap ----------------------------------------------------------------------------
+// A plain ring of the last PAUSE_TAP_SECONDS of output. Written only from the thread that mixes
+// SPU2 (the one calling WriteChunk above); read from the UI thread while the VM is paused, so the
+// writer is idle then. The ring is allocated once, when the tap is first enabled, and never freed
+// while it is on, so the writer never allocates.
+static void PauseTapPush(const float* chunk, u32 frames)
+{
+	const u32 cap = s_pause_tap_frames;
+	if (cap == 0)
+		return;
+	u64 w = s_pause_tap_written.load(std::memory_order_relaxed);
+	s16* ring = s_pause_tap.data();
+	for (u32 i = 0; i < frames; i++)
+	{
+		const u32 at = static_cast<u32>((w + i) % cap) * 2;
+		ring[at] = static_cast<s16>(std::clamp(chunk[i * 2] * 32767.0f, -32768.0f, 32767.0f));
+		ring[at + 1] = static_cast<s16>(std::clamp(chunk[i * 2 + 1] * 32767.0f, -32768.0f, 32767.0f));
+	}
+	s_pause_tap_written.store(w + frames, std::memory_order_release);
+	s_pause_tap_rate.store(SPU2::GetConsoleSampleRate(), std::memory_order_relaxed);
+}
+
+void SPU2::SetPauseTapEnabled(bool enabled)
+{
+	if (enabled && s_pause_tap_frames == 0)
+	{
+		s_pause_tap.assign(static_cast<size_t>(PAUSE_TAP_SECONDS) * SAMPLE_RATE * 2, 0);
+		s_pause_tap_frames = PAUSE_TAP_SECONDS * SAMPLE_RATE;
+	}
+	s_pause_tap_on.store(enabled && s_pause_tap_frames != 0, std::memory_order_release);
+}
+
+u32 SPU2::CopyPauseTap(s16* dest, u32 capacity_samples)
+{
+	const u32 cap = s_pause_tap_frames;
+	if (cap == 0 || !dest)
+		return 0;
+	const u64 w = s_pause_tap_written.load(std::memory_order_acquire);
+	u32 n = static_cast<u32>(std::min<u64>(w, cap));
+	n = std::min(n, capacity_samples / 2);
+	const u64 start = w - n;
+	const s16* ring = s_pause_tap.data();
+	for (u32 i = 0; i < n; i++)
+	{
+		const u32 at = static_cast<u32>((start + i) % cap) * 2;
+		dest[i * 2] = ring[at];
+		dest[i * 2 + 1] = ring[at + 1];
+	}
+	return n;
+}
+
+u32 SPU2::GetPauseTapRate()
+{
+	return s_pause_tap_rate.load(std::memory_order_relaxed);
 }
