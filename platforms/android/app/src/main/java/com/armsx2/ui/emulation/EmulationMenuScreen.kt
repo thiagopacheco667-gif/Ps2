@@ -2284,6 +2284,11 @@ private fun NexusPauseMusicSection() {
     val own = com.armsx2.PauseMusic.gameTrackName.value
     SectionCard(str("nexus.ingame.pauseMusic")) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            MenuSwitchRow(
+                str("nexus.ingame.pauseMusic.gameAudio"),
+                com.armsx2.PauseMusic.gameAudio.value,
+                description = str("nexus.ingame.pauseMusic.gameAudio.desc"),
+            ) { com.armsx2.PauseMusic.setGameAudio(context, it) }
             Text(
                 if (own != null) str("nexus.ingame.pauseMusic.own").format(own) else str("nexus.ingame.pauseMusic.none"),
                 style = MaterialTheme.typography.bodySmall,
