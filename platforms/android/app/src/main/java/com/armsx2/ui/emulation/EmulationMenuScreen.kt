@@ -459,9 +459,8 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
             Surface(
                 modifier = Modifier
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
-                    .fillMaxWidth(if (compact) 0.94f else 0.6f)
-                    .widthIn(max = 640.dp)
-                    .fillMaxHeight(0.9f),
+                    .fillMaxWidth(0.94f)
+                    .widthIn(max = 1180.dp),
                 shape = RoundedCornerShape(24.dp),
                 color = Color(0xFF0A1530).copy(alpha = 0.94f),
                 border = BorderStroke(1.dp, Nx.Edge),
@@ -471,7 +470,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     com.armsx2.ui.settings.LocalNavLayer provides SwapDiscPanel.LAYER,
                 ) {
-                    Column(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxWidth()) {
                         Row(
                             Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
