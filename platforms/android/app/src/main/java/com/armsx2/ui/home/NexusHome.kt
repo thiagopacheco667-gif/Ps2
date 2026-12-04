@@ -495,10 +495,12 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
                 info.visibleItemsInfo.minByOrNull { abs(it.offset) }?.index ?: 0
             }
         }
-        // A soft tick each time a new cover settles in the centre while swiping (not on first show).
+        // One tick each time a new cover reaches the centre, whether it got there by a swipe or by a
+        // tap (not on first show). This is the ONLY place the carousel makes its sound: a tap used to
+        // play one here and another in the click handler, two ticks for one move.
         var lastCentre by remember { mutableStateOf(-1) }
         LaunchedEffect(centre) {
-            if (lastCentre >= 0 && centre != lastCentre) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
+            if (lastCentre >= 0 && centre != lastCentre) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.CAROUSEL)
             lastCentre = centre
             onCentre(games.getOrNull(centre))
         }
@@ -526,7 +528,7 @@ private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: andro
                                     com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                                     UiNavigator.openFrom(AppRoute.GameDetail(game))
                                 } else {
-                                    com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NAV)
+                                    // No sound here: the scroll moves the centre and the effect above ticks.
                                     scope.launch { state.animateScrollToItem(index) }
                                 }
                             },
