@@ -381,7 +381,7 @@ private val BASE_EN: Map<String, String> = mapOf(
         "nexus.discs.empty" to "The library is empty. Add a games folder in Games.",
         "nexus.discs.inUse" to "In the drive now",
         "nexus.discs.boot" to "Start",
-        "nexus.discs.hint" to "Tap a game to open it (the current game closes). For another disc of the same game, tap to swap it without restarting.",
+        "nexus.discs.hint" to "Tap a game, or Start under it, to open it (the current game closes). For another disc of the same game, tapping the cover swaps it without restarting.",
         "nexus.genre.action" to "Action",
         "nexus.genre.adventure" to "Adventure",
         "nexus.genre.rpg" to "RPG",
