@@ -42,6 +42,7 @@ object MenuSfx {
      *  (case- and extension-insensitive); [defaultRes] is the bundled fallback clip. */
     enum class Event(val fileName: String, val defaultRes: Int, val altRes: Int = 0) {
         NAV("nav", R.raw.sfx_nav_a, R.raw.sfx_nav_b), // alternates two soft ticks as the highlight moves
+        CAROUSEL("carousel", R.raw.sfx_carousel), // Nexus2: a cover settles in the centre of the Home carousel (one clear tick, no alternation)
         SELECT("select", R.raw.sfx_click),       // confirm / launch a game: a short click
         SUBMENU("submenu", R.raw.sfx_submenu),   // open a settings menu / sub-screen
         MENU_OPEN("menu", R.raw.sfx_menu),       // open the in-game pause menu
@@ -87,7 +88,7 @@ object MenuSfx {
     fun preview(scope: kotlinx.coroutines.CoroutineScope) {
         if (!enabled.value) return
         scope.launch {
-            for (ev in listOf(Event.NAV, Event.TAB, Event.SELECT, Event.SUBMENU, Event.BACK, Event.TOGGLE_ON,
+            for (ev in listOf(Event.NAV, Event.CAROUSEL, Event.TAB, Event.SELECT, Event.SUBMENU, Event.BACK, Event.TOGGLE_ON,
                 Event.TOGGLE_OFF, Event.POPUP_OPEN, Event.NOTIFY, Event.WARN, Event.LOADED, Event.MENU_OPEN, Event.LAUNCH)) {
                 play(ev)
                 kotlinx.coroutines.delay(if (ev == Event.MENU_OPEN) 1400L else 650L)
@@ -199,7 +200,8 @@ object MenuSfx {
         val now = SystemClock.uptimeMillis()
         // NAV and SLIDER fire on every highlight move / value step — a longer floor keeps a fast
         // D-pad walk or drag ticking pleasantly instead of buzzing.
-        val minGap = if (event == Event.SLIDER || event == Event.NAV) 45L else 18L
+        // CAROUSEL: a floor a little longer than the others, so one swipe or one tap is one tick.
+        val minGap = when (event) { Event.CAROUSEL -> 70L; Event.SLIDER, Event.NAV -> 45L; else -> 18L }
         if (now - (lastPlayMs[event] ?: 0L) < minGap) return
         // Alternate the two loaded ticks for events that have a second sample (NAV/SLIDER); flip
         // only when we actually play (post-throttle) so the alternation follows audible ticks.
@@ -226,7 +228,7 @@ object MenuSfx {
     private var lastEvent: Event? = null
     private var lastGain = 0f
     private val ringOn = setOf(Event.BOOT, Event.LAUNCH, Event.MENU_OPEN, Event.SLEEP, Event.WAKE)
-    private val ticks = setOf(Event.NAV, Event.SLIDER)
+    private val ticks = setOf(Event.NAV, Event.SLIDER, Event.CAROUSEL)
     private val fadeHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     /** Measured loudness of each bundled clip (EBU R128) brought to about -25 LUFS. */
