@@ -38,7 +38,7 @@ object PauseMusic {
     private const val EnabledKey = "pauseMusic.enabled"
     private const val VolumeKey = "pauseMusic.volumePercent"
     private const val CustomNameKey = "pauseMusic.customName"
-    private const val DefaultVolumePercent = 45
+    private const val DefaultVolumePercent = 35
 
     // Ease in from silence rather than slamming on at full volume, and ease back out so resuming the
     // game isn't a hard cut. Ambient track, so a long, gentle fade-in suits it.
@@ -278,8 +278,11 @@ object PauseMusic {
         if (player != null && playingSerial != currentSerial()) stop()
         if (player == null && preparing) return
         if (player != null) {
-            // Already have a player — paused in the background. Bring it back the same way a new one
-            // comes in: from silence, with the fade, never a snap to full volume.
+            // Already have a player — paused in the background, or a fade-out interrupted by reopening
+            // the menu. Already playing (a repeat call while the menu is up, or mid fade-in): leave it
+            // alone — snapping to full volume here is what cut the fade-in short. Otherwise bring it
+            // back the way a new one comes in: from silence, with the fade.
+            if (isPlaying()) return
             cancelFade()
             runCatching {
                 player?.let {

@@ -161,10 +161,13 @@ private fun DiscCarousel(list: List<GameInfo>, current: GameInfo?, onClose: () -
 private fun DiscShelfItem(g: GameInfo, index: Int, scroll: ScrollState, inUse: Boolean, sibling: Boolean, onClose: () -> Unit, onResumeMenu: () -> Unit) {
     // A file:// URI has to reach the core as a plain path: toString() keeps the %20 of
     // "Metal%20Slug..." and the core then looks for a file with that literal name ("does not
-    // exist"). nativePath() decodes it, the same as the library, Settings and the shortcuts do.
+    // exist"). nativePath() decodes it (content:// stays a URI), the same as the library, Settings
+    // and the shortcuts do.
     val path = com.armsx2.DiscIdentity.nativePath(g.uri)
-    val swap = { onClose(); onResumeMenu(); MainActivityRuntime.swapDiscTo(path) }
-    val boot = { onClose(); onResumeMenu(); MainActivityRuntime.launchGame(path, g) }
+    // The disc scene plays over the game while the real swap or launch runs underneath it; it knows
+    // nothing about either (see DiscSwapOverlay).
+    val swap = { onClose(); onResumeMenu(); com.armsx2.ui.nexus.DiscSwapAnim.play(g); MainActivityRuntime.swapDiscTo(path) }
+    val boot = { onClose(); onResumeMenu(); com.armsx2.ui.nexus.DiscSwapAnim.play(g); MainActivityRuntime.launchGame(path, g) }
     // Another disc of the running game: swap it in. Any other game: start it.
     val tap = if (sibling) swap else boot
     val id = "discs.${g.uri}"
