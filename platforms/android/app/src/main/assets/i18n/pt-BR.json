@@ -219,7 +219,7 @@
   "nexus.discs.empty": "A biblioteca está vazia. Adicione uma pasta de jogos em Jogos.",
   "nexus.discs.inUse": "No leitor agora",
   "nexus.discs.boot": "Iniciar",
-  "nexus.discs.hint": "Toque num jogo para abri-lo (o jogo atual fecha). Em outro disco do mesmo jogo, toque para trocar sem reiniciar.",
+  "nexus.discs.hint": "Toque num jogo, ou em Iniciar embaixo, para abri-lo (o jogo atual fecha). Em outro disco do mesmo jogo, tocar na capa troca sem reiniciar.",
   "nexus.genre.action": "Ação",
   "nexus.genre.adventure": "Aventura",
   "nexus.genre.rpg": "RPG",
