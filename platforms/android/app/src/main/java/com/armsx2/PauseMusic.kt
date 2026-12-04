@@ -91,7 +91,8 @@ object PauseMusic {
         enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
         volumePercent.value = MainActivityRuntime.prefs.getInt(VolumeKey, DefaultVolumePercent)
         customName.value = MainActivityRuntime.prefs.getString(CustomNameKey, null)
-        // Owner's choice (03/12): the standard track for every pause; the game-sound capture stays off.
+        // Nexus2: the game's own captured sound is never played in the pause any more — only the
+        // app's track (or the one picked for this game). A flag saved by an older version is ignored.
         gameAudio.value = false
         syncTap()
     }
@@ -134,22 +135,15 @@ object PauseMusic {
     private const val GameAudioKey = "pauseMusic.gameAudio"
     private const val GameAudioMinSec = 4
     private const val GameAudioFadeSec = 1.5
-    val gameAudio = mutableStateOf(true)
+    val gameAudio = mutableStateOf(false)
     /** True while the current player is the captured game sound. */
     val playingGameAudio = mutableStateOf(false)
     private var preparing = false
     private var token = 0
 
     private fun syncTap() {
-        runCatching { kr.co.iefriends.pcsx2.NativeApp.setPauseAudioTap(enabled.value && gameAudio.value) }
+        runCatching { kr.co.iefriends.pcsx2.NativeApp.setPauseAudioTap(false) }
             .onFailure { gameAudioStatus.value = "error:${it.javaClass.simpleName}"; Log.w(TAG, "tap enable", it) }
-    }
-
-    fun setGameAudio(context: Context, on: Boolean) {
-        gameAudio.value = on
-        MainActivityRuntime.prefs.edit { putBoolean(GameAudioKey, on) }
-        syncTap()
-        restart(context)
     }
 
     /** The captured sound as a seamless loop (WAV in cache), or null when there is too little of it
@@ -283,31 +277,19 @@ object PauseMusic {
         refreshGame()
         if (player != null && playingSerial != currentSerial()) stop()
         if (player == null && preparing) return
-        if (player == null && gameTrackName.value == null && gameAudio.value && currentSerial() != null) {
-            // The game's own sound: build the loop off the main thread, then play it; if there is
-            // not enough of it, fall back to the general track as before.
-            preparing = true
-            val my = ++token
-            scope.launch {
-                val loop = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { buildGameLoop(context) }.getOrNull() }
-                preparing = false
-                if (my != token || player != null || !enabled.value || !foreground) return@launch
-                val menuUp = com.armsx2.ui.WindowImpl.overlayVisible.value || com.armsx2.ui.WindowImpl.inGameScreen.value != null
-                if (!menuUp) return@launch
-                createPlayer(context, loop)
-            }
-            return
-        }
         if (player != null) {
-            // Already have a player — paused in the background, or a fade-out we're interrupting by
-            // reopening the menu. Cancel any ramp, make sure it's running, and go straight to full
-            // volume (no dip): a resume from background was already at full, and a snap up on a quick
-            // reopen reads as instant rather than abrupt.
-            // Already playing (a repeat call while the menu is up, or mid fade-in): leave it alone.
-            // Snapping to full volume here is what cut the fade-in short.
+            // Already have a player — paused in the background, or a fade-out interrupted by reopening
+            // the menu. Already playing (a repeat call while the menu is up, or mid fade-in): leave it
+            // alone — snapping to full volume here is what cut the fade-in short. Otherwise bring it
+            // back the way a new one comes in: from silence, with the fade.
             if (isPlaying()) return
             cancelFade()
-            runCatching { player?.start() }
+            runCatching {
+                player?.let {
+                    it.setVolume(0f, 0f)
+                    if (!it.isPlaying) it.start()
+                }
+            }
             fadeIn()
             return
         }

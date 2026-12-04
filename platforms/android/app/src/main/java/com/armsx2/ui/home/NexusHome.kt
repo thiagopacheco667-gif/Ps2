@@ -319,7 +319,7 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.Top) {
             val shape = RoundedCornerShape(12.dp)
-            GameCoverArt(game, Modifier.width(128.dp).aspectRatio(0.7f), whole = true)
+            com.armsx2.ui.nexus.NexusCoverCard(game, Modifier.width(128.dp).aspectRatio(0.7f), radius = 14.dp, elevation = 18.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -381,7 +381,7 @@ private fun WideContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier,
         (MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING || MainActivityRuntime.eState.value == com.armsx2.EmuState.PAUSED)
     Row(Modifier.fillMaxSize().softPanel().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         val shape = RoundedCornerShape(10.dp)
-        GameCoverArt(game, Modifier.fillMaxHeight().aspectRatio(0.7f), whole = true)
+        com.armsx2.ui.nexus.NexusCoverCard(game, Modifier.fillMaxHeight().aspectRatio(0.7f), radius = 12.dp, elevation = 14.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
             Column {

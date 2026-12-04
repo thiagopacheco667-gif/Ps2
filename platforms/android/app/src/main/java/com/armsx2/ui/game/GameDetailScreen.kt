@@ -133,6 +133,28 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
     val ach = PlayTime.achievements(game.serial)
     val unsupported = PlayTime.achievementsUnsupported(game.serial)
 
+    // Is the BIOS this game boots with (its own, else the global one) from the game's region? Read from
+    // the BIOS image itself, as the BIOS screen does. Shown as a chip in the banner (null = still reading).
+    val biosStatus by produceState<Int?>(null, game.uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val own = game.settingsKey?.let { com.armsx2.config.ConfigStore.resolveForGame(it).system.biosFilename }?.takeIf { it.isNotBlank() }
+                val file = own?.let { java.io.File(com.armsx2.runtime.MainActivityRuntime.internalBiosDir(context), it) }?.takeIf { it.isFile }
+                    ?: com.armsx2.runtime.MainActivityRuntime.bios.value?.let { java.io.File(it) }?.takeIf { it.isFile }
+                    ?: return@runCatching BIOS_NONE
+                val fd = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
+                val bi = kr.co.iefriends.pcsx2.NativeApp.getBiosInfoFromFd(fd.detachFd()) ?: return@runCatching BIOS_UNKNOWN
+                val biosRegion = when (bi.region) { 0 -> "Japan"; 1 -> "USA"; 2 -> "Europe"; 4 -> "Asia"; 6 -> "China"; else -> null }
+                val gameRegion = game.region
+                when {
+                    biosRegion == null || gameRegion == null -> BIOS_UNKNOWN
+                    biosRegion != gameRegion && !(biosRegion == "Asia" && gameRegion in setOf("Hong Kong", "Korea", "Asia")) -> BIOS_MISMATCH
+                    else -> BIOS_OK
+                }
+            }.getOrDefault(BIOS_UNKNOWN)
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(androidx.compose.ui.graphics.Color(0xFF0A1F47), androidx.compose.ui.graphics.Color(0xFF050E24), androidx.compose.ui.graphics.Color(0xFF02060F)))), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.fillMaxSize().widthIn(max = 720.dp).verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
             // Banner: the cover enlarged and blurred behind, the cover itself in front.
@@ -159,19 +181,30 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                     Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 20.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
-                    val cshape = RoundedCornerShape(10.dp)
-                    GameCoverArt(game, Modifier.width(120.dp).aspectRatio(0.7f), whole = true)
+                    com.armsx2.ui.nexus.NexusCoverCard(game, Modifier.width(132.dp).aspectRatio(0.7f), radius = 16.dp, elevation = 24.dp)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(game.displayTitle(forceEn), fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, color = androidx.compose.ui.graphics.Color.White)
                         Spacer(Modifier.height(8.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             game.region?.let { r ->
                                 val key = "nexus.region." + r.replace(" ", "")
                                 val label = str(key).let { if (it == key) r else it }
                                 Ps2Tag((com.armsx2.regionFlagFor(r)?.let { "$it " } ?: "") + label, androidx.compose.ui.graphics.Color(0xFFCFE0FF))
                             }
-                            compatLabelKey(game.compatibility)?.let { key -> Ps2Tag(str(key), androidx.compose.ui.graphics.Color(0xFF9FE6C2)) }
+                            // Does the BIOS selected for this game fit it? Tapping opens the BIOS picker.
+                            biosStatus?.let { st ->
+                                val (key, tint) = when (st) {
+                                    BIOS_OK -> "nexus.game.biosCompat.ok" to androidx.compose.ui.graphics.Color(0xFF9FE6C2)
+                                    BIOS_MISMATCH -> "nexus.game.biosCompat.bad" to androidx.compose.ui.graphics.Color(0xFFFFB86B)
+                                    BIOS_NONE -> "nexus.game.biosCompat.none" to androidx.compose.ui.graphics.Color(0xFFFFB86B)
+                                    else -> "nexus.game.biosCompat.unknown" to androidx.compose.ui.graphics.Color(0xFFCFE0FF)
+                                }
+                                Ps2Tag(str(key) + "  ›", tint) { UiNavigator.openFrom(AppRoute.BiosManager(game)) }
+                            }
                         }
                     }
                 }
@@ -360,63 +393,13 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                     else -> Text(str("nexus.game.noAchShort"), fontSize = 13.sp, color = colors.onSurfaceVariant)
                 }
 
-                // The BIOS this game boots with (its own, else the global one) and whether its region
-                // matches the game's. Read from the BIOS image itself, as the BIOS screen does.
-                val biosPick by produceState<Triple<String, Boolean, com.armsx2.BiosInfo>?>(null, game.uri) {
-                    value = withContext(Dispatchers.IO) {
-                        runCatching {
-                            val own = game.settingsKey?.let { com.armsx2.config.ConfigStore.resolveForGame(it).system.biosFilename }?.takeIf { it.isNotBlank() }
-                            val file = own?.let { java.io.File(com.armsx2.runtime.MainActivityRuntime.internalBiosDir(context), it) }?.takeIf { it.isFile }
-                                ?: com.armsx2.runtime.MainActivityRuntime.bios.value?.let { java.io.File(it) }?.takeIf { it.isFile }
-                                ?: return@runCatching null
-                            val ownUsed = own != null && file.name == own
-                            val fd = android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY)
-                            kr.co.iefriends.pcsx2.NativeApp.getBiosInfoFromFd(fd.detachFd())?.let { Triple(file.nameWithoutExtension, ownUsed, it) }
-                        }.getOrNull()
-                    }
-                }
-                biosPick?.let { (biosName, ownBios, bi) ->
-                    val biosRegion = when (bi.region) { 0 -> "Japan"; 1 -> "USA"; 2 -> "Europe"; 4 -> "Asia"; 6 -> "China"; else -> null }
-                    val gameRegion = game.region
-                    val mismatch = biosRegion != null && gameRegion != null && biosRegion != gameRegion &&
-                        !(biosRegion == "Asia" && gameRegion in setOf("Hong Kong", "Korea", "Asia"))
-                    val gameLabel = gameRegion?.let { r -> val k = "nexus.region." + r.replace(" ", ""); str(k).let { if (it == k) r else it } } ?: ""
-                    val bshape = RoundedCornerShape(16.dp)
-                    Row(
-                        Modifier.fillMaxWidth().clip(bshape)
-                            .background(if (mismatch) androidx.compose.ui.graphics.Color(0xFFFFB86B).copy(alpha = 0.10f) else androidx.compose.ui.graphics.Color(0xFF3C6EC8).copy(alpha = 0.12f))
-                            .clickable { UiNavigator.openFrom(AppRoute.BiosManager(game)) }
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                      Column(Modifier.weight(1f)) {
-                        // The BIOS selected right now: its file name, version, and whether it is this
-                        // game's own or the app default.
-                        Text("BIOS", fontSize = 11.sp, letterSpacing = 3.sp, color = androidx.compose.ui.graphics.Color(0xFF8FB6F0))
-                        Spacer(Modifier.height(3.dp))
-                        Text(biosName, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = colors.onSurface, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        Text(
-                            bi.versionString + " · " + str(if (ownBios) "nexus.game.biosOwn" else "nexus.game.biosGlobal"),
-                            fontSize = 12.sp, color = colors.onSurfaceVariant,
-                        )
-                        if (mismatch) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                str("nexus.game.biosMismatch").replace("{game}", gameLabel),
-                                fontSize = 12.sp, lineHeight = 16.sp, color = androidx.compose.ui.graphics.Color(0xFFFFD29A),
-                            )
-                        }
-                      }
-                      Text("›", fontSize = 20.sp, color = colors.onSurfaceVariant, modifier = Modifier.padding(start = 10.dp))
-                    }
-                }
-
                 // Technical facts as quiet tags.
                 androidx.compose.foundation.layout.FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     serial?.let { Ps2Tag(it, colors.onSurfaceVariant, quiet = true) }
+                    compatLabelKey(game.compatibility)?.let { key -> Ps2Tag(str(key), colors.onSurfaceVariant, quiet = true) }
                     if (game.extension.isNotBlank()) Ps2Tag(game.extension, colors.onSurfaceVariant, quiet = true)
                     size?.let { Ps2Tag(formatSize(it), colors.onSurfaceVariant, quiet = true) }
                     if (copies > 1) Ps2Tag(str("nexus.game.copies") + ": $copies", colors.onSurfaceVariant, quiet = true)
@@ -426,12 +409,18 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
     }
 }
 
+private const val BIOS_OK = 1
+private const val BIOS_MISMATCH = 2
+private const val BIOS_NONE = 3
+private const val BIOS_UNKNOWN = 4
+
 @Composable
-private fun Ps2Tag(text: String, color: androidx.compose.ui.graphics.Color, quiet: Boolean = false) {
+private fun Ps2Tag(text: String, color: androidx.compose.ui.graphics.Color, quiet: Boolean = false, onClick: (() -> Unit)? = null) {
     val shape = RoundedCornerShape(50)
     Text(
         text,
         modifier = Modifier.clip(shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .background(if (quiet) androidx.compose.ui.graphics.Color(0x0FFFFFFF) else color.copy(alpha = 0.14f))
             .padding(horizontal = 11.dp, vertical = 5.dp),
         fontSize = 11.sp,

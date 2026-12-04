@@ -19,6 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalDensity
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,9 +58,13 @@ internal object SwapDiscPanel {
  * The library, to swap the disc or switch game from the in-game menu — laid out sideways, as a shelf
  * of covers you scroll across (the in-game screens are landscape; the app's own library is a grid).
  *
- * Tapping a cover swaps the mounted disc for it (NativeApp.changeDisc, the same path the file picker
- * takes — the running game keeps going, as multi-disc games need). "Iniciar" under it boots it as a
- * new game instead (launchGame stops the running one first). "Procurar arquivo" keeps the old picker.
+ * Laid out as a carousel (see [DiscCarousel]). The "Iniciar" pill under a cover always boots it as a new
+ * game. Tapping a cover of ANOTHER game boots it (launchGame stops the running one first). Putting a
+ * different game's disc under a running one (NativeApp.changeDisc) leaves the running game reading
+ * the wrong disc — a black screen — so that swap is only done for another disc of the SAME game
+ * ("Disc 1" / "Disc 2", see [isSiblingDisc]), where the running game keeps going, as multi-disc games
+ * need; there "Iniciar" under the cover boots it as a new game instead. "Procurar arquivo" keeps the
+ * old picker, for a disc that is not in the library.
  */
 @Composable
 internal fun SwapDiscList(onClose: () -> Unit, onResumeMenu: () -> Unit) {
@@ -73,13 +84,7 @@ internal fun SwapDiscList(onClose: () -> Unit, onResumeMenu: () -> Unit) {
         when {
             list == null -> Text(str("nexus.discs.loading"), fontSize = 13.sp, color = Nx.Text2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 30.dp))
             list.isEmpty() -> Text(str("nexus.discs.empty"), fontSize = 13.sp, color = Nx.Text2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 30.dp))
-            else -> Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                list.forEach { g -> DiscShelfItem(g, inUse = current?.uri == g.uri, onClose, onResumeMenu) }
-            }
+            else -> DiscCarousel(list, current, onClose, onResumeMenu)
         }
         // Old behaviour, still reachable: a disc that is not in the library.
         val browse = { onClose(); MainActivityRuntime.promptSwapDisc() }
@@ -103,29 +108,108 @@ internal fun SwapDiscList(onClose: () -> Unit, onResumeMenu: () -> Unit) {
     }
 }
 
+private val ShelfItemW = 118.dp
+private val ShelfGap = 14.dp
+
+/**
+ * The shelf as a carousel. The card at the centre is full size and full light; the ones either side
+ * recede (smaller, dimmer) the farther they are from it (see [DiscShelfItem]). The row pads both ends so
+ * the first and the last card can reach the centre, and when a swipe comes to rest the nearest card
+ * glides to the centre. A plain Row, not a LazyRow, on purpose: every card stays composed, so the pad's
+ * navigation (controllerFocusable registers each one) still finds them all.
+ */
+@Composable
+private fun DiscCarousel(list: List<GameInfo>, current: GameInfo?, onClose: () -> Unit, onResumeMenu: () -> Unit) {
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    val stepPx = with(density) { (ShelfItemW + ShelfGap).toPx() }
+    // When the scroll comes to rest, glide the nearest card to the centre. Item i sits at the centre
+    // when the scroll is i * step, because the side padding is half the free width.
+    LaunchedEffect(scroll, stepPx, list.size) {
+        snapshotFlow { scroll.isScrollInProgress }.collect { moving ->
+            if (!moving) {
+                val i = (scroll.value / stepPx).roundToInt().coerceIn(0, list.lastIndex)
+                val target = (i * stepPx).roundToInt().coerceIn(0, scroll.maxValue)
+                if (target != scroll.value) {
+                    // A new touch interrupts the glide; that is not an error.
+                    runCatching {
+                        scroll.animateScrollTo(target, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                    }
+                }
+            }
+        }
+    }
+    // BoxWithConstraints gives the width in the same pass, so the first card opens already centred
+    // (a measured-size state would show it at the left for a frame and then jump).
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val sidePad = with(density) { ((constraints.maxWidth - ShelfItemW.toPx()) / 2f).coerceAtLeast(16.dp.toPx()).toDp() }
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(scroll)
+                .padding(start = sidePad, end = sidePad, top = 6.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(ShelfGap),
+            verticalAlignment = Alignment.Top,
+        ) {
+            list.forEachIndexed { i, g ->
+                DiscShelfItem(g, i, scroll, inUse = current?.uri == g.uri, sibling = isSiblingDisc(current, g), onClose, onResumeMenu)
+            }
+        }
+    }
+}
+
 /** One cover on the shelf: lifts and takes the accent edge when the pad is on it. */
 @Composable
-private fun DiscShelfItem(g: GameInfo, inUse: Boolean, onClose: () -> Unit, onResumeMenu: () -> Unit) {
-    // The core takes a plain path for file:// games (decoded: "NBA Street Vol. 2.iso", not
-    // "NBA%20Street…", which it could not find) and the URI itself for content://, exactly as the
-    // library's own launch does.
-    val path = if (g.uri.scheme == "file") g.uri.path ?: g.uri.toString() else g.uri.toString()
+private fun DiscShelfItem(g: GameInfo, index: Int, scroll: ScrollState, inUse: Boolean, sibling: Boolean, onClose: () -> Unit, onResumeMenu: () -> Unit) {
+    // A file:// URI has to reach the core as a plain path: toString() keeps the %20 of
+    // "Metal%20Slug..." and the core then looks for a file with that literal name ("does not
+    // exist"). nativePath() decodes it (content:// stays a URI), the same as the library, Settings
+    // and the shortcuts do.
+    val path = com.armsx2.DiscIdentity.nativePath(g.uri)
+    // The disc scene plays over the game while the real swap or launch runs underneath it; it knows
+    // nothing about either (see DiscSwapOverlay).
     val swap = { onClose(); onResumeMenu(); com.armsx2.ui.nexus.DiscSwapAnim.play(g); MainActivityRuntime.swapDiscTo(path) }
-    val boot = { onClose(); onResumeMenu(); MainActivityRuntime.launchGame(path, g) }
+    val boot = { onClose(); onResumeMenu(); com.armsx2.ui.nexus.DiscSwapAnim.play(g); MainActivityRuntime.launchGame(path, g) }
+    // Another disc of the running game: swap it in. Any other game: start it.
+    val tap = if (sibling) swap else boot
     val id = "discs.${g.uri}"
     val focused = com.armsx2.ui.settings.SettingsControllerNav.isSelected(id)
     val lift by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.06f else 1f, androidx.compose.animation.core.tween(160), label = "shelf-lift")
     val shape = RoundedCornerShape(12.dp)
-    Column(Modifier.width(118.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val stepPx = with(LocalDensity.current) { (ShelfItemW + ShelfGap).toPx() }
+    // The pad on this card (its cover or its "Iniciar") brings it to the centre of the carousel.
+    val padHere = focused || com.armsx2.ui.settings.SettingsControllerNav.isSelected("$id.boot")
+    LaunchedEffect(padHere) {
+        if (padHere) runCatching {
+            scroll.animateScrollTo(
+                (index * stepPx).roundToInt().coerceIn(0, scroll.maxValue),
+                androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            )
+        }
+    }
+    Column(
+        Modifier.width(ShelfItemW)
+            .graphicsLayer {
+                // Carousel: full size and light at the centre, receding with the distance from it.
+                // Read inside the layer block, so scrolling only redraws this layer; nothing recomposes.
+                val d = abs(index * stepPx - scroll.value) / stepPx
+                val k = 1f - (d / 2f).coerceIn(0f, 1f)
+                val e = k * k * (3f - 2f * k)
+                val sc = 0.82f + 0.18f * e
+                scaleX = sc
+                scaleY = sc
+                alpha = 0.55f + 0.45f * e
+                transformOrigin = TransformOrigin(0.5f, 0.35f)
+            },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Box(
             Modifier
                 .graphicsLayer { scaleX = lift; scaleY = lift }
-                .width(118.dp).height(162.dp)
+                .width(ShelfItemW).height(162.dp)
                 .shadow(if (focused) 14.dp else 6.dp, shape)
                 .clip(shape)
                 .border(if (inUse || focused) 2.dp else 1.dp, if (inUse || focused) Nx.Blue else Nx.Edge, shape)
-                .controllerFocusable(id, shape, onConfirm = { if (!inUse) swap() })
-                .clickable(enabled = !inUse, onClick = swap),
+                .controllerFocusable(id, shape, onConfirm = { if (!inUse) tap() })
+                .clickable(enabled = !inUse, onClick = tap),
         ) {
             GameCoverArt(g, Modifier.fillMaxSize())
             if (inUse) {
@@ -145,6 +229,7 @@ private fun DiscShelfItem(g: GameInfo, inUse: Boolean, onClose: () -> Unit, onRe
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.height(32.dp),
         )
+        // "Iniciar" under every cover but the one already in the drive: boots it as a new game.
         if (!inUse) {
             Spacer(Modifier.height(4.dp))
             Surface(
@@ -158,4 +243,26 @@ private fun DiscShelfItem(g: GameInfo, inUse: Boolean, onClose: () -> Unit, onRe
             }
         }
     }
+}
+
+/**
+ * True when [other] is another disc of the game that is running ("Rogue Galaxy (Disc 1)" and
+ * "Rogue Galaxy (Disc 2)"): the only case where swapping the disc under the running game makes
+ * sense. Both titles must carry a disc marker and be the same once it is taken out, so a one-disc
+ * game never counts and is started instead.
+ */
+private fun isSiblingDisc(current: GameInfo?, other: GameInfo): Boolean {
+    if (current == null || current.uri == other.uri) return false
+    val a = discBase(current.title) ?: return false
+    val b = discBase(other.title) ?: return false
+    return a == b
+}
+
+private val DiscMarker = Regex("""[\s\-–(\[]*\b(disc|disk|cd|dvd)\s*[0-9ivx]+\b[)\]]?""", RegexOption.IGNORE_CASE)
+
+/** The title without its disc marker, lower-cased and without punctuation; null if it has no marker. */
+private fun discBase(title: String): String? {
+    if (!DiscMarker.containsMatchIn(title)) return null
+    return DiscMarker.replace(title, " ").lowercase()
+        .replace(Regex("[^a-z0-9]+"), " ").trim().takeIf { it.isNotEmpty() }
 }
