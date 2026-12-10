@@ -163,8 +163,10 @@ private fun DiscShelfItem(g: GameInfo, index: Int, scroll: ScrollState, inUse: B
     // "Metal%20Slug..." and the core then looks for a file with that literal name ("does not
     // exist"). nativePath() decodes it, the same as the library, Settings and the shortcuts do.
     val path = com.armsx2.DiscIdentity.nativePath(g.uri)
-    val swap = { onClose(); onResumeMenu(); MainActivityRuntime.swapDiscTo(path) }
-    val boot = { onClose(); onResumeMenu(); MainActivityRuntime.launchGame(path, g) }
+    // Both play the disc scene (the chosen disc dropping into the console and spinning up) over the
+    // game while the swap or the boot runs; the scene only draws, it does not wait for either.
+    val swap = { onClose(); onResumeMenu(); com.armsx2.ui.nexus.DiscSwapAnim.play(g); MainActivityRuntime.swapDiscTo(path) }
+    val boot = { onClose(); onResumeMenu(); com.armsx2.ui.nexus.DiscSwapAnim.play(g); MainActivityRuntime.launchGame(path, g) }
     // Another disc of the running game: swap it in. Any other game: start it.
     val tap = if (sibling) swap else boot
     val id = "discs.${g.uri}"
@@ -255,7 +257,9 @@ private fun isSiblingDisc(current: GameInfo?, other: GameInfo): Boolean {
     return a == b
 }
 
-private val DiscMarker = Regex("""[\s\-–(\[]*\b(disc|disk|cd|dvd)\s*[0-9ivx]+\b[)\]]?""", RegexOption.IGNORE_CASE)
+// Also the GameDB / Redump forms "[Disc1of2]", "Disc 1 of 2", "CD 2/3" (the old pattern needed a word
+// break right after the number, so "Disc1of2" never matched and Xenosaga's discs were not siblings).
+private val DiscMarker = Regex("""[\s\-–(\[]*\b(disc|disk|cd|dvd)\s*([0-9]+|[ivx]+)(\s*(of|/)\s*[0-9]+)?(?![a-z0-9])[)\]]?""", RegexOption.IGNORE_CASE)
 
 /** The title without its disc marker, lower-cased and without punctuation; null if it has no marker. */
 private fun discBase(title: String): String? {
