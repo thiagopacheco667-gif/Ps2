@@ -161,7 +161,8 @@ private fun DiscCarousel(list: List<GameInfo>, current: GameInfo?, onClose: () -
 private fun DiscShelfItem(g: GameInfo, index: Int, scroll: ScrollState, inUse: Boolean, sibling: Boolean, onClose: () -> Unit, onResumeMenu: () -> Unit) {
     // A file:// URI has to reach the core as a plain path: toString() keeps the %20 of
     // "Metal%20Slug..." and the core then looks for a file with that literal name ("does not
-    // exist"). nativePath() decodes it, the same as the library, Settings and the shortcuts do.
+    // exist"). nativePath() decodes it (content:// stays a URI), the same as the library, Settings
+    // and the shortcuts do.
     val path = com.armsx2.DiscIdentity.nativePath(g.uri)
     // Both play the disc scene (the chosen disc dropping into the console and spinning up) over the
     // game while the swap or the boot runs; the scene only draws, it does not wait for either.
