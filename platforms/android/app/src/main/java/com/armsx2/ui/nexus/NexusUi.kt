@@ -34,8 +34,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -314,3 +320,63 @@ fun Modifier.nexusGlassCard(shape: RoundedCornerShape = RoundedCornerShape(22.dp
     this.clip(shape)
         .background(Brush.verticalGradient(listOf(Color(0xFF16284D).copy(alpha = 0.55f), Color(0xFF0E1C3A).copy(alpha = 0.35f))))
         .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+
+/**
+ * Nexus2: a cover that floats a little above the page, like a game box on a table. The one place that
+ * draws the large cover on Home and on the game's page; the caller sets the size and the aspect ratio.
+ *
+ * - Two shadows under it: a wide, soft, dark one (how high it floats; it falls mostly below, as under a
+ *   light from above) and a short one hugging the edges (the box's volume). Drawn with the Canvas's own
+ *   blur rather than Modifier.shadow, whose platform cap (about 19% opaque) all but vanishes on the
+ *   navy page. The drawing is recorded once; nothing animates and nothing runs after it.
+ * - A thin rim of blue light on the edges, brighter at the top-left. It outlines the art even when the
+ *   art's own edge is dark (the black PlayStation 2 header) against the blurred, similar-coloured page.
+ * - The art itself is untouched: no overlay, no filter, its proportions kept.
+ *
+ * Android 8 has no hardware blur for this, so there it keeps the platform shadow.
+ */
+@Composable
+fun NexusCoverCard(game: GameInfo, modifier: Modifier = Modifier, radius: Dp = 14.dp, elevation: Dp = 18.dp) {
+    val shape = RoundedCornerShape(radius)
+    val lift = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        Modifier.drawBehind { drawCoverShadows(radius.toPx(), elevation.toPx()) }
+    } else {
+        Modifier.shadow(elevation, shape, clip = false)
+    }
+    Box(
+        modifier
+            .then(lift)
+            .clip(shape)
+            .border(1.dp, CoverRim, shape),
+    ) {
+        GameCoverArt(game, Modifier.fillMaxSize(), whole = true)
+    }
+}
+
+/** Light catching the cover's edge: pale blue at the top-left, almost gone in the middle, soft blue at the bottom-right. */
+private val CoverRim = Brush.linearGradient(
+    0f to Color(0xFFB4D2FF).copy(alpha = 0.70f),
+    0.45f to Color(0xFF7FB3FF).copy(alpha = 0.08f),
+    1f to Color(0xFF7FB3FF).copy(alpha = 0.30f),
+)
+
+private fun DrawScope.drawCoverShadows(corner: Float, elevation: Float) {
+    val w = size.width
+    val h = size.height
+    drawIntoCanvas { canvas ->
+        val c = canvas.nativeCanvas
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        // 1) The wide shadow: navy-black (the page's own darkest tone, not grey), pushed down, a touch
+        //    smaller than the cover so only its soft halo shows around the sides.
+        paint.color = Color(0xFF01050F).copy(alpha = 0.72f).toArgb()
+        paint.maskFilter = android.graphics.BlurMaskFilter(elevation * 1.15f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        val inset = elevation * 0.12f
+        val drop = elevation * 0.55f
+        c.drawRoundRect(inset, inset + drop, w - inset, h - inset + drop, corner, corner, paint)
+        // 2) The contact shadow: short and close, so the edge has volume.
+        paint.color = Color.Black.copy(alpha = 0.60f).toArgb()
+        paint.maskFilter = android.graphics.BlurMaskFilter(elevation * 0.22f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        val drop2 = elevation * 0.10f
+        c.drawRoundRect(0f, drop2, w, h + drop2, corner, corner, paint)
+    }
+}
