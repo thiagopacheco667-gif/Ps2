@@ -242,3 +242,4 @@ Regra: só a camada visual muda. Motor, opções, valores, chaves de configuraç
 - Gaveta do Memory Card: mais realista (borda metálica, entradas fundas, LEDs com brilho/halo); o cartão sobe ao segurar e volta ao soltar (hoje fica parado).
 - Aba Memória sai da barra de baixo (repetia a tela nova). A tela do Memory Card ganha o que só ela tinha: ícone do save grande e animado ao tocar (como o Museu de ícones), segurar mostra cartão/data, faixa de Save states com o último e "Gerenciar", e "Backup de tudo" no ⋯. Barra: Início, Jogos, Conquistas, Sistema.
 - Início: carrossel mais estiloso, com os jogos vindo de trás (profundidade), e um limite de jogos na tela inicial com um "Ver todos" que leva à biblioteca.
+- Decidido: limite de 5 jogos no Início (+ "Ver todos"). Arte da biblioteca: cenas do jogo do libretro (Named_Snaps); se ficar ruim, apresentar alternativas melhores ao dono antes de trocar.
