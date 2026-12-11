@@ -230,6 +230,12 @@ android {
                     // alone. Absent = Discord compiles out.
                     armsx2DiscordSdkDir?.let { arguments += "-DDISCORD_SDK_DIR=$it" }
                     arguments += "-DCMAKE_BUILD_TYPE=Release"
+                    // Nexus2 CI: compile through ccache when the workflow asks (ARMSX2_CCACHE=1), so
+                    // the core is not recompiled from scratch on every pull request. Absent = as before.
+                    if (System.getenv("ARMSX2_CCACHE") == "1") {
+                        arguments += "-DCMAKE_C_COMPILER_LAUNCHER=ccache"
+                        arguments += "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
+                    }
                     if (armsx2RecTestHooks.get() == "true")
                         arguments += "-DENABLE_RECOMPILER_TEST_HOOKS=ON"
                     // PGO (profile-guided optimization), opt-in via -Parmsx2.pgo:
