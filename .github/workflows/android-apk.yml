@@ -50,13 +50,42 @@ jobs:
       - name: Install Rust Android target
         run: rustup target add aarch64-linux-android
 
+      # Nexus2: keep the compiled core between builds (ccache). A pull request can reuse its own
+      # earlier builds and the main branch's; run this workflow by hand on main to refresh that one.
+      - name: Install ccache
+        run: sudo apt-get install -y -qq ccache >/dev/null
+
+      - name: Restore compile cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-arm64-${{ github.run_id }}
+          restore-keys: ccache-arm64-
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Build release APK
         # Nexus2: versionCode rises with every build (above upstream's 1088), so each APK is a
         # newer version of the previous one and installs as an update.
+        # Nexus2: only the GitHub flavor (the APK Release APK publishes); assembleRelease also built
+        # the Play flavor, which compiled the whole native core a second time (~15 min).
+        env:
+          ARMSX2_CCACHE: "1"
+          CCACHE_DIR: /home/runner/.cache/ccache
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "true"
+          CCACHE_COMPILERCHECK: content
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 3G
         run: >-
-          ./gradlew :app:assembleRelease --stacktrace
+          ./gradlew :app:assembleGithubRelease --stacktrace
           -Parmsx2.versionCode=$((2000 + ${{ github.run_number }}))
           -Parmsx2.versionName=2.6.1-nexus.${{ github.run_number }}
+
+      - name: Compile cache stats
+        if: always()
+        run: ccache -s || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
