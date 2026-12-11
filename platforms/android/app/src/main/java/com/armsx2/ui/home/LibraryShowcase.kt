@@ -15,6 +15,9 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.withStyle
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -457,10 +460,33 @@ private fun ShowcaseHero(
         // The top darkens into the night blue so the status bar reads and the art does not touch the
         // phone's edge (owner's choice: a gradient, no header).
         Box(
-            Modifier.fillMaxWidth().height(72.dp).background(
-                Brush.verticalGradient(listOf(Night.copy(alpha = 0.85f), Color.Transparent)),
+            Modifier.fillMaxWidth().height(120.dp).background(
+                Brush.verticalGradient(0f to Night.copy(alpha = 0.95f), 0.55f to Night.copy(alpha = 0.6f), 1f to Color.Transparent),
             ),
         )
+        // The same header as the Home (owner's request): the N on its black tile and NEXUS2, so the
+        // art reads as under a header, not glued to the top of the phone.
+        Row(
+            Modifier.align(Alignment.TopStart).fillMaxWidth()
+                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)
+                .padding(start = 16.dp, end = 12.dp, top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black).padding(4.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.boot3d_n_land), contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFE8ECF7))) { append("NEXUS") }
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF7FB3FF), fontWeight = FontWeight.Medium)) { append("2") }
+                },
+                fontSize = 18.sp, fontWeight = FontWeight.Light, letterSpacing = 6.sp, maxLines = 1,
+            )
+        }
         // The text, over the lower part of the art (shadowed so it reads on any picture).
         val shadow = androidx.compose.ui.graphics.Shadow(Night.copy(alpha = 0.75f), Offset(0f, 1f), 10f)
         Column(
