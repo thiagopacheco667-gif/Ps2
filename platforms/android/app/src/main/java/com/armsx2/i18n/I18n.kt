@@ -161,6 +161,10 @@ fun str(key: String): String {
  */
 private val BASE_EN: Map<String, String> = mapOf(
     // --- Nexus2 ---
+        "memcard.iconsIn" to "Icons on %s",
+        "memcard.tab.saves" to "Saves",
+        "memcard.tab.icons" to "Icons",
+        "memcard.badge.icon" to "ICON",
         "memcard.selected" to "Selected",
         "memcard.emptySlot" to "Empty slot",
         "memcard.emptySlot.body" to "No card in this slot. Pick one in All cards.",

@@ -2799,5 +2799,9 @@
  "savestate.dialog.slot": "SLOT",
  "savestate.dialog.card": "CARTÃO",
  "savestate.dialog.replaces": "Substitui o save de %s",
- "savestate.dialog.save": "Salvar"
+ "savestate.dialog.save": "Salvar",
+ "memcard.iconsIn": "Ícones no %s",
+ "memcard.tab.saves": "Saves",
+ "memcard.tab.icons": "Ícones",
+ "memcard.badge.icon": "ÍCONE"
 }
