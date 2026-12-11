@@ -242,7 +242,15 @@ private fun Collection(
     Column(
         modifier
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The collection's title on a strip of frosted glass (owner's request, 11/12), the covers below
+        // on the screen itself.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp).clip(RoundedCornerShape(16.dp))
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.035f))))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Blue.copy(alpha = 0.10f))), RoundedCornerShape(16.dp))
+                .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(str("nexus.showcase.collection"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Ink, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (filter != null) {
