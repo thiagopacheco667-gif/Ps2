@@ -536,23 +536,26 @@ private fun CardSaves(card: MemoryCardItem?, modifier: Modifier, onPickCard: () 
             }.getOrDefault(emptyList())
         }
     }
+    // Every save state (owner's choice, 11/12: seen here, no "Gerenciar" needed), newest first; the
+    // ones put on this card first.
     val states by androidx.compose.runtime.produceState(emptyList<java.io.File>(), file?.name) {
-        value = file?.let { f -> withContext(Dispatchers.IO) { runCatching { com.armsx2.ui.saves.SaveStateCards.forCard(f.name) }.getOrDefault(emptyList()) } }.orEmpty()
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val all = com.armsx2.ui.saves.SaveCatalog.scan(com.armsx2.runtime.MainActivityRuntime.instance?.applicationContext ?: return@runCatching emptyList())
+                    .filter { !it.isBackup }.sortedByDescending { it.modified }.map { it.file }
+                val mine = file?.name?.let { n -> all.filter { com.armsx2.ui.saves.SaveStateCards.cardOf(it.absolutePath).equals(n, true) } }.orEmpty()
+                mine + (all - mine.toSet())
+            }.getOrDefault(emptyList())
+        }
     }
     var open by remember { mutableStateOf<CardSave?>(null) }
     open?.let { sv -> if (file != null) SaveIconModal(file, sv) { open = null } }
     Column(modifier) {
-        Text(
-            (file?.let { str("memcard.savesIn").format(it.name) } ?: str("memcard.emptySlot")).uppercase(),
-            fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold, color = McBlue, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
-        )
         val list = saves
         when {
             file == null -> McEmpty(str("memcard.emptySlot.body"), str("memcard.allCards"), onPickCard)
             list == null -> McEmpty(str("memcard.viewer.loading"), null, null)
-            list.isEmpty() && states.isEmpty() -> McEmpty(str("memcard.noSaves"), null, null)
-            else -> androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                        else -> androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                 columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -562,7 +565,7 @@ private fun CardSaves(card: MemoryCardItem?, modifier: Modifier, onPickCard: () 
                 // The save states put on this card, and the way to manage them all (was the Memória tab's).
                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     Column {
-                        Text(str("memcard.states").uppercase(), fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold,
+                        Text(str("nexus.saves.states").uppercase(), fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold,
                             color = McBlue, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
                         androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             items(states.size, key = { states[it].absolutePath }) { i -> StateTile(states[i]) }
@@ -582,6 +585,16 @@ private fun CardSaves(card: MemoryCardItem?, modifier: Modifier, onPickCard: () 
                             }
                         }
                         Spacer(Modifier.height(8.dp))
+                    }
+                }
+                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Column(Modifier.padding(top = 6.dp)) {
+                        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(1.dp).background(McBlue.copy(alpha = 0.25f)))
+                        Spacer(Modifier.height(12.dp))
+                        Text(str("memcard.savesIn").format(file.name).uppercase(), fontSize = 11.sp, letterSpacing = 2.sp,
+                            fontWeight = FontWeight.SemiBold, color = McBlue, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 4.dp))
+                        if (list.isEmpty()) Text(str("memcard.noSaves"), color = McInk2, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
                     }
                 }
                 items(list.size, key = { "save:" + list[it].folder }) { i -> SaveTile(file, list[i]) { open = list[i] } }
@@ -661,6 +674,8 @@ private fun SaveTile(card: java.io.File, save: CardSave, onOpen: () -> Unit) {
 
 @Composable
 private fun StateTile(file: java.io.File) {
+    val serial = remember(file) { com.armsx2.ui.saves.SaveFileName.parse(file.name)?.serial }
+    val openIt = { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.SaveManager(focusSerial = serial)) }
     val image by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, file.absolutePath) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -670,7 +685,8 @@ private fun StateTile(file: java.io.File) {
         }
     }
     val shape = RoundedCornerShape(14.dp)
-    Column(Modifier.width(130.dp).clip(shape).background(androidx.compose.ui.graphics.Color(0xFF0C1730)).border(1.dp, McBlue.copy(alpha = 0.25f), shape)) {
+    Column(Modifier.width(130.dp).clip(shape).background(androidx.compose.ui.graphics.Color(0xFF0C1730)).border(1.dp, McBlue.copy(alpha = 0.25f), shape)
+        .controllerFocusable("memcard.state.${file.name}", shape, onConfirm = openIt).clickable { openIt() }) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(72.dp).background(McNight)) {
             image?.let {
                 androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)

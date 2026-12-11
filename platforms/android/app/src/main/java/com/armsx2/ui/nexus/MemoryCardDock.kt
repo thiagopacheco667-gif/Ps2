@@ -178,7 +178,7 @@ private fun DockSlotView(
     var pressed by remember { mutableStateOf(false) }
     // Out of the slot a little when chosen, a little more while pressed; back with a small bounce.
     val lift by animateFloatAsState(
-        when { pressed -> 0.34f; selected -> 0.12f; else -> 0f },
+        when { pressed -> 0.16f; selected -> 0.07f; else -> 0f },
         spring(dampingRatio = 0.45f, stiffness = 260f), label = "dock-lift",
     )
     val breathe = rememberInfiniteTransition(label = "dock-breathe")
@@ -250,7 +250,7 @@ private fun DockSlotView(
                         translationY = -(lift * size.height) - bob * 2.dp.toPx()
                     },
                 ) {
-                    val cw = size.width * 0.72f
+                    val cw = size.width * 0.60f
                     val ch = cw / 0.78f
                     val holeMid = size.height - 19.dp.toPx()
                     // Its bottom sits a third of its height inside the slot.
