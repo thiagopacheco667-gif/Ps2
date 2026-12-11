@@ -494,16 +494,28 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     val extras = remember(all) { all.drop(HOME_CAROUSEL_LIMIT).take(3) }
     val scope = rememberCoroutineScope()
     val pos = remember { androidx.compose.animation.core.Animatable(0f) }
-    val centre by remember { derivedStateOf { pos.value.roundToInt().coerceIn(0, count - 1) } }
+    // A ring (owner's request, 11/12): the covers loop, so there are covers on the left from the
+    // start and the line never ends — "Ver todos" sits between the last game and the first.
+    val centre by remember { derivedStateOf { Math.floorMod(pos.value.roundToInt(), count) } }
     var lastCentre by remember { mutableStateOf(-1) }
     LaunchedEffect(centre) {
         if (lastCentre >= 0 && centre != lastCentre) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.CAROUSEL)
         lastCentre = centre
         onCentre(games.getOrNull(centre))
     }
+    // Settling is a soft spring carrying the finger's speed, so a swipe glides round the orbit and
+    // eases into place (owner: "uma transição mais suave").
+    val settle = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.92f, stiffness = 90f)
     val goTo: (Int) -> Unit = { i ->
-        scope.launch { pos.animateTo(i.coerceIn(0, count - 1).toFloat(), androidx.compose.animation.core.tween(600, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+        // The nearest way round the ring to cover i.
+        val here = pos.value
+        val base = Math.floorMod(here.roundToInt(), count)
+        var d = i - base
+        if (d > count / 2) d -= count
+        if (d < -count / 2) d += count
+        scope.launch { pos.animateTo(here.roundToInt() + d.toFloat(), settle) }
     }
+    val tracker = remember { androidx.compose.ui.input.pointer.util.VelocityTracker() }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 44.dp else 30.dp
         val rowH = height - titleH - 4.dp
@@ -514,11 +526,17 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                 Modifier.fillMaxWidth().height(rowH)
                     .pointerInput(count) {
                         detectHorizontalDragGestures(
-                            onDragEnd = { goTo(pos.value.roundToInt()) },
-                            onDragCancel = { goTo(pos.value.roundToInt()) },
+                            onDragStart = { tracker.resetTracking() },
+                            onDragEnd = {
+                                val v = -tracker.calculateVelocity().x / (widthPx * 0.45f)
+                                val target = (pos.value + v * 0.18f).roundToInt().toFloat()
+                                scope.launch { pos.animateTo(target, settle, initialVelocity = v) }
+                            },
+                            onDragCancel = { scope.launch { pos.animateTo(pos.value.roundToInt().toFloat(), settle) } },
                         ) { change, dx ->
                             change.consume()
-                            scope.launch { pos.snapTo((pos.value - dx / (widthPx * 0.45f)).coerceIn(-0.3f, count - 0.7f)) }
+                            tracker.addPosition(change.uptimeMillis, change.position)
+                            scope.launch { pos.snapTo(pos.value - dx / (widthPx * 0.45f)) }
                         }
                     },
                 contentAlignment = Alignment.Center,
@@ -528,9 +546,11 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                 // away, softly blurred. Previous covers sit to the left, next ones to the right; the
                 // front one is the largest. The extra covers past "Ver todos" ride the same ellipse,
                 // blurred so they read as "more games", not which.
-                val total = count + extras.size
+                val total = count
                 for (i in 0 until total) {
-                    val k = i - pos.value
+                    // Where this cover is round the ring, from -count/2 to count/2.
+                    val raw = (i - pos.value) % count
+                    val k = when { raw > count / 2f -> raw - count; raw < -count / 2f -> raw + count; else -> raw }
                     if (k < -3.2f || k > 3.2f) continue
                     val shape = RoundedCornerShape(14.dp)
                     val isAll = i == games.size
@@ -550,7 +570,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                 this.shape = shape
                                 clip = true
                             }
-                            .then(if (isExtra) Modifier.blur(5.dp) else if (far >= 1.6f) Modifier.blur(1.5.dp) else Modifier)
+                            .then(if (far >= 1.6f) Modifier.blur(((far - 1.2f) * 1.2f).coerceAtMost(3f).dp) else Modifier)
                             .padFocusRing(shape)
                             .clip(shape)
                             .clickable(enabled = !isExtra) {
@@ -727,7 +747,7 @@ private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot
 private fun HomeBottomCards(last: GameInfo?, wide: Boolean) {
     Row(
         Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp)
-            .height(if (wide) 78.dp else 104.dp),
+            .height(if (wide) 78.dp else 118.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (last != null) DiscCard(last, wide, Modifier.weight(1f).fillMaxHeight())
@@ -745,7 +765,7 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
         label = "disc-angle",
     )
-    val disc = if (wide) 56.dp else 62.dp
+    val disc = if (wide) 56.dp else 56.dp
     @Composable
     fun Disc() = com.armsx2.ui.nexus.NexusDisc(game, disc, { angle.value })
     val label = @Composable {
