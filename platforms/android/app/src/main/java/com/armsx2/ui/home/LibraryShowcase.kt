@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -393,7 +394,7 @@ private fun ShowcaseHero(
         val headerH = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 60.dp
         // The art and its tint, faded out towards the bottom as one layer.
         Box(
-            Modifier.fillMaxSize().padding(top = headerH)
+            Modifier.fillMaxSize()
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
@@ -458,19 +459,30 @@ private fun ShowcaseHero(
                     Brush.horizontalGradient(0f to tone, if (wide) 0.6f to Color.Transparent else 0.45f to Color.Transparent),
                 ),
             )
+            // Frosted glass over the art for the header (owner's request): the same picture, blurred,
+            // shown only in the header's band, under a light glass tint — it moves with the art.
+            val headerPx = with(androidx.compose.ui.platform.LocalDensity.current) { headerH.toPx() }
+            val glassModel: Any? = snapUrl ?: cover?.takeIf { !coverFailed } ?: urls.getOrNull(tryIndex)
+            if (glassModel != null) Box(
+                Modifier.fillMaxSize()
+                    .drawWithContent { clipRect(bottom = headerPx) { this@drawWithContent.drawContent() } }
+                    .blur(22.dp),
+            ) {
+                coil.compose.AsyncImage(model = glassModel, contentDescription = null, contentScale = ContentScale.Crop,
+                    alignment = androidx.compose.ui.BiasAlignment(0f, -0.2f), modifier = kbModifier)
+            }
         }
-        // The header (owner's choice C, "stylish, following the screen, nothing harsh"): a band in the
-        // game's own colour, deep at the top and softening at its foot, with a fine light line and a
-        // soft shadow that melts into the art below.
+        // The glass tint over the blurred band: a soft light from the top, a faint wash of the game's
+        // colour, a fine bright edge at the foot and a shadow that melts into the art.
         Box(
             Modifier.fillMaxWidth().height(headerH).background(
-                Brush.verticalGradient(0f to androidx.compose.ui.graphics.lerp(tone, Night, 0.55f), 1f to androidx.compose.ui.graphics.lerp(tone, Night, 0.25f).copy(alpha = 0.92f)),
-            ),
+                Brush.verticalGradient(0f to Color.White.copy(alpha = 0.10f), 1f to tone.copy(alpha = 0.18f)),
+            ).background(Night.copy(alpha = 0.28f)),
         )
         Box(Modifier.padding(top = headerH).fillMaxWidth().height(1.dp).background(
-            Brush.horizontalGradient(0f to Color.Transparent, 0.5f to Blue.copy(alpha = 0.35f), 1f to Color.Transparent)))
-        Box(Modifier.padding(top = headerH).fillMaxWidth().height(22.dp).background(
-            Brush.verticalGradient(listOf(Night.copy(alpha = 0.45f), Color.Transparent))))
+            Brush.horizontalGradient(0f to Color.White.copy(alpha = 0.05f), 0.5f to Color.White.copy(alpha = 0.30f), 1f to Color.White.copy(alpha = 0.05f))))
+        Box(Modifier.padding(top = headerH).fillMaxWidth().height(18.dp).background(
+            Brush.verticalGradient(listOf(Night.copy(alpha = 0.30f), Color.Transparent))))
         Row(
             Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)
