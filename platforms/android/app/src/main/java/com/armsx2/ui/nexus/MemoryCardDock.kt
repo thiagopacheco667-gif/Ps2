@@ -42,6 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -171,11 +174,11 @@ private fun DockSlotView(
     onClick: (() -> Unit)?,
 ) {
     val measurer = rememberTextMeasurer()
-    val press = remember { MutableInteractionSource() }
-    val pressed by press.collectIsPressedAsState()
+    // Held down: the card rises out of its slot; let go: it drops back (owner's request, 11/12).
+    var pressed by remember { mutableStateOf(false) }
     // Out of the slot a little when chosen, a little more while pressed; back with a small bounce.
     val lift by animateFloatAsState(
-        when { pressed -> 0.22f; selected -> 0.12f; else -> 0f },
+        when { pressed -> 0.34f; selected -> 0.12f; else -> 0f },
         spring(dampingRatio = 0.45f, stiffness = 260f), label = "dock-lift",
     )
     val breathe = rememberInfiniteTransition(label = "dock-breathe")
@@ -188,7 +191,16 @@ private fun DockSlotView(
     val turn by animateFloatAsState(if (pressed) -26f else if (selected) -18f else -14f, tween(260), label = "dock-turn")
     Box(
         Modifier.width(66.dp).fillMaxHeight()
-            .then(if (onClick != null) Modifier.clickable(press, null) { onClick() } else Modifier),
+            .pointerInput(onClick) {
+                detectTapGestures(
+                    onPress = {
+                        pressed = true
+                        tryAwaitRelease()
+                        pressed = false
+                    },
+                    onTap = { onClick?.invoke() },
+                )
+            },
     ) {
         // The opening, the glow round a chosen slot, the light.
         Canvas(Modifier.fillMaxSize()) {
@@ -204,13 +216,19 @@ private fun DockSlotView(
             // Flush opening: dark well, shadow under its top edge, a faint highlight on its lower lip.
             drawRoundRect(Brush.verticalGradient(listOf(Color.Black, Color(0xFF020304), Color(0xFF0A0D12)), startY = holeTop, endY = holeTop + holeH),
                 topLeft = Offset(2.dp.toPx(), holeTop), size = Size(size.width - 4.dp.toPx(), holeH), cornerRadius = CornerRadius(3.dp.toPx()))
+            drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF05070A), Color(0xFF3A4352), Color(0xFF6A7488)), startY = holeTop - 2.dp.toPx(), endY = holeTop + holeH + 2.dp.toPx()),
+                topLeft = Offset(1.dp.toPx(), holeTop - 1.5.dp.toPx()), size = Size(size.width - 2.dp.toPx(), holeH + 3.dp.toPx()),
+                cornerRadius = CornerRadius(4.dp.toPx()), style = Stroke(1.2.dp.toPx()))
             drawLine(Color.Black.copy(alpha = 0.9f), Offset(3.dp.toPx(), holeTop - 0.5f), Offset(size.width - 3.dp.toPx(), holeTop - 0.5f), 1.dp.toPx())
             drawLine(Color.White.copy(alpha = 0.14f), Offset(3.dp.toPx(), holeTop + holeH + 0.8f), Offset(size.width - 3.dp.toPx(), holeTop + holeH + 0.8f), 1.dp.toPx())
             // The slot's light.
             val c = Offset(size.width / 2, size.height - 4.dp.toPx())
             if (ledOn) {
-                drawCircle(ledColor.copy(alpha = 0.35f * led), 7.dp.toPx(), c)
-                drawCircle(ledColor.copy(alpha = led), 3.dp.toPx(), c)
+                // Halo on the plastic, glow, then a lens with a hot centre.
+                drawOval(Brush.radialGradient(listOf(ledColor.copy(alpha = 0.40f * led), Color.Transparent), center = c, radius = 20.dp.toPx()),
+                    topLeft = Offset(c.x - 20.dp.toPx(), c.y - 7.dp.toPx()), size = Size(40.dp.toPx(), 14.dp.toPx()))
+                drawCircle(Brush.radialGradient(listOf(ledColor.copy(alpha = 0.55f * led), Color.Transparent), center = c, radius = 9.dp.toPx()), 9.dp.toPx(), c)
+                drawCircle(Brush.radialGradient(listOf(Color.White, ledColor, ledColor.copy(alpha = 0.7f)), center = Offset(c.x - 1f, c.y - 1f), radius = 3.5.dp.toPx()), 3.5.dp.toPx(), c)
             } else {
                 drawCircle(LedOff, 3.dp.toPx(), c)
                 drawCircle(Color.Black.copy(alpha = 0.6f), 3.dp.toPx(), c, style = Stroke(0.8.dp.toPx()))
@@ -324,6 +342,9 @@ private fun DrawScope.drawDockFace(s: Size, light: Offset) {
     }
     drawRect(Brush.horizontalGradient(0f to Color.White.copy(alpha = 0.05f), 0.08f to Color.Transparent, 0.92f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.35f)))
     drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f), 0.03f to Color.White.copy(alpha = 0.04f), 0.06f to Color.Transparent, 0.9f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f)))
+    // Brushed-metal strip along the top edge.
+    drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.3f to Color(0xFFC9D6EE).copy(alpha = 0.35f), 0.5f to Color.White.copy(alpha = 0.45f), 0.7f to Color(0xFFC9D6EE).copy(alpha = 0.35f), 1f to Color.Transparent),
+        topLeft = Offset(14.dp.toPx(), 0f), size = Size(s.width - 28.dp.toPx(), 1.5.dp.toPx()))
     // Moving light.
     drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
         center = Offset(s.width * (0.5f + light.x * 0.5f), s.height * (0.2f + light.y * 0.6f)), radius = s.width * 0.45f))
@@ -339,6 +360,8 @@ private fun DrawScope.drawRecess(s: Size) {
     drawRoundRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.95f), 0.12f to Color.Transparent), cornerRadius = r)
     drawRoundRect(Brush.horizontalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.06f to Color.Transparent, 0.94f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.6f)), cornerRadius = r)
     drawLine(Color.White.copy(alpha = 0.07f), Offset(r.x, s.height - 0.5f), Offset(s.width - r.x, s.height - 0.5f), 1f)
+    // The frame round the recess: dark where the panel steps down, lit on the lower lip.
+    drawRoundRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.8f), Color(0xFF96A5BE).copy(alpha = 0.22f))), cornerRadius = r, style = Stroke(1.dp.toPx()))
 }
 
 /**

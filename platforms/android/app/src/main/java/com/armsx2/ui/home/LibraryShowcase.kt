@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -191,6 +192,7 @@ private fun ShowcaseDock(modifier: Modifier) {
             ?: str("nexus.ingame.notAvailable"),
         slots = info?.slots ?: listOf(com.armsx2.ui.nexus.DockSlot(false), com.armsx2.ui.nexus.DockSlot(false)),
         modifier = modifier,
+        onSlot = { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.MemoryCardManager()) },
         onClick = { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.MemoryCardManager()) },
     )
 }
@@ -260,8 +262,7 @@ private fun Collection(
                 str("nexus.showcase.count").format(shown.size.toString().padStart(2, '0')).uppercase(),
                 fontSize = 10.sp, letterSpacing = 2.sp, color = Ink2, maxLines = 1,
             )
-            Spacer(Modifier.width(2.dp))
-            Box(Modifier.graphicsLayer { scaleX = 0.82f; scaleY = 0.82f }) { tools() }
+            Spacer(Modifier.width(12.dp))
         }
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val gap = 10.dp
@@ -397,20 +398,48 @@ private fun ShowcaseHero(
                     )
                 },
         ) {
+            // The game's scene (libretro Named_Snaps, owner's choice), slowly zooming in and drifting
+            // (Ken Burns, ~12 s each way) while the game is selected; the cover only when the game has
+            // no scene, then its title screen.
+            val snaps = remember(game.uri) { com.armsx2.ui.nexus.GameArt.snapsFor(context, game) }
+            var snapIndex by remember(game.uri) { androidx.compose.runtime.mutableIntStateOf(0) }
+            val snapUrl = snaps.getOrNull(snapIndex)
             var coverFailed by remember(cover) { androidx.compose.runtime.mutableStateOf(cover == null) }
-            if (!coverFailed) {
+            val drift = androidx.compose.animation.core.rememberInfiniteTransition(label = "showcase-kb")
+            val kb by drift.animateFloat(
+                0f, 1f,
+                androidx.compose.animation.core.infiniteRepeatable(
+                    tween(12000, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                    androidx.compose.animation.core.RepeatMode.Reverse,
+                ),
+                label = "showcase-kb-t",
+            )
+            val kbModifier = Modifier.fillMaxSize().graphicsLayer {
+                val z = 1.08f + kb * 0.14f
+                scaleX = z; scaleY = z
+                translationX = -size.width * 0.03f * kb
+                translationY = -size.height * 0.02f * kb
+            }
+            if (snapUrl != null) {
+                coil.compose.AsyncImage(
+                    model = snapUrl, contentDescription = null, contentScale = ContentScale.Crop,
+                    alignment = androidx.compose.ui.BiasAlignment(0f, -0.2f),
+                    onError = { snapIndex++ },
+                    modifier = kbModifier,
+                )
+            } else if (!coverFailed) {
                 coil.compose.AsyncImage(
                     model = cover, contentDescription = null, contentScale = ContentScale.Crop,
-                    alignment = androidx.compose.ui.BiasAlignment(0f, -0.1f),
+                    alignment = androidx.compose.ui.BiasAlignment(0f, 0.15f),
                     onError = { coverFailed = true },
-                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.14f; scaleY = 1.14f },
+                    modifier = kbModifier,
                 )
             } else {
                 urls.getOrNull(tryIndex)?.let { url ->
                     coil.compose.AsyncImage(
                         model = url, contentDescription = null, contentScale = ContentScale.Crop,
                         onError = { if (tryIndex < urls.lastIndex) tryIndex++ },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = kbModifier,
                     )
                 }
             }
@@ -425,6 +454,13 @@ private fun ShowcaseHero(
                 ),
             )
         }
+        // The top darkens into the night blue so the status bar reads and the art does not touch the
+        // phone's edge (owner's choice: a gradient, no header).
+        Box(
+            Modifier.fillMaxWidth().height(72.dp).background(
+                Brush.verticalGradient(listOf(Night.copy(alpha = 0.85f), Color.Transparent)),
+            ),
+        )
         // The text, over the lower part of the art (shadowed so it reads on any picture).
         val shadow = androidx.compose.ui.graphics.Shadow(Night.copy(alpha = 0.75f), Offset(0f, 1f), 10f)
         Column(

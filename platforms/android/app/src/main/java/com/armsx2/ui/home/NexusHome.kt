@@ -1,5 +1,11 @@
 package com.armsx2.ui.home
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+
+import androidx.compose.ui.input.pointer.pointerInput
+
+import kotlin.math.roundToInt
+
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloat
@@ -474,89 +480,104 @@ private fun EmptyPanel(libraryEmpty: Boolean, focus: Modifier, wide: Boolean = f
  * through the app's image cache.
  */
 @Composable
-private fun CoverCarousel(games: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1, onCentre: (GameInfo?) -> Unit = {}) {
-    // Covers start at the left margin; the selected one is the cover at that start.
-    val state = rememberLazyListState()
+private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1, onCentre: (GameInfo?) -> Unit = {}) {
+    // Owner's design (11/12): the covers come from behind, in depth, like a corridor — the front one
+    // big, the next ones smaller, darker and further up behind it. Five games at most; the last card
+    // is "Ver todos", which opens the library where every game is.
+    val games = remember(all) { all.take(HOME_CAROUSEL_LIMIT) }
+    val count = games.size + 1
     val scope = rememberCoroutineScope()
-    val fling = rememberSnapFlingBehavior(state, androidx.compose.foundation.gestures.snapping.SnapPosition.Start)
+    val pos = remember { androidx.compose.animation.core.Animatable(0f) }
+    val centre by remember { derivedStateOf { pos.value.roundToInt().coerceIn(0, count - 1) } }
+    var lastCentre by remember { mutableStateOf(-1) }
+    LaunchedEffect(centre) {
+        if (lastCentre >= 0 && centre != lastCentre) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.CAROUSEL)
+        lastCentre = centre
+        onCentre(games.getOrNull(centre))
+    }
+    val goTo: (Int) -> Unit = { i ->
+        scope.launch { pos.animateTo(i.coerceIn(0, count - 1).toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 220f)) }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 44.dp else 30.dp
         val rowH = height - titleH - 4.dp
-        // Small enough that the neighbours show whole (three covers across an upright phone).
-        val itemW = (rowH * 0.72f).coerceAtMost(maxWidth / 2.7f)
-        val startPad = 14.dp
-        // Room after the last cover so it too can reach the start.
-        val endPad = (maxWidth - itemW - startPad).coerceAtLeast(0.dp)
-        // Index of the cover nearest the centre, from the layout the row already computed.
-        val centre by remember {
-            derivedStateOf {
-                val info = state.layoutInfo
-                // Offsets count from the start of the content (after the start padding).
-                info.visibleItemsInfo.minByOrNull { abs(it.offset) }?.index ?: 0
-            }
-        }
-        // One tick each time a new cover reaches the centre, whether it got there by a swipe or by a
-        // tap (not on first show). This is the ONLY place the carousel makes its sound: a tap used to
-        // play one here and another in the click handler, two ticks for one move.
-        var lastCentre by remember { mutableStateOf(-1) }
-        LaunchedEffect(centre) {
-            if (lastCentre >= 0 && centre != lastCentre) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.CAROUSEL)
-            lastCentre = centre
-            onCentre(games.getOrNull(centre))
-        }
+        val itemW = (rowH * 0.72f * 0.86f).coerceAtMost(maxWidth * 0.48f)
+        val widthPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.toPx() }
         Column {
-            LazyRow(
-                state = state,
-                flingBehavior = fling,
-                contentPadding = PaddingValues(start = startPad, end = endPad),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().height(rowH),
+            Box(
+                Modifier.fillMaxWidth().height(rowH)
+                    .pointerInput(count) {
+                        detectHorizontalDragGestures(
+                            onDragEnd = { goTo(pos.value.roundToInt()) },
+                            onDragCancel = { goTo(pos.value.roundToInt()) },
+                        ) { change, dx ->
+                            change.consume()
+                            scope.launch { pos.snapTo((pos.value - dx / (widthPx * 0.45f)).coerceIn(-0.3f, count - 0.7f)) }
+                        }
+                    },
+                contentAlignment = Alignment.Center,
             ) {
-                itemsIndexed(games, key = { _, g -> g.uri.toString() }) { index, game ->
-                    val selected = index == centre
-                    val scale by animateFloatAsState(if (selected) 1f else 0.86f, tween(220), label = "cover-scale")
-                    val glow by animateFloatAsState(if (selected) 1f else 0f, tween(220), label = "cover-glow")
-                    val shape = RoundedCornerShape(12.dp)
+                // Back to front, so the front card is drawn last.
+                for (i in (count - 1) downTo 0) {
+                    val k = i - pos.value
+                    if (k < -1.2f || k > 3.6f) continue
+                    val shape = RoundedCornerShape(14.dp)
+                    val isAll = i == games.size
                     Box(
                         Modifier.width(itemW).aspectRatio(0.7f)
-                            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = 0.55f + 0.45f * (0.3f + 0.7f * glow) }
+                            .graphicsLayer {
+                                val back = k.coerceAtLeast(0f)
+                                val gone = (-k).coerceIn(0f, 1f)
+                                translationX = back * size.width * 0.30f - gone * size.width * 1.15f
+                                translationY = -back * size.height * 0.08f
+                                val sc = 1f - back * 0.13f + gone * 0.08f
+                                scaleX = sc; scaleY = sc
+                                rotationY = -14f * back.coerceAtMost(1f) + 24f * gone
+                                cameraDistance = 14f * density
+                                alpha = (1f - back * 0.22f).coerceIn(0f, 1f) * (1f - gone)
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                            }
                             .padFocusRing(shape)
                             .clip(shape)
                             .clickable {
-                                if (selected) {
-                                    com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
-                                    UiNavigator.openFrom(AppRoute.GameDetail(game))
-                                } else {
-                                    // No sound here: the scroll moves the centre and the effect above ticks.
-                                    scope.launch { state.animateScrollToItem(index) }
-                                }
+                                if (i != centre) goTo(i)
+                                else if (isAll) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.selectTab(com.armsx2.navigation.MainTab.Library) }
+                                else { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.openFrom(AppRoute.GameDetail(games[i])) }
                             },
                     ) {
-                        // The selected cover: a soft blue light behind it, not a frame around it.
-                        Box(
-                            Modifier.fillMaxSize().graphicsLayer { alpha = glow }
-                                .background(Brush.radialGradient(listOf(Blue.copy(alpha = 0.45f), Color.Transparent))),
-                        )
-                        GameCoverArt(game, Modifier.fillMaxSize(), whole = true)
+                        if (isAll) {
+                            Column(
+                                Modifier.fillMaxSize()
+                                    .background(Brush.linearGradient(listOf(Blue.copy(alpha = 0.25f), Color(0xFF0C1730).copy(alpha = 0.92f))))
+                                    .border(1.5.dp, Blue.copy(alpha = 0.6f), shape),
+                                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text("⊞", fontSize = 34.sp, color = Blue)
+                                Spacer(Modifier.height(6.dp))
+                                Text(str("nexus.home.seeAll"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FF))
+                                Text(str("nexus.home.library.count").replace("{n}", all.size.toString()), fontSize = 11.sp, color = Color(0xFFA9BBDA))
+                            }
+                        } else {
+                            GameCoverArt(games[i], Modifier.fillMaxSize(), whole = true)
+                        }
+                        // The ones behind sink into the dark.
+                        val dim = (k.coerceAtLeast(0f) * 0.22f).coerceAtMost(0.7f)
+                        if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = dim)))
                     }
                 }
             }
-            // The centred cover's title.
             if (showTitle) Text(
-                games.getOrNull(centre)?.displayTitle(forceEn).orEmpty(),
-                fontSize = 14.sp,
-                lineHeight = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFDDE3F5),
-                maxLines = titleLines,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Start,
+                games.getOrNull(centre)?.displayTitle(forceEn) ?: str("nexus.home.seeAll"),
+                fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFDDE3F5),
+                maxLines = titleLines, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().height(titleH - 2.dp).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
             )
         }
     }
 }
+
+/** How many games the Home's carousel shows before "Ver todos" (owner's choice, 11/12). */
+private const val HOME_CAROUSEL_LIMIT = 5
 
 /** Four quick panels: collection, memory cards, achievements, system — each a real figure. */
 @Composable

@@ -60,7 +60,8 @@ private data class TabSpec(val tab: MainTab, val labelKey: String, @DrawableRes 
 private val Tabs = listOf(
     TabSpec(MainTab.Home, "nexus.nav.home", R.drawable.ic_nx_home),
     TabSpec(MainTab.Library, "nexus.nav.games", R.drawable.ic_nx_games),
-    TabSpec(MainTab.Saves, "nexus.nav.memory", R.drawable.ic_nx_save),
+    // Memória left the bar (owner's choice, 11/12): the Memory Card screen (from the library's
+    // drawer) now holds the saves, the save states and the backup.
     TabSpec(MainTab.Achievements, "nexus.nav.achievements", R.drawable.ic_trophy),
     TabSpec(MainTab.Settings, "nexus.nav.system", R.drawable.ic_nx_settings),
 )
@@ -75,7 +76,7 @@ private fun barColor(): Color =
 private fun RegisterTabCycle(current: MainTab) {
     DisposableEffect(current) {
         MainTabsNav.cycle = { step ->
-            val all = MainTab.entries
+            val all = Tabs.map { it.tab }
             val next = all[(all.indexOf(current) + step + all.size) % all.size]
             UiNavigator.selectTab(next)
         }
