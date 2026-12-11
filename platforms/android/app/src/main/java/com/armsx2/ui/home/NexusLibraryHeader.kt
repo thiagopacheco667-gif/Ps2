@@ -71,6 +71,8 @@ import com.armsx2.ui.theme.LibraryChromePreferences
 internal fun NexusLibraryHeader(
     title: String,
     subtitle: String,
+    /** Showcase layout: one slim row of the same buttons at the top right, no title (owner's layout). */
+    minimal: Boolean = false,
     scanning: Boolean,
     layout: LibraryLayout,
     toolbarFocus: Int,
@@ -132,6 +134,24 @@ internal fun NexusLibraryHeader(
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val cutoutTop = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
+    if (minimal) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = maxOf(statusTop, cutoutTop) + 6.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.weight(1f))
+            Row(
+                Modifier.height(44.dp).clip(RoundedCornerShape(22.dp))
+                    .background((customBar ?: colors.surface).copy(alpha = 0.55f))
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tools()
+                NexusToolButton(R.drawable.ic_nx_menu, str("games.overflow.openNavigation"), toolbarFocus == 3, onOpenNavigation)
+            }
+        }
+        return
+    }
     Column(
         Modifier.fillMaxWidth().padding(top = maxOf(statusTop, cutoutTop) + 12.dp, bottom = 2.dp),
     ) {
