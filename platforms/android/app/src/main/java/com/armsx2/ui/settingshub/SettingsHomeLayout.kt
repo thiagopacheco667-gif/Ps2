@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import com.armsx2.R
 import com.armsx2.i18n.str
 import com.armsx2.navigation.AppRoute
+import com.armsx2.navigation.SettingsCategory
 import com.armsx2.navigation.UiNavigator
 import com.armsx2.ui.common.padFocusRing
 
