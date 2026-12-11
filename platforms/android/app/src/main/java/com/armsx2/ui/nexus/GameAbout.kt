@@ -26,7 +26,7 @@ object GameAbout {
                 for (l in lines) {
                     if (l.startsWith("T\t")) {
                         val p = l.split('\t', limit = 5)
-                        if (p.size == 5) texts[p[1]] = About(p[4].ifBlank { null }, p[2].ifBlank { null }, p[3].ifBlank { null })
+                        if (p.size == 5) texts[p[1]] = About(short(p[4]), p[2].ifBlank { null }, p[3].ifBlank { null })
                     } else if (l.startsWith("S\t")) {
                         val p = l.split('\t')
                         if (p.size == 3) texts[p[2]]?.let { out[p[1]] = it }
@@ -36,6 +36,19 @@ object GameAbout {
         }
         bySerial = out
         return out
+    }
+
+    /**
+     * The synopsis as the library shows it (owner: at most three lines): the article's first sentence,
+     * without its bracketed asides ("Bully (released in PAL regions as …) is …"), and no longer than
+     * about three lines' worth, cut at a word with an ellipsis only when it must.
+     */
+    private fun short(raw: String): String? {
+        var t = raw.replace(Regex("""\s*\([^()]*\)"""), "").replace(Regex("""\s+"""), " ").trim()
+        if (t.isEmpty()) return null
+        Regex("""^(.+?[.!?])\s+(?=[A-ZÀ-Ý])""").find(t)?.let { t = it.groupValues[1] }
+        if (t.length > 160) t = t.substring(0, 160).substringBeforeLast(' ').trimEnd(',', ';', ':') + "…"
+        return t
     }
 
     /** The game's synopsis and credits, or null. Reads the asset on first use: call off the main thread. */

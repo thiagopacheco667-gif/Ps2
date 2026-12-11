@@ -376,8 +376,6 @@ private val BASE_EN: Map<String, String> = mapOf(
         "nexus.game.biosGlobal" to "App default",
         "nexus.ingame.pauseMusic" to "Pause music",
         "nexus.ingame.settingsTitle" to "Settings",
-        "nexus.settings.device" to "My device",
-        "nexus.settings.more" to "More",
         "nexus.showcase.collection" to "Game collection",
         "nexus.showcase.count" to "%s games",
         "nexus.showcase.selected" to "Selected game",

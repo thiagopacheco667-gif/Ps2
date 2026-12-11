@@ -486,19 +486,33 @@ private fun SettingsCategoryBar(
                     LaunchedEffect(active) {
                         if (active) runCatching { bringIntoView.bringIntoView() }
                     }
-                    com.armsx2.ui.nexus.NexusPillChip(
-                        label = str(group.titleKey),
-                        glyph = group.glyph,
-                        selected = active,
-                        tone = group.tone(),
+                    FilterChip(
                         modifier = Modifier.height(40.dp)
                             .bringIntoViewRequester(bringIntoView)
                             .controllerFocusable(
                                 "settings.chip.group.${group.name}",
-                                RoundedCornerShape(50),
+                                RoundedCornerShape(6.dp),
                                 onConfirm = { if (!active) onSelect(target) },
                             ),
+                        selected = active,
                         onClick = { if (!active) onSelect(target) },
+                        label = { Text(str(group.titleKey), maxLines = 1, style = MaterialTheme.typography.labelLarge) },
+                        leadingIcon = {
+                            Box(Modifier.size(17.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    group.glyph,
+                                    fontSize = 13.sp,
+                                    color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(6.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Color.Transparent,
+                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
                     )
                 }
             }
@@ -526,21 +540,35 @@ private fun SettingsCategoryBar(
                     LaunchedEffect(active) {
                         if (active) runCatching { bringIntoView.bringIntoView() }
                     }
-                    com.armsx2.ui.nexus.NexusPillChip(
-                        label = str(section.titleKey),
-                        glyph = section.glyph,
-                        selected = active,
-                        compact = true,
-                        // The second row wears the tone of the group it belongs to.
-                        tone = (selectedGroup ?: SettingsGroup.Graphics).tone(),
+                    FilterChip(
                         modifier = Modifier.height(36.dp)
                             .bringIntoViewRequester(bringIntoView)
                             .controllerFocusable(
                                 "settings.chip.${section.category.name}",
-                                RoundedCornerShape(50),
+                                RoundedCornerShape(6.dp),
                                 onConfirm = { onSelect(section.category) },
                             ),
+                        selected = active,
                         onClick = { onSelect(section.category) },
+                        label = { Text(str(section.titleKey), maxLines = 1, style = MaterialTheme.typography.labelLarge) },
+                        leadingIcon = {
+                            Box(Modifier.size(17.dp), contentAlignment = Alignment.Center) {
+                                Text(
+                                    section.glyph,
+                                    fontSize = 13.sp,
+                                    color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(6.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Color.Transparent,
+                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            iconColor = MaterialTheme.colorScheme.primary,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
                     )
                 }
             }
@@ -564,19 +592,6 @@ internal enum class SettingsGroup(
     Controls("nexus.settings.group.controls", "⌁", listOf(SettingsCategory.Controls, SettingsCategory.Hotkeys, SettingsCategory.Skins), true),
     System("nexus.settings.group.system", "ⓘ", listOf(SettingsCategory.General, SettingsCategory.Info, SettingsCategory.Network), false),
     Diagnostics("nexus.settings.group.diagnostics", "⊕", listOf(SettingsCategory.OnScreen), false),
-}
-
-/**
- * Nexus2: each group's tone, taken from the live colour scheme (see NexusTone): the screen's own
- * colour in a different intensity, so the groups tell apart without a palette of their own.
- */
-internal fun SettingsGroup.tone(): com.armsx2.ui.nexus.NexusTone = when (this) {
-    SettingsGroup.Graphics -> com.armsx2.ui.nexus.NexusTone.Primary
-    SettingsGroup.Emulation -> com.armsx2.ui.nexus.NexusTone.Deep
-    SettingsGroup.Audio -> com.armsx2.ui.nexus.NexusTone.Light
-    SettingsGroup.Controls -> com.armsx2.ui.nexus.NexusTone.Cool
-    SettingsGroup.System -> com.armsx2.ui.nexus.NexusTone.Muted
-    SettingsGroup.Diagnostics -> com.armsx2.ui.nexus.NexusTone.Soft
 }
 
 private val SectionByCategory = mapOf(
