@@ -355,7 +355,10 @@ fun HomeScreen(
                 LibraryLayout.List -> 1
                 LibraryLayout.Showcase -> 1
             }
-            LaunchedEffect(estimatedColumns) { HomeInputController.setColumnCount(estimatedColumns) }
+            // The Showcase's collection reports its own (real) column count.
+            LaunchedEffect(estimatedColumns, state.layout) {
+                if (state.layout != LibraryLayout.Showcase) HomeInputController.setColumnCount(estimatedColumns)
+            }
 
             val gridState = rememberLazyGridState()
             val density = LocalDensity.current
@@ -534,6 +537,49 @@ fun HomeScreen(
                     },
                 )
             }
+            // Showcase: a console screen, not a page. Toolbar, memory card, presentation and info bar
+            // stay put; only the collection's own grid scrolls (see LibraryShowcase). Loading and
+            // empty libraries still go through the grid below, which already handles them.
+            val showcaseMode = state.layout == LibraryLayout.Showcase && state.initialized && state.visibleGames.isNotEmpty()
+            if (showcaseMode) {
+                Column(
+                    Modifier.fillMaxSize().padding(
+                        start = 8.dp + cutout.calculateStartPadding(ld),
+                        end = 8.dp + cutout.calculateEndPadding(ld),
+                        top = if (toolbarBottom) statusBarTop + 8.dp else 0.dp,
+                        bottom = if (toolbarBottom) navBarBottom + 72.dp else 8.dp,
+                    ),
+                ) {
+                    if (!toolbarBottom) libraryToolbar(false)
+                    if (showSearch && toolbarBottom) {
+                        NexusSearchBar(
+                            value = state.query,
+                            placeholder = searchPlaceholder,
+                            focused = HomeInputController.zone.value == HomeZone.Search && com.armsx2.ui.common.PadInput.active.value,
+                            onClick = { LibraryKeyboard.open(viewModel.state.value.query, viewModel::setQuery, searchPlaceholder) },
+                        )
+                    }
+                    LibraryShowcase(
+                        games = state.visibleGames,
+                        selectedIndex = state.selectedIndex,
+                        onSelect = { viewModel.setSelection(it) },
+                        onOpen = { openGame(it) },
+                        onPlay = { viewModel.launch(it) },
+                        onDetails = { menuGame = it },
+                        filters = {
+                            NexusLibraryFilters(
+                                selected = state.filter,
+                                region = state.regionFilter,
+                                regions = state.regions,
+                                regionLabel = { regionLabel(it) },
+                                onSelect = viewModel::setFilter,
+                                onRegion = viewModel::setRegionFilter,
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
             LazyVerticalGrid(
                 columns = columns,
                 state = gridState,
@@ -893,18 +939,6 @@ fun HomeScreen(
                         }
                         emptyLibrary(reason)
                     }
-                } else if (state.layout == LibraryLayout.Showcase) {
-                    item(span = { GridItemSpan(maxLineSpan) }, key = "showcase") {
-                        LibraryShowcase(
-                            games = state.visibleGames,
-                            selectedIndex = state.selectedIndex,
-                            wide = !compact,
-                            onSelect = { viewModel.setSelection(it) },
-                            onOpen = { openGame(it) },
-                            onPlay = { viewModel.launch(it) },
-                            onDetails = { menuGame = it },
-                        )
-                    }
                 } else if (state.layout == LibraryLayout.Shelf) {
                     // Fill each plank: chunk by how many covers fit the shelf width.
                     val shelfCoverW = ((if (compact) 84f else 100f) * coverScale).dp
@@ -967,6 +1001,7 @@ fun HomeScreen(
                 }
             }
 
+            }
             // Pinned bottom toolbar (App setting) — same rounded-pill component as the
             // top placement. Match the top's width by applying the SAME side inset the
             // grid's contentPadding gives the top bar (8dp + display cutout); otherwise
@@ -2546,12 +2581,6 @@ object HomeInputController {
             }
             HomeZone.Grid -> when {
                 dx != 0 -> viewModel.moveSelection(dx)
-                // Showcase: one row of covers, so Up leaves for the chrome above and Down for the
-                // bottom toolbar, without moving the selection.
-                viewModel.state.value.layout == LibraryLayout.Showcase -> {
-                    if (dy < 0 && zoneAboveGrid() != HomeZone.Grid) zone.value = zoneAboveGrid()
-                    if (dy > 0 && toolbarAtBottom && toolbarActions.isNotEmpty()) zone.value = HomeZone.Toolbar
-                }
                 // Up: try to climb a row; if the selection didn't move we're on the top
                 // row → step into the chrome above. This "move-then-check" is robust to
                 // the exact per-row count (shelf/grid), unlike a selectedIndex<columns

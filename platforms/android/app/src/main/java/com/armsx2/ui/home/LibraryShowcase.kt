@@ -9,6 +9,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,9 +28,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -64,91 +63,197 @@ private val Ink2 = Color(0xFFA9BBDA)
 private val Hair = Color(0xFF7FB3FF).copy(alpha = 0.22f)
 
 /**
- * Library "Vitrine" (owner's reference, 11/12): the selected game presented large — its art blurred
- * behind, the cover sharp at the side, name, platform and region — then a compact bar with its YEAR,
- * GENRE and REGION, then the collection of covers to pick from. Picking a cover changes the whole
- * presentation; picking the one already picked (or "Detalhes") opens its page, "Jogar" starts it.
+ * Library "Vitrine" (owner's reference, 11/12), laid out like a console screen: it does NOT scroll as a
+ * page. The memory card, the presentation of the selected game and the YEAR · GENRE · REGION bar hold
+ * still; only the collection of covers below (beside, in landscape) scrolls, vertically, inside its own
+ * fixed area. Picking a cover changes the presentation; picking it again (or "Detalhes") opens its
+ * page; "Jogar" starts it; holding a cover opens its menu.
  *
- * Everything shown is real: the year and genre come from the offline Wikidata indexes (GameGenre),
- * the region from the GameDB; a missing figure reads "Não disponível". No synopsis is shown because
- * the app has none — inventing one is not allowed.
+ * Fills the height it is given. Portrait stacks everything and gives the collection what is left
+ * (never less than one row and a half of covers); landscape, which is too short to stack, puts the
+ * presentation on the left and the collection on the right.
+ *
+ * Everything shown is real: year and genre from the offline Wikidata indexes (GameGenre), region from
+ * the GameDB, cards counted in the cards folder; a missing figure reads "Não disponível". No synopsis:
+ * the app has none, and inventing one is not allowed.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LibraryShowcase(
     games: List<GameInfo>,
     selectedIndex: Int,
-    wide: Boolean,
     onSelect: (Int) -> Unit,
     onOpen: (GameInfo) -> Unit,
     onPlay: (GameInfo) -> Unit,
     onDetails: (GameInfo) -> Unit,
+    filters: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     if (games.isEmpty()) return
     val sel = selectedIndex.coerceIn(0, games.lastIndex)
     val game = games[sel]
-    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp)) {
-        // ---- The presentation: the largest thing on the screen.
-        AnimatedContent(
-            targetState = game,
-            transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(200)) },
-            contentKey = { it.uri },
-            label = "showcase-hero",
-        ) { g -> ShowcaseHero(g, wide, onOpen, onPlay) }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
+        val landscape = maxWidth > maxHeight && maxWidth >= 560.dp
+        if (landscape) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 4.dp)) {
+                Column(Modifier.weight(0.56f).fillMaxHeight()) {
+                    MemoryCardTile()
+                    Spacer(Modifier.height(8.dp))
+                    Hero(game, Modifier.weight(1f).fillMaxWidth(), wide = true, onOpen, onPlay)
+                    Spacer(Modifier.height(8.dp))
+                    ShowcaseInfoBar(game)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(0.44f).fillMaxHeight()) {
+                    Collection(games, sel, onSelect, onOpen, onDetails, filters, Modifier.fillMaxSize())
+                }
+            }
+        } else {
+            // Portrait: the presentation takes about a third of the height (216–300 dp), the
+            // collection the rest, at least ~190 dp so a row and a half of covers always shows.
+            val heroH = (maxHeight * 0.32f).coerceIn(216.dp, 300.dp)
+            Column(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 4.dp)) {
+                MemoryCardTile()
+                Spacer(Modifier.height(10.dp))
+                Hero(game, Modifier.fillMaxWidth().height(heroH), wide = false, onOpen, onPlay)
+                Spacer(Modifier.height(10.dp))
+                ShowcaseInfoBar(game)
+                Spacer(Modifier.height(12.dp))
+                Collection(games, sel, onSelect, onOpen, onDetails, filters, Modifier.weight(1f).heightIn(min = 190.dp).fillMaxWidth())
+            }
+        }
+    }
+}
 
-        Spacer(Modifier.height(12.dp))
-        // ---- Year / genre / region: compact, complementary.
-        ShowcaseInfoBar(game)
+@Composable
+private fun Hero(game: GameInfo, modifier: Modifier, wide: Boolean, onOpen: (GameInfo) -> Unit, onPlay: (GameInfo) -> Unit) {
+    AnimatedContent(
+        targetState = game,
+        transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(200)) },
+        contentKey = { it.uri },
+        modifier = modifier,
+        label = "showcase-hero",
+    ) { g -> ShowcaseHero(g, wide, onOpen, onPlay) }
+}
 
-        Spacer(Modifier.height(18.dp))
-        // ---- The collection.
+/**
+ * The collection: its title and count, the library's filters, and the covers in a vertical grid that
+ * scrolls on its own — the only thing on this screen that moves. Columns follow the width; the pad's
+ * Up/Down step is told the real column count.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Collection(
+    games: List<GameInfo>,
+    sel: Int,
+    onSelect: (Int) -> Unit,
+    onOpen: (GameInfo) -> Unit,
+    onDetails: (GameInfo) -> Unit,
+    filters: @Composable () -> Unit,
+    modifier: Modifier,
+) {
+    Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(str("nexus.showcase.collection"), fontSize = 18.sp, fontWeight = FontWeight.Medium, color = Ink, modifier = Modifier.weight(1f))
+            Text(str("nexus.showcase.collection"), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = Ink, modifier = Modifier.weight(1f))
             Text(
                 str("nexus.showcase.count").format(games.size.toString().padStart(2, '0')).uppercase(),
                 fontSize = 11.sp, letterSpacing = 3.sp, color = Ink2,
             )
         }
-        Spacer(Modifier.height(10.dp))
-        val listState = rememberLazyListState()
-        // Keep the picked cover in view (pad or touch), with one neighbour to its left.
-        LaunchedEffect(sel) { runCatching { listState.animateScrollToItem((sel - 1).coerceAtLeast(0)) } }
-        val coverW = if (wide) 96.dp else 100.dp
-        val ratio = if (com.armsx2.CoverArtStyle.use3d.value) 0.646f else 0.72f
-        LazyRow(
-            state = listState,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            itemsIndexed(games, key = { _, g -> g.uri.toString() }) { i, g ->
-                val on = i == sel
-                val lift by animateFloatAsState(if (on) 1.06f else 1f, tween(200), label = "showcase-lift")
-                val edge by animateColorAsState(if (on) Blue else Hair, tween(200), label = "showcase-edge")
-                val shape = RoundedCornerShape(12.dp)
-                Column(Modifier.width(coverW), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        Modifier
-                            .graphicsLayer { scaleX = lift; scaleY = lift; alpha = if (on) 1f else 0.78f }
-                            .fillMaxWidth()
-                            .aspectRatio(ratio)
-                            .clip(shape)
-                            .border(if (on) 2.dp else 1.dp, edge, shape)
-                            .combinedClickable(
-                                onClick = { if (on) onOpen(g) else onSelect(i) },
-                                onLongClick = { onDetails(g) },
-                            ),
-                    ) {
-                        GameCoverArt(g, Modifier.fillMaxSize())
+        filters()
+        Spacer(Modifier.height(6.dp))
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val gap = 10.dp
+            val minCover = 92.dp
+            val cols = ((maxWidth + gap) / (minCover + gap)).toInt().coerceIn(2, 8)
+            LaunchedEffect(cols) { HomeInputController.setColumnCount(cols) }
+            val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+            // Keep the picked cover in view (pad or touch) — only the grid moves, never the page.
+            LaunchedEffect(sel) {
+                val vis = gridState.layoutInfo.visibleItemsInfo
+                val shown = vis.any { it.index == sel && it.offset.y >= 0 &&
+                    it.offset.y + it.size.height <= gridState.layoutInfo.viewportEndOffset }
+                if (!shown) runCatching { gridState.animateScrollToItem(sel) }
+            }
+            val ratio = if (com.armsx2.CoverArtStyle.use3d.value) 0.646f else 0.72f
+            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols),
+                state = gridState,
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 16.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(games.size, key = { games[it].uri.toString() }) { i ->
+                    val g = games[i]
+                    val on = i == sel
+                    val lift by animateFloatAsState(if (on) 1.05f else 1f, tween(200), label = "showcase-lift")
+                    val edge by animateColorAsState(if (on) Blue else Hair, tween(200), label = "showcase-edge")
+                    val shape = RoundedCornerShape(12.dp)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            Modifier
+                                .graphicsLayer { scaleX = lift; scaleY = lift; alpha = if (on) 1f else 0.8f }
+                                .fillMaxWidth()
+                                .aspectRatio(ratio)
+                                .clip(shape)
+                                .border(if (on) 2.dp else 1.dp, edge, shape)
+                                .combinedClickable(
+                                    onClick = { if (on) onOpen(g) else onSelect(i) },
+                                    onLongClick = { onDetails(g) },
+                                ),
+                        ) {
+                            GameCoverArt(g, Modifier.fillMaxSize())
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            g.title, fontSize = 11.sp, color = if (on) Ink else Ink2,
+                            fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                        )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        g.title, fontSize = 11.sp, color = if (on) Ink else Ink2,
-                        fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                    )
                 }
             }
+        }
+    }
+}
+
+/**
+ * The memory card, as on the reference: a small card-shaped tile with the real number of cards in the
+ * app's cards folder (read off the main thread); a tap opens the memory card manager.
+ */
+@Composable
+private fun MemoryCardTile() {
+    val context = LocalContext.current
+    val cards by androidx.compose.runtime.produceState<Int?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                com.armsx2.MemoryCardBackup.cardsDir(context).listFiles()?.count { f ->
+                    (f.isFile && f.name.endsWith(".ps2", ignoreCase = true)) || f.isDirectory
+                } ?: 0
+            }.getOrNull()
+        }
+    }
+    val shape = RoundedCornerShape(topStart = 6.dp, topEnd = 14.dp, bottomStart = 10.dp, bottomEnd = 10.dp)
+    Row(
+        Modifier.padding(start = 6.dp).clip(shape)
+            .background(Brush.linearGradient(listOf(Color(0xFF1C2C4E), Navy)))
+            .border(1.dp, Hair, shape)
+            .clickable { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.MemoryCardManager()) }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_card),
+            contentDescription = null, tint = Blue, modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(10.dp))
+        Column {
+            Text("MEMORY CARD", fontSize = 9.sp, letterSpacing = 3.sp, color = Ink2, fontWeight = FontWeight.Medium)
+            Text(
+                cards?.let { str(if (it == 1) "nexus.home.q.card1" else "nexus.home.q.cardsN").replace("{n}", it.toString()) }
+                    ?: str("nexus.ingame.notAvailable"),
+                fontSize = 12.sp, color = Ink,
+            )
         }
     }
 }
@@ -157,12 +262,11 @@ internal fun LibraryShowcase(
 private fun ShowcaseHero(game: GameInfo, wide: Boolean, onOpen: (GameInfo) -> Unit, onPlay: (GameInfo) -> Unit) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(28.dp)
-    val height = if (wide) 200.dp else 300.dp // landscape is short: the collection must stay in reach
     val art = remember(game.uri, com.armsx2.CustomCovers.version.value) {
         runCatching { com.armsx2.CustomCovers.fileFor(context, game) }.getOrNull() ?: game.flatCoverUrl ?: game.coverUrl
     }
     Box(
-        Modifier.fillMaxWidth().height(height).clip(shape)
+        Modifier.fillMaxSize().clip(shape)
             .background(Navy)
             .border(1.5.dp, Brush.verticalGradient(listOf(Blue.copy(alpha = 0.70f), Blue.copy(alpha = 0.25f))), shape),
     ) {
@@ -182,14 +286,14 @@ private fun ShowcaseHero(game: GameInfo, wide: Boolean, onOpen: (GameInfo) -> Un
         )
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Night.copy(alpha = 0.55f))))
 
-        Row(Modifier.fillMaxSize().padding(horizontal = if (wide) 28.dp else 20.dp, vertical = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().padding(horizontal = if (wide) 26.dp else 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
                 Text(str("nexus.showcase.selected").uppercase(), fontSize = 10.sp, letterSpacing = 4.sp, color = Ink2, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(10.dp))
                 Text(
                     game.title,
                     fontSize = if (wide) 30.sp else 26.sp, lineHeight = if (wide) 34.sp else 30.sp,
-                    fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(8.dp))
                 val region = game.region
