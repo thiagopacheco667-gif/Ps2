@@ -15,6 +15,9 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.withStyle
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -386,9 +389,11 @@ private fun ShowcaseHero(
             indication = null,
         ) { onOpen(game) },
     ) {
+        // The header band's height (status bar + one row): the art starts under it (owner's choice C).
+        val headerH = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 60.dp
         // The art and its tint, faded out towards the bottom as one layer.
         Box(
-            Modifier.fillMaxSize()
+            Modifier.fillMaxSize().padding(top = headerH)
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
@@ -454,13 +459,39 @@ private fun ShowcaseHero(
                 ),
             )
         }
-        // The top darkens into the night blue so the status bar reads and the art does not touch the
-        // phone's edge (owner's choice: a gradient, no header).
+        // The header (owner's choice C, "stylish, following the screen, nothing harsh"): a band in the
+        // game's own colour, deep at the top and softening at its foot, with a fine light line and a
+        // soft shadow that melts into the art below.
         Box(
-            Modifier.fillMaxWidth().height(72.dp).background(
-                Brush.verticalGradient(listOf(Night.copy(alpha = 0.85f), Color.Transparent)),
+            Modifier.fillMaxWidth().height(headerH).background(
+                Brush.verticalGradient(0f to androidx.compose.ui.graphics.lerp(tone, Night, 0.55f), 1f to androidx.compose.ui.graphics.lerp(tone, Night, 0.25f).copy(alpha = 0.92f)),
             ),
         )
+        Box(Modifier.padding(top = headerH).fillMaxWidth().height(1.dp).background(
+            Brush.horizontalGradient(0f to Color.Transparent, 0.5f to Blue.copy(alpha = 0.35f), 1f to Color.Transparent)))
+        Box(Modifier.padding(top = headerH).fillMaxWidth().height(22.dp).background(
+            Brush.verticalGradient(listOf(Night.copy(alpha = 0.45f), Color.Transparent))))
+        Row(
+            Modifier.align(Alignment.TopStart).fillMaxWidth()
+                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)
+                .padding(start = 16.dp, end = 12.dp, top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black).padding(4.dp), contentAlignment = Alignment.Center) {
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.boot3d_n_land), contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFE8ECF7))) { append("NEXUS") }
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF7FB3FF), fontWeight = FontWeight.Medium)) { append("2") }
+                },
+                fontSize = 18.sp, fontWeight = FontWeight.Light, letterSpacing = 6.sp, maxLines = 1,
+            )
+        }
         // The text, over the lower part of the art (shadowed so it reads on any picture).
         val shadow = androidx.compose.ui.graphics.Shadow(Night.copy(alpha = 0.75f), Offset(0f, 1f), 10f)
         Column(

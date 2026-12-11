@@ -1,5 +1,7 @@
 package com.armsx2.ui.home
 
+import androidx.compose.ui.graphics.drawscope.rotate
+
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 
 import androidx.compose.ui.input.pointer.pointerInput
@@ -325,7 +327,7 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.Top) {
             val shape = RoundedCornerShape(12.dp)
-            com.armsx2.ui.nexus.NexusCoverCard(game, Modifier.width(128.dp).aspectRatio(0.7f), radius = 14.dp, elevation = 18.dp)
+            com.armsx2.ui.nexus.NexusCoverCard(game, Modifier.width(96.dp).aspectRatio(0.7f), radius = 14.dp, elevation = 18.dp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -486,6 +488,8 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     // is "Ver todos", which opens the library where every game is.
     val games = remember(all) { all.take(HOME_CAROUSEL_LIMIT) }
     val count = games.size + 1
+    // A few more covers behind "Ver todos", blurred and dark so they read as "more games", not which.
+    val extras = remember(all) { all.drop(HOME_CAROUSEL_LIMIT).take(3) }
     val scope = rememberCoroutineScope()
     val pos = remember { androidx.compose.animation.core.Animatable(0f) }
     val centre by remember { derivedStateOf { pos.value.roundToInt().coerceIn(0, count - 1) } }
@@ -501,7 +505,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 44.dp else 30.dp
         val rowH = height - titleH - 4.dp
-        val itemW = (rowH * 0.72f * 0.86f).coerceAtMost(maxWidth * 0.48f)
+        val itemW = (rowH * 0.66f).coerceAtMost(maxWidth * 0.55f)
         val widthPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.toPx() }
         Column {
             Box(
@@ -517,6 +521,28 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                     },
                 contentAlignment = Alignment.Center,
             ) {
+                extras.forEachIndexed { j, g ->
+                    val k = count + j - pos.value
+                    if (k <= 3.8f) Box(
+                        Modifier.width(itemW).aspectRatio(0.7f)
+                            .graphicsLayer {
+                                val back = k.coerceAtLeast(0f)
+                                translationX = back * size.width * 0.30f
+                                translationY = -back * size.height * 0.08f
+                                val sc = 1f - back * 0.13f
+                                scaleX = sc; scaleY = sc
+                                rotationY = -14f
+                                cameraDistance = 14f * density
+                                alpha = (1f - back * 0.20f).coerceIn(0f, 0.8f)
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                            }
+                            .clip(RoundedCornerShape(14.dp))
+                            .blur(5.dp),
+                    ) {
+                        GameCoverArt(g, Modifier.fillMaxSize(), whole = true)
+                        Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = 0.5f)))
+                    }
+                }
                 // Back to front, so the front card is drawn last.
                 for (i in (count - 1) downTo 0) {
                     val k = i - pos.value
@@ -552,7 +578,24 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                     .border(1.5.dp, Blue.copy(alpha = 0.6f), shape),
                                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                Text("⊞", fontSize = 34.sp, color = Blue)
+                                // A shelf of game cases: the library.
+                                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth(0.62f).aspectRatio(1.3f)) {
+                                    val cols = listOf(Color(0xFF3D6FD1), Color(0xFF8CC0FF), Color(0xFF2B4E9A), Color(0xFF5C86D6), Color(0xFF7FB3FF), Color(0xFF4566A8))
+                                    val w = size.width / 7.5f
+                                    cols.forEachIndexed { n, c ->
+                                        val h = size.height * (0.62f + (n % 3) * 0.10f)
+                                        val x = w * 0.4f + n * w * 1.15f
+                                        val tilt = if (n == 5) 10f else 0f
+                                        rotate(tilt, pivot = androidx.compose.ui.geometry.Offset(x + w, size.height * 0.9f)) {
+                                            drawRoundRect(c, topLeft = androidx.compose.ui.geometry.Offset(x, size.height * 0.9f - h), size = androidx.compose.ui.geometry.Size(w, h),
+                                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.18f))
+                                            drawRect(Color.White.copy(alpha = 0.35f), topLeft = androidx.compose.ui.geometry.Offset(x + w * 0.2f, size.height * 0.9f - h * 0.85f),
+                                                size = androidx.compose.ui.geometry.Size(w * 0.6f, h * 0.08f))
+                                        }
+                                    }
+                                    drawRoundRect(Color(0xFFA9BBDA), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height * 0.9f), size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.06f),
+                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f))
+                                }
                                 Spacer(Modifier.height(6.dp))
                                 Text(str("nexus.home.seeAll"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FF))
                                 Text(str("nexus.home.library.count").replace("{n}", all.size.toString()), fontSize = 11.sp, color = Color(0xFFA9BBDA))
@@ -696,7 +739,7 @@ private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot
 private fun HomeBottomCards(last: GameInfo?, wide: Boolean) {
     Row(
         Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp)
-            .height(if (wide) 78.dp else 138.dp),
+            .height(if (wide) 78.dp else 104.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (last != null) DiscCard(last, wide, Modifier.weight(1f).fillMaxHeight())
@@ -714,7 +757,7 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
         label = "disc-angle",
     )
-    val disc = if (wide) 56.dp else 78.dp
+    val disc = if (wide) 56.dp else 62.dp
     @Composable
     fun Disc() = com.armsx2.ui.nexus.NexusDisc(game, disc, { angle.value })
     val label = @Composable {
