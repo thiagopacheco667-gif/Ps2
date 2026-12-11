@@ -389,9 +389,11 @@ private fun ShowcaseHero(
             indication = null,
         ) { onOpen(game) },
     ) {
+        // The header band's height (status bar + one row): the art starts under it (owner's choice C).
+        val headerH = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 60.dp
         // The art and its tint, faded out towards the bottom as one layer.
         Box(
-            Modifier.fillMaxSize()
+            Modifier.fillMaxSize().padding(top = headerH)
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
@@ -457,15 +459,18 @@ private fun ShowcaseHero(
                 ),
             )
         }
-        // The top darkens into the night blue so the status bar reads and the art does not touch the
-        // phone's edge (owner's choice: a gradient, no header).
+        // The header (owner's choice C, "stylish, following the screen, nothing harsh"): a band in the
+        // game's own colour, deep at the top and softening at its foot, with a fine light line and a
+        // soft shadow that melts into the art below.
         Box(
-            Modifier.fillMaxWidth().height(120.dp).background(
-                Brush.verticalGradient(0f to Night.copy(alpha = 0.95f), 0.55f to Night.copy(alpha = 0.6f), 1f to Color.Transparent),
+            Modifier.fillMaxWidth().height(headerH).background(
+                Brush.verticalGradient(0f to androidx.compose.ui.graphics.lerp(tone, Night, 0.55f), 1f to androidx.compose.ui.graphics.lerp(tone, Night, 0.25f).copy(alpha = 0.92f)),
             ),
         )
-        // The same header as the Home (owner's request): the N on its black tile and NEXUS2, so the
-        // art reads as under a header, not glued to the top of the phone.
+        Box(Modifier.padding(top = headerH).fillMaxWidth().height(1.dp).background(
+            Brush.horizontalGradient(0f to Color.Transparent, 0.5f to Blue.copy(alpha = 0.35f), 1f to Color.Transparent)))
+        Box(Modifier.padding(top = headerH).fillMaxWidth().height(22.dp).background(
+            Brush.verticalGradient(listOf(Night.copy(alpha = 0.45f), Color.Transparent))))
         Row(
             Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)
