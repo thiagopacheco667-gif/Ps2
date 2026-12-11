@@ -87,9 +87,10 @@ internal fun NexusLibraryHeader(
     val customBar = LibraryChromePreferences.barColor.value.takeIf { it != 0 }?.let { Color(it) }
     // The next layout, which is what the button switches to (Grid → List → Shelf → Grid).
     val layoutIcon = when (layout) {
+        LibraryLayout.Showcase -> R.drawable.ic_nx_games
         LibraryLayout.Grid -> R.drawable.ic_nx_list
         LibraryLayout.List -> R.drawable.ic_nx_shelf
-        LibraryLayout.Shelf -> R.drawable.ic_nx_games
+        LibraryLayout.Shelf -> R.drawable.ic_nx_card
     }
     val layoutLabel = str("nexus.lib.layout")
 

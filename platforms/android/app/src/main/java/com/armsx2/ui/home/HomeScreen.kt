@@ -353,6 +353,7 @@ fun HomeScreen(
                 LibraryLayout.Shelf ->
                     (maxWidth.value / (((if (compact) 84f else 100f) * coverScale) + 20f)).toInt().coerceIn(3, 8)
                 LibraryLayout.List -> 1
+                LibraryLayout.Showcase -> 1
             }
             LaunchedEffect(estimatedColumns) { HomeInputController.setColumnCount(estimatedColumns) }
 
@@ -789,7 +790,10 @@ fun HomeScreen(
                 //
                 // Hidden while SEARCHING, exactly like Recently Played above — a search should
                 // show matches, not matches re-sorted into shelves.
-                if (state.layout != LibraryLayout.List && state.query.isBlank() && state.initialized) {
+                // Not in the Showcase either: its collection row already holds the library.
+                if (state.layout != LibraryLayout.List && state.layout != LibraryLayout.Showcase &&
+                    state.query.isBlank() && state.initialized
+                ) {
                     val categoryNames = com.armsx2.GameCategories.names()
                     categoryNames.forEach { categoryName ->
                         val members = com.armsx2.GameCategories.members(categoryName)
@@ -888,6 +892,18 @@ fun HomeScreen(
                             else -> EmptyLibraryReason.NoGames
                         }
                         emptyLibrary(reason)
+                    }
+                } else if (state.layout == LibraryLayout.Showcase) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "showcase") {
+                        LibraryShowcase(
+                            games = state.visibleGames,
+                            selectedIndex = state.selectedIndex,
+                            wide = !compact,
+                            onSelect = { viewModel.setSelection(it) },
+                            onOpen = { openGame(it) },
+                            onPlay = { viewModel.launch(it) },
+                            onDetails = { menuGame = it },
+                        )
                     }
                 } else if (state.layout == LibraryLayout.Shelf) {
                     // Fill each plank: chunk by how many covers fit the shelf width.
@@ -2530,6 +2546,12 @@ object HomeInputController {
             }
             HomeZone.Grid -> when {
                 dx != 0 -> viewModel.moveSelection(dx)
+                // Showcase: one row of covers, so Up leaves for the chrome above and Down for the
+                // bottom toolbar, without moving the selection.
+                viewModel.state.value.layout == LibraryLayout.Showcase -> {
+                    if (dy < 0 && zoneAboveGrid() != HomeZone.Grid) zone.value = zoneAboveGrid()
+                    if (dy > 0 && toolbarAtBottom && toolbarActions.isNotEmpty()) zone.value = HomeZone.Toolbar
+                }
                 // Up: try to climb a row; if the selection didn't move we're on the top
                 // row → step into the chrome above. This "move-then-check" is robust to
                 // the exact per-row count (shelf/grid), unlike a selectedIndex<columns
