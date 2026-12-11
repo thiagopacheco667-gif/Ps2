@@ -237,18 +237,10 @@ private fun Collection(
     tools: @Composable () -> Unit,
     modifier: Modifier,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    // One body with the screen (owner's request, 11/12): no panel round the collection, it sits on
+    // the same background and fades at its edges.
     Column(
         modifier
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = 0.10f),
-                    0.4f to Color.White.copy(alpha = 0.035f),
-                    1f to Navy.copy(alpha = 0.45f),
-                ),
-            )
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Blue.copy(alpha = 0.12f))), shape),
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(str("nexus.showcase.collection"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Ink, maxLines = 1,
