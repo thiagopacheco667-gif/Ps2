@@ -353,8 +353,12 @@ fun HomeScreen(
                 LibraryLayout.Shelf ->
                     (maxWidth.value / (((if (compact) 84f else 100f) * coverScale) + 20f)).toInt().coerceIn(3, 8)
                 LibraryLayout.List -> 1
+                LibraryLayout.Showcase -> 1
             }
-            LaunchedEffect(estimatedColumns) { HomeInputController.setColumnCount(estimatedColumns) }
+            // The Showcase's collection reports its own (real) column count.
+            LaunchedEffect(estimatedColumns, state.layout) {
+                if (state.layout != LibraryLayout.Showcase) HomeInputController.setColumnCount(estimatedColumns)
+            }
 
             val gridState = rememberLazyGridState()
             val density = LocalDensity.current
@@ -533,6 +537,49 @@ fun HomeScreen(
                     },
                 )
             }
+            // Showcase: a console screen, not a page. Toolbar, memory card, presentation and info bar
+            // stay put; only the collection's own grid scrolls (see LibraryShowcase). Loading and
+            // empty libraries still go through the grid below, which already handles them.
+            val showcaseMode = state.layout == LibraryLayout.Showcase && state.initialized && state.visibleGames.isNotEmpty()
+            if (showcaseMode) {
+                Column(
+                    Modifier.fillMaxSize().padding(
+                        start = 8.dp + cutout.calculateStartPadding(ld),
+                        end = 8.dp + cutout.calculateEndPadding(ld),
+                        top = if (toolbarBottom) statusBarTop + 8.dp else 0.dp,
+                        bottom = if (toolbarBottom) navBarBottom + 72.dp else 8.dp,
+                    ),
+                ) {
+                    if (!toolbarBottom) libraryToolbar(false)
+                    if (showSearch && toolbarBottom) {
+                        NexusSearchBar(
+                            value = state.query,
+                            placeholder = searchPlaceholder,
+                            focused = HomeInputController.zone.value == HomeZone.Search && com.armsx2.ui.common.PadInput.active.value,
+                            onClick = { LibraryKeyboard.open(viewModel.state.value.query, viewModel::setQuery, searchPlaceholder) },
+                        )
+                    }
+                    LibraryShowcase(
+                        games = state.visibleGames,
+                        selectedIndex = state.selectedIndex,
+                        onSelect = { viewModel.setSelection(it) },
+                        onOpen = { openGame(it) },
+                        onPlay = { viewModel.launch(it) },
+                        onDetails = { menuGame = it },
+                        filters = {
+                            NexusLibraryFilters(
+                                selected = state.filter,
+                                region = state.regionFilter,
+                                regions = state.regions,
+                                regionLabel = { regionLabel(it) },
+                                onSelect = viewModel::setFilter,
+                                onRegion = viewModel::setRegionFilter,
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            } else {
             LazyVerticalGrid(
                 columns = columns,
                 state = gridState,
@@ -789,7 +836,10 @@ fun HomeScreen(
                 //
                 // Hidden while SEARCHING, exactly like Recently Played above — a search should
                 // show matches, not matches re-sorted into shelves.
-                if (state.layout != LibraryLayout.List && state.query.isBlank() && state.initialized) {
+                // Not in the Showcase either: its collection row already holds the library.
+                if (state.layout != LibraryLayout.List && state.layout != LibraryLayout.Showcase &&
+                    state.query.isBlank() && state.initialized
+                ) {
                     val categoryNames = com.armsx2.GameCategories.names()
                     categoryNames.forEach { categoryName ->
                         val members = com.armsx2.GameCategories.members(categoryName)
@@ -951,6 +1001,7 @@ fun HomeScreen(
                 }
             }
 
+            }
             // Pinned bottom toolbar (App setting) — same rounded-pill component as the
             // top placement. Match the top's width by applying the SAME side inset the
             // grid's contentPadding gives the top bar (8dp + display cutout); otherwise

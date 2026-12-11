@@ -42,6 +42,24 @@ object GameGenre {
         return m
     }
 
+    @Volatile private var years: Map<String, Int>? = null
+
+    /** First release year of [serial] (Wikidata P577, earliest date of the item), or null when not
+     *  known. assets/year_index.txt, built offline like the genres: "SLUS210652004". */
+    fun yearOf(context: Context, serial: String?): Int? {
+        val g = serial?.let { serialRx.find(it) } ?: return null
+        val key = g.groupValues[1].uppercase() + g.groupValues[2] + g.groupValues[3]
+        val map = years ?: HashMap<String, Int>(8192).also { m ->
+            runCatching {
+                context.assets.open("year_index.txt").bufferedReader().useLines { lines ->
+                    for (l in lines) if (l.length >= 13) l.substring(9, 13).toIntOrNull()?.let { m[l.substring(0, 9)] = it }
+                }
+            }
+            years = m
+        }
+        return map[key]
+    }
+
     /** The genre family of [serial], or null when the index has none. Reads the asset on first use. */
     fun of(context: Context, serial: String?): Family? {
         val g = serial?.let { serialRx.find(it) } ?: return null

@@ -15,7 +15,9 @@ import androidx.core.content.edit
 
 enum class HomeSort { Title, RecentlyPlayed, Compatibility }
 
-enum class LibraryLayout { Grid, List, Shelf }
+/** Showcase (Vitrine): the selected game presented large, its year/genre/region and the collection
+ *  of covers below to pick from (owner's reference, 11/12). Grid, List and Shelf as before. */
+enum class LibraryLayout { Showcase, Grid, List, Shelf }
 
 /** Nexus2: the chip row above the library. */
 enum class LibraryFilter { All, PS2, Favorites, Recent }
@@ -62,11 +64,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (!loaded) {
             loaded = true
             val cached = repository.loadCached()
+            // The Showcase is the default; it is also shown once to anyone who had another layout
+            // saved, so the new view is seen — the layout button still cycles back.
+            if (!MainActivityRuntime.prefs.getBoolean("library.showcaseIntroduced", false)) {
+                MainActivityRuntime.prefs.edit {
+                    putString(LayoutPreference, LibraryLayout.Showcase.name)
+                    putBoolean("library.showcaseIntroduced", true)
+                }
+            }
             val layout = runCatching {
                 LibraryLayout.valueOf(
-                    MainActivityRuntime.prefs.getString(LayoutPreference, LibraryLayout.Grid.name) ?: LibraryLayout.Grid.name,
+                    MainActivityRuntime.prefs.getString(LayoutPreference, LibraryLayout.Showcase.name) ?: LibraryLayout.Showcase.name,
                 )
-            }.getOrDefault(LibraryLayout.Grid)
+            }.getOrDefault(LibraryLayout.Showcase)
             pendingInitialScan = romDirectories.isNotEmpty() && cached.key != repository.cacheKey(romDirectories)
             state.value = buildState(
                 base = state.value.copy(
