@@ -2785,5 +2785,19 @@
  "arcade.part.unpacked": "uma imagem descompactada",
  "arcade.board.246": "System 246",
  "arcade.board.256": "System 256",
- "arcade.board.super256": "Super System 256"
+ "arcade.board.super256": "Super System 256",
+ "memcard.selected": "Selecionado",
+ "memcard.emptySlot": "Slot vazio",
+ "memcard.emptySlot.body": "Nenhum cartão neste slot. Escolha um em Todos os cartões.",
+ "memcard.allCards": "Todos os cartões",
+ "memcard.savesIn": "Saves no %s",
+ "memcard.noSaves": "Nenhum save neste cartão ainda.",
+ "memcard.savedAt": "Salvo em %s",
+ "memcard.states": "Save states deste cartão",
+ "savestate.dialog.now": "AGORA",
+ "savestate.dialog.title": "Salvar estado de %s",
+ "savestate.dialog.slot": "SLOT",
+ "savestate.dialog.card": "CARTÃO",
+ "savestate.dialog.replaces": "Substitui o save de %s",
+ "savestate.dialog.save": "Salvar"
 }

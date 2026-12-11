@@ -14,6 +14,11 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -68,19 +73,21 @@ private val Ink2 = Color(0xFFA9BBDA)
 private val Hair = Color(0xFF7FB3FF).copy(alpha = 0.22f)
 
 /**
- * Library "Vitrine" (owner's reference, 11/12), laid out like a console screen: it does NOT scroll as a
- * page. The memory card, the presentation of the selected game and the YEAR · GENRE · REGION bar hold
- * still; only the collection of covers below (beside, in landscape) scrolls, vertically, inside its own
- * fixed area. Picking a cover changes the presentation; picking it again (or "Detalhes") opens its
- * page; "Jogar" starts it; holding a cover opens its menu.
- *
- * Fills the height it is given. Portrait stacks everything and gives the collection what is left
- * (never less than one row and a half of covers); landscape, which is too short to stack, puts the
- * presentation on the left and the collection on the right.
+ * Library "Vitrine" (owner's design in the editor, 11/12), laid out like a console screen that does
+ * NOT scroll as a page:
+ *  - the selected game's ART fills the top of the screen, edge to edge, with no frame, and fades into
+ *    the screen; it is tinted towards the art's own colour from the bottom and the left (the side the
+ *    text is on), and the screen's background continues in that colour (HomeScreen);
+ *  - over the art: the title, the YEAR · GENRE · REGION as small glass tags (a tap filters the
+ *    collection by it, again clears), the synopsis (3 lines at most) and the studio;
+ *  - the memory card drawer (MemoryCardDock): the console's two slots with the cards that are in them;
+ *    a tap opens the memory card manager;
+ *  - the collection in a frosted glass panel — the only thing that scrolls — with the library's tools
+ *    small in its title row (the top toolbar is gone, owner's request).
  *
  * Everything shown is real: year and genre from the offline Wikidata indexes (GameGenre), region from
- * the GameDB, cards counted in the cards folder; a missing figure reads "Não disponível". No synopsis:
- * the app has none, and inventing one is not allowed.
+ * the GameDB, synopsis and studio from GameAbout, cards and slots from the cards folder and the core's
+ * settings. A missing figure leaves its tag out.
  */
 @Composable
 internal fun LibraryShowcase(
@@ -92,81 +99,170 @@ internal fun LibraryShowcase(
     onDetails: (GameInfo) -> Unit,
     filters: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    tools: @Composable () -> Unit = {},
 ) {
     if (games.isEmpty()) return
+    val context = LocalContext.current
     val sel = selectedIndex.coerceIn(0, games.lastIndex)
     val game = games[sel]
+    // The tag filter (owner's choice: a tag filters the collection). Applies to the collection only;
+    // the presentation keeps showing the selected game.
+    var filter by remember { androidx.compose.runtime.mutableStateOf<ShowcaseFilter?>(null) }
+    val shown = remember(games, filter) {
+        val f = filter
+        if (f == null) games.indices.toList() else games.indices.filter { f.matches(context, games[it]) }
+    }
+    val onTag: (ShowcaseFilter) -> Unit = { t -> filter = if (filter == t) null else t }
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight && maxWidth >= 560.dp
-        // The owner's layout (editor, 11/12), on a 390×844 phone: top row 66 dp (memory card 128 +
-        // the info bar beside it), the art card 300 dp, the collection to the bottom; 14 dp gutters,
-        // 10 dp between blocks. The art takes the same share of the height on other screens.
-        val topRow = @Composable {
-            Row(Modifier.fillMaxWidth().height(66.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MemoryCardTile(Modifier.weight(0.36f).fillMaxHeight())
-                ShowcaseInfoBar(game, Modifier.weight(0.64f).fillMaxHeight())
-            }
-        }
+        val navBottom = androidx.compose.foundation.layout.WindowInsets.navigationBars
+            .asPaddingValues().calculateBottomPadding()
         if (landscape) {
-            Row(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 6.dp)) {
-                Column(Modifier.weight(0.56f).fillMaxHeight()) {
-                    topRow()
-                    Spacer(Modifier.height(10.dp))
-                    Hero(game, Modifier.weight(1f).fillMaxWidth(), wide = true, onOpen)
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(0.55f).fillMaxHeight()) {
+                    Hero(game, filter, onTag, onOpen, wide = true, Modifier.fillMaxSize())
                 }
-                Spacer(Modifier.width(14.dp))
-                Collection(games, sel, onSelect, onOpen, onDetails, filters, Modifier.weight(0.44f).fillMaxHeight())
+                Column(Modifier.weight(0.45f).fillMaxHeight().padding(top = 10.dp, end = 12.dp, bottom = 8.dp + navBottom)) {
+                    ShowcaseDock(Modifier.fillMaxWidth().height(78.dp))
+                    Spacer(Modifier.height(14.dp))
+                    Collection(games, shown, sel, filter, { filter = null }, onSelect, onOpen, onDetails, tools, Modifier.weight(1f).fillMaxWidth())
+                }
             }
         } else {
-            val heroH = (maxHeight * (300f / 844f)).coerceIn(240.dp, 340.dp)
-            Column(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 6.dp)) {
-                topRow()
+            // On the owner's 390×844 phone: art and text 452 dp, the drawer 78, the collection the rest.
+            val heroH = (maxHeight * (452f / 844f)).coerceIn(300.dp, 520.dp)
+            Column(Modifier.fillMaxSize()) {
+                Hero(game, filter, onTag, onOpen, wide = false, Modifier.fillMaxWidth().height(heroH))
                 Spacer(Modifier.height(10.dp))
-                Hero(game, Modifier.fillMaxWidth().height(heroH), wide = false, onOpen)
-                Spacer(Modifier.height(12.dp))
-                Collection(games, sel, onSelect, onOpen, onDetails, filters, Modifier.weight(1f).heightIn(min = 190.dp).fillMaxWidth())
+                ShowcaseDock(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(76.dp))
+                Spacer(Modifier.height(16.dp))
+                Collection(
+                    games, shown, sel, filter, { filter = null }, onSelect, onOpen, onDetails, tools,
+                    Modifier.weight(1f).heightIn(min = 180.dp).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                )
             }
         }
     }
 }
 
+/** A tag the collection can be filtered by. */
+internal sealed interface ShowcaseFilter {
+    fun matches(context: android.content.Context, g: GameInfo): Boolean
+    data class Year(val year: Int) : ShowcaseFilter {
+        override fun matches(context: android.content.Context, g: GameInfo) = com.armsx2.ui.nexus.GameGenre.yearOf(context, g.serial) == year
+    }
+    data class Genre(val family: com.armsx2.ui.nexus.GameGenre.Family) : ShowcaseFilter {
+        override fun matches(context: android.content.Context, g: GameInfo) = com.armsx2.ui.nexus.GameGenre.of(context, g.serial) == family
+    }
+    data class Region(val region: String) : ShowcaseFilter {
+        override fun matches(context: android.content.Context, g: GameInfo) = g.region == region
+    }
+}
+
 @Composable
-private fun Hero(game: GameInfo, modifier: Modifier, wide: Boolean, onOpen: (GameInfo) -> Unit) {
+private fun Hero(
+    game: GameInfo,
+    filter: ShowcaseFilter?,
+    onTag: (ShowcaseFilter) -> Unit,
+    onOpen: (GameInfo) -> Unit,
+    wide: Boolean,
+    modifier: Modifier,
+) {
     AnimatedContent(
         targetState = game,
-        transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(200)) },
+        transitionSpec = { fadeIn(tween(380)) togetherWith fadeOut(tween(220)) },
         contentKey = { it.uri },
         modifier = modifier,
         label = "showcase-hero",
-    ) { g -> ShowcaseHero(g, wide, onOpen) }
+    ) { g -> ShowcaseHero(g, wide, filter, onTag, onOpen) }
+}
+
+/** The drawer, with the real slots: which of the two hold a card (core settings + the cards folder). */
+@Composable
+private fun ShowcaseDock(modifier: Modifier) {
+    val context = LocalContext.current
+    val info by androidx.compose.runtime.produceState<DockInfo?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { readDock(context) }.getOrNull() }
+    }
+    val cards = info?.cards
+    com.armsx2.ui.nexus.MemoryCardDock(
+        label = "Memory Card",
+        value = cards?.let { str(if (it == 1) "nexus.home.q.card1" else "nexus.home.q.cardsN").replace("{n}", it.toString()) }
+            ?: str("nexus.ingame.notAvailable"),
+        slots = info?.slots ?: listOf(com.armsx2.ui.nexus.DockSlot(false), com.armsx2.ui.nexus.DockSlot(false)),
+        modifier = modifier,
+        onClick = { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.MemoryCardManager()) },
+    )
+}
+
+private class DockInfo(val cards: Int, val slots: List<com.armsx2.ui.nexus.DockSlot>)
+
+private fun readDock(context: android.content.Context): DockInfo {
+    val dir = com.armsx2.MemoryCardBackup.cardsDir(context)
+    val files = dir.listFiles().orEmpty().filter { f -> (f.isFile && f.name.endsWith(".ps2", ignoreCase = true)) || f.isDirectory }
+    val sys = com.armsx2.config.ConfigStore.loadGlobal().system
+    fun slot(enabled: Boolean, name: String): com.armsx2.ui.nexus.DockSlot {
+        val f = files.firstOrNull { it.name.equals(name, ignoreCase = true) }
+        return if (enabled && f != null) com.armsx2.ui.nexus.DockSlot(true, com.armsx2.ui.nexus.memoryCardCapacity(f))
+        else com.armsx2.ui.nexus.DockSlot(false)
+    }
+    return DockInfo(
+        files.size,
+        listOf(slot(sys.memoryCardSlot1Enabled, sys.memoryCardSlot1Filename), slot(sys.memoryCardSlot2Enabled, sys.memoryCardSlot2Filename)),
+    )
 }
 
 /**
- * The collection: its title and count, the library's filters, and the covers in a vertical grid that
- * scrolls on its own — the only thing on this screen that moves. Columns follow the width; the pad's
- * Up/Down step is told the real column count.
+ * The collection, in a frosted glass panel: its title, the count (of the filter, when one is on, with
+ * the filter's tag to clear it), the library's tools, and the covers in a vertical grid that scrolls
+ * on its own and fades out at its top and bottom edges. Columns follow the width; the pad's Up/Down
+ * step is told the real column count.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Collection(
     games: List<GameInfo>,
+    shown: List<Int>,
     sel: Int,
+    filter: ShowcaseFilter?,
+    onClearFilter: () -> Unit,
     onSelect: (Int) -> Unit,
     onOpen: (GameInfo) -> Unit,
     onDetails: (GameInfo) -> Unit,
-    filters: @Composable () -> Unit,
+    tools: @Composable () -> Unit,
     modifier: Modifier,
 ) {
-    Column(modifier) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(str("nexus.showcase.collection"), fontSize = 17.sp, fontWeight = FontWeight.Medium, color = Ink, modifier = Modifier.weight(1f))
-            Text(
-                str("nexus.showcase.count").format(games.size.toString().padStart(2, '0')).uppercase(),
-                fontSize = 11.sp, letterSpacing = 3.sp, color = Ink2,
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.10f),
+                    0.4f to Color.White.copy(alpha = 0.035f),
+                    1f to Navy.copy(alpha = 0.45f),
+                ),
             )
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Blue.copy(alpha = 0.12f))), shape),
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(str("nexus.showcase.collection"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Ink, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (filter != null) {
+                Text(
+                    "${filterLabel(filter)}  ×",
+                    fontSize = 11.sp, color = Night, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                    modifier = Modifier.clip(CircleShape).background(Blue).clickable { onClearFilter() }.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                str("nexus.showcase.count").format(shown.size.toString().padStart(2, '0')).uppercase(),
+                fontSize = 10.sp, letterSpacing = 2.sp, color = Ink2, maxLines = 1,
+            )
+            Spacer(Modifier.width(2.dp))
+            Box(Modifier.graphicsLayer { scaleX = 0.82f; scaleY = 0.82f }) { tools() }
         }
-        filters()
-        Spacer(Modifier.height(6.dp))
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val gap = 10.dp
             val minCover = 92.dp
@@ -175,11 +271,13 @@ private fun Collection(
             LaunchedEffect(cols) { HomeInputController.setColumnCount(cols) }
             val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
             // Keep the picked cover in view (pad or touch) — only the grid moves, never the page.
-            LaunchedEffect(sel) {
+            LaunchedEffect(sel, shown) {
+                val pos = shown.indexOf(sel)
+                if (pos < 0) return@LaunchedEffect
                 val vis = gridState.layoutInfo.visibleItemsInfo
-                val shown = vis.any { it.index == sel && it.offset.y >= 0 &&
+                val inView = vis.any { it.index == pos && it.offset.y >= 0 &&
                     it.offset.y + it.size.height <= gridState.layoutInfo.viewportEndOffset }
-                if (!shown) runCatching { gridState.animateScrollToItem(sel) }
+                if (!inView) runCatching { gridState.animateScrollToItem(pos) }
             }
             val ratio = if (com.armsx2.CoverArtStyle.use3d.value) 0.646f else 0.72f
             androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
@@ -187,23 +285,35 @@ private fun Collection(
                 state = gridState,
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 16.dp),
-                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 12.dp, bottom = 22.dp),
+                modifier = Modifier.fillMaxSize()
+                    // Covers fade out at the panel's edges instead of being cut.
+                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        val top = 14.dp.toPx() / size.height
+                        val bottom = 1f - 28.dp.toPx() / size.height
+                        drawRect(
+                            Brush.verticalGradient(0f to Color.Transparent, top to Color.Black, bottom to Color.Black, 1f to Color.Transparent),
+                            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                        )
+                    },
             ) {
-                items(games.size, key = { games[it].uri.toString() }) { i ->
+                items(shown.size, key = { games[shown[it]].uri.toString() }) { pos ->
+                    val i = shown[pos]
                     val g = games[i]
                     val on = i == sel
                     val lift by animateFloatAsState(if (on) 1.05f else 1f, tween(200), label = "showcase-lift")
                     val edge by animateColorAsState(if (on) Blue else Hair, tween(200), label = "showcase-edge")
-                    val shape = RoundedCornerShape(12.dp)
+                    val coverShape = RoundedCornerShape(12.dp)
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
                             Modifier
-                                .graphicsLayer { scaleX = lift; scaleY = lift; alpha = if (on) 1f else 0.8f }
+                                .graphicsLayer { scaleX = lift; scaleY = lift; alpha = if (on) 1f else 0.82f }
                                 .fillMaxWidth()
                                 .aspectRatio(ratio)
-                                .clip(shape)
-                                .border(if (on) 2.dp else 1.dp, edge, shape)
+                                .clip(coverShape)
+                                .border(if (on) 2.dp else 1.dp, edge, coverShape)
                                 .combinedClickable(
                                     onClick = { if (on) onOpen(g) else onSelect(i) },
                                     onLongClick = { onDetails(g) },
@@ -224,83 +334,11 @@ private fun Collection(
     }
 }
 
-/**
- * The memory card, as on the reference: a small card-shaped tile with the real number of cards in the
- * app's cards folder (read off the main thread); a tap opens the memory card manager.
- */
 @Composable
-private fun MemoryCardTile(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val cards by androidx.compose.runtime.produceState<Int?>(null) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                com.armsx2.MemoryCardBackup.cardsDir(context).listFiles()?.count { f ->
-                    (f.isFile && f.name.endsWith(".ps2", ignoreCase = true)) || f.isDirectory
-                } ?: 0
-            }.getOrNull()
-        }
-    }
-    // 3D with interaction (owner's request): the card leans as you drag a finger across it and
-    // springs back on release; a tap opens the memory card manager. One short sway as it appears;
-    // nothing moves at rest.
-    val tilt = remember { androidx.compose.animation.core.Animatable(-14f) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    LaunchedEffect(Unit) {
-        tilt.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = 120f))
-    }
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        modifier.clip(shape)
-            .background(Navy.copy(alpha = 0.9f))
-            .border(1.dp, Hair, shape)
-            .clickable { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.MemoryCardManager()) }
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        androidx.compose.foundation.Canvas(
-            Modifier.fillMaxHeight().aspectRatio(0.78f)
-                .graphicsLayer {
-                    rotationY = tilt.value
-                    rotationX = -tilt.value * 0.25f
-                    cameraDistance = 9f * density
-                }
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragEnd = { scope.launch { tilt.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 160f)) } },
-                        onDragCancel = { scope.launch { tilt.animateTo(0f) } },
-                    ) { _, dx -> scope.launch { tilt.snapTo((tilt.value + dx * 0.35f).coerceIn(-40f, 40f)) } }
-                },
-        ) { drawMemoryCard() }
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text("MEMORY CARD", fontSize = 9.sp, letterSpacing = 2.sp, color = Ink2, fontWeight = FontWeight.Medium, maxLines = 2, lineHeight = 12.sp)
-            Text(
-                cards?.let { str(if (it == 1) "nexus.home.q.card1" else "nexus.home.q.cardsN").replace("{n}", it.toString()) }
-                    ?: str("nexus.ingame.notAvailable"),
-                fontSize = 12.sp, color = Ink, maxLines = 1,
-            )
-        }
-    }
-}
-
-/** A PS2-style memory card drawn front-on: dark body with a sheen, the label window, the contacts. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMemoryCard() {
-    val w = size.width; val h = size.height; val r = w * 0.06f
-    val body = androidx.compose.ui.graphics.Path().apply {
-        moveTo(r, 0f); lineTo(w * 0.74f, 0f); lineTo(w, h * 0.18f); lineTo(w, h - r)
-        quadraticTo(w, h, w - r, h); lineTo(r, h); quadraticTo(0f, h, 0f, h - r); lineTo(0f, r); quadraticTo(0f, 0f, r, 0f); close()
-    }
-    translate(w * 0.03f, h * 0.03f) { drawPath(body, Color.Black.copy(alpha = 0.45f)) }
-    drawPath(body, Brush.linearGradient(listOf(Color(0xFF3A3F4A), Color(0xFF1D2129), Color(0xFF0E1015)), end = androidx.compose.ui.geometry.Offset(w, h)))
-    drawRoundRect(Color(0xFF0B0D12), topLeft = androidx.compose.ui.geometry.Offset(w * 0.15f, h * 0.14f),
-        size = androidx.compose.ui.geometry.Size(w * 0.62f, h * 0.40f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.04f))
-    drawRoundRect(Blue.copy(alpha = 0.55f), topLeft = androidx.compose.ui.geometry.Offset(w * 0.24f, h * 0.30f),
-        size = androidx.compose.ui.geometry.Size(w * 0.44f, h * 0.05f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(h * 0.03f))
-    for (k in 0 until 7) {
-        drawRoundRect(Color(0xFF2A2F3A), topLeft = androidx.compose.ui.geometry.Offset(w * (0.15f + k * 0.09f), h * 0.84f),
-            size = androidx.compose.ui.geometry.Size(w * 0.05f, h * 0.08f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.01f))
-    }
-    drawPath(body, Brush.verticalGradient(0f to Color.White.copy(alpha = 0.30f), 0.4f to Color.Transparent))
+private fun filterLabel(f: ShowcaseFilter): String = when (f) {
+    is ShowcaseFilter.Year -> f.year.toString()
+    is ShowcaseFilter.Genre -> str(f.family.labelKey)
+    is ShowcaseFilter.Region -> regionName(f.region)
 }
 
 /** The selected game's colour, from its cover (GameAccent), for the screen's gradient; null meanwhile. */
@@ -316,131 +354,146 @@ internal fun rememberCoverColour(game: GameInfo?): Color? {
 }
 
 /**
- * The presentation: the game's ART filling the card — its title screen (GameArt) — under a soft
- * gradient for the text. No box cover here (owner's request); when the game has no title screen in
- * the set, its cover, blurred, gives the card its light instead.
+ * The presentation (owner's design, 11/12): the game's art, edge to edge with no frame, fading into
+ * the screen from about its middle down; the art's own colour (rememberCoverColour) tints it from the
+ * bottom and from the left, where the text is. Of the art the app has, the cover's illustration is the
+ * real one, so it is shown big, cropped to its middle and a little enlarged so the "PlayStation 2" band
+ * and the corner marks fall outside; the title screen (GameArt) only stands in for a game with no cover.
+ * Over it, at the bottom: the title, the tags, the synopsis and the studio. A tap opens the game.
  */
 @Composable
-private fun ShowcaseHero(game: GameInfo, wide: Boolean, onOpen: (GameInfo) -> Unit) {
+private fun ShowcaseHero(
+    game: GameInfo,
+    wide: Boolean,
+    filter: ShowcaseFilter?,
+    onTag: (ShowcaseFilter) -> Unit,
+    onOpen: (GameInfo) -> Unit,
+) {
     val context = LocalContext.current
-    val shape = RoundedCornerShape(28.dp)
     val urls = remember(game.uri) { com.armsx2.ui.nexus.GameArt.urlsFor(context, game) }
     var tryIndex by remember(game.uri) { androidx.compose.runtime.mutableIntStateOf(0) }
-    var artShown by remember(game.uri) { androidx.compose.runtime.mutableStateOf(false) }
     val cover = remember(game.uri, com.armsx2.CustomCovers.version.value) {
         runCatching { com.armsx2.CustomCovers.fileFor(context, game) }.getOrNull() ?: game.flatCoverUrl ?: game.coverUrl
     }
     val about by androidx.compose.runtime.produceState<com.armsx2.ui.nexus.GameAbout.About?>(null, game.serial) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.armsx2.ui.nexus.GameAbout.of(context, game.serial) }
     }
+    val tone = (rememberCoverColour(game) ?: Color(0xFF285096)).let { androidx.compose.ui.graphics.lerp(it, Color.Black, 0.38f) }
     Box(
-        Modifier.fillMaxSize().clip(shape)
-            .background(Navy)
-            .border(1.dp, Blue.copy(alpha = 0.53f), shape)
-            // The whole card opens the game's page (Play lives there): no button on the art.
-            .clickable { onOpen(game) },
+        Modifier.fillMaxSize().clickable(
+            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+            indication = null,
+        ) { onOpen(game) },
     ) {
-        // The game's illustration, large (owner's reference: key art behind the title). Of the art the
-        // app has, the cover's illustration is the real one, so it is shown big and sharp, cropped to its
-        // middle and a little enlarged: the "PlayStation 2" band at the top and the rating and publisher
-        // marks at the corners fall outside the card. The title screen (GameArt) only stands in for a game
-        // with no cover, since it carries "Press Start" and copyright lines.
-        var coverFailed by remember(cover) { androidx.compose.runtime.mutableStateOf(cover == null) }
-        if (!coverFailed) {
-            coil.compose.AsyncImage(
-                model = cover, contentDescription = null, contentScale = ContentScale.Crop,
-                alignment = androidx.compose.ui.BiasAlignment(0f, -0.1f),
-                onError = { coverFailed = true },
-                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.14f; scaleY = 1.14f },
-            )
-        } else {
-            urls.getOrNull(tryIndex)?.let { url ->
-                coil.compose.AsyncImage(
-                    model = url, contentDescription = null, contentScale = ContentScale.Crop,
-                    onSuccess = { artShown = true },
-                    onError = { if (tryIndex < urls.lastIndex) tryIndex++ },
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-        // Text side darker, art side clear; a little night at the bottom for the buttons.
+        // The art and its tint, faded out towards the bottom as one layer.
         Box(
-            Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(0f to Night.copy(alpha = 0.80f), 0.45f to Night.copy(alpha = 0.35f), 1f to Color.Transparent),
-            ),
-        )
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Night.copy(alpha = 0.88f))))
-
-        // Bottom gradient for the text, a little from the left too (as laid out by the owner).
-        Column(
-            Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 18.dp),
-            verticalArrangement = Arrangement.Bottom,
+            Modifier.fillMaxSize()
+                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black, 1f to Color.Transparent),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    )
+                },
         ) {
-            Text(str("nexus.showcase.selected").uppercase(), fontSize = 10.sp, letterSpacing = 4.sp, color = Ink2, fontWeight = FontWeight.Medium)
-            Spacer(Modifier.height(4.dp))
+            var coverFailed by remember(cover) { androidx.compose.runtime.mutableStateOf(cover == null) }
+            if (!coverFailed) {
+                coil.compose.AsyncImage(
+                    model = cover, contentDescription = null, contentScale = ContentScale.Crop,
+                    alignment = androidx.compose.ui.BiasAlignment(0f, -0.1f),
+                    onError = { coverFailed = true },
+                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.14f; scaleY = 1.14f },
+                )
+            } else {
+                urls.getOrNull(tryIndex)?.let { url ->
+                    coil.compose.AsyncImage(
+                        model = url, contentDescription = null, contentScale = ContentScale.Crop,
+                        onError = { if (tryIndex < urls.lastIndex) tryIndex++ },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+            Box(
+                Modifier.fillMaxSize().graphicsLayer { alpha = 0.78f }.background(
+                    Brush.verticalGradient(0f to Night.copy(alpha = 0.25f), 0.22f to Color.Transparent, 0.92f to tone),
+                ),
+            )
+            Box(
+                Modifier.fillMaxSize().graphicsLayer { alpha = 0.78f }.background(
+                    Brush.horizontalGradient(0f to tone, if (wide) 0.6f to Color.Transparent else 0.45f to Color.Transparent),
+                ),
+            )
+        }
+        // The text, over the lower part of the art (shadowed so it reads on any picture).
+        val shadow = androidx.compose.ui.graphics.Shadow(Night.copy(alpha = 0.75f), Offset(0f, 1f), 10f)
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                .padding(start = 20.dp, end = if (wide) 28.dp else 30.dp, bottom = 2.dp),
+        ) {
             Text(
                 game.title,
+                style = androidx.compose.ui.text.TextStyle(shadow = shadow),
                 fontSize = if (wide) 26.sp else 28.sp, lineHeight = if (wide) 30.sp else 32.sp,
                 fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
+            ShowcaseTags(game, filter, onTag, Modifier.padding(top = 8.dp))
             val a = about
             if (a?.synopsis != null) {
                 Spacer(Modifier.height(10.dp))
-                Text(a.synopsis, fontSize = 12.sp, lineHeight = 17.sp, color = Color(0xFFD5E2F7), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(a.synopsis, style = androidx.compose.ui.text.TextStyle(shadow = shadow),
+                    fontSize = 12.sp, lineHeight = 17.sp, color = Color(0xFFD5E2F7), maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             if (a?.credits != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(a.credits, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Blue, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(6.dp))
+                Text(a.credits, style = androidx.compose.ui.text.TextStyle(shadow = shadow),
+                    fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Blue, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
-/** Three equal columns — ANO, GÊNERO, REGIÃO — titles centred over their values, thin dividers. */
+/**
+ * YEAR · GENRE · REGION as three small glass tags (owner's design): an icon and the value; a missing
+ * one is left out. A tap filters the collection by it (lit while on); a second tap clears it.
+ */
 @Composable
-private fun ShowcaseInfoBar(game: GameInfo, modifier: Modifier = Modifier) {
+private fun ShowcaseTags(game: GameInfo, filter: ShowcaseFilter?, onTag: (ShowcaseFilter) -> Unit, modifier: Modifier) {
     val context = LocalContext.current
-    val na = str("nexus.ingame.notAvailable")
     val year = remember(game.serial) { com.armsx2.ui.nexus.GameGenre.yearOf(context, game.serial) }
     val genre = remember(game.serial) { com.armsx2.ui.nexus.GameGenre.of(context, game.serial) }
-    val region = game.region?.let { regionName(it) }
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        modifier.clip(shape).background(Navy.copy(alpha = 0.9f)).border(1.dp, Hair, shape),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        InfoCell(str("nexus.showcase.year"), year?.toString() ?: na, Modifier.weight(1f))
-        InfoDivider()
-        InfoCell(str("nexus.showcase.genre"), genre?.let { str(it.labelKey) } ?: na, Modifier.weight(1f))
-        InfoDivider()
-        InfoCell(str("nexus.showcase.region"), region ?: na, Modifier.weight(1f))
+    val tags = buildList {
+        year?.let { add(Triple("◷", it.toString(), ShowcaseFilter.Year(it) as ShowcaseFilter)) }
+        genre?.let { add(Triple("◆", str(it.labelKey), ShowcaseFilter.Genre(it) as ShowcaseFilter)) }
+        game.region?.let { add(Triple("◎", regionName(it), ShowcaseFilter.Region(it) as ShowcaseFilter)) }
     }
-}
-
-@Composable
-private fun InfoCell(label: String, value: String, modifier: Modifier, dot: Color? = null) {
-    Column(modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(label.uppercase(), fontSize = 9.sp, letterSpacing = 2.sp, color = Ink2, fontWeight = FontWeight.Medium, maxLines = 1)
-        Spacer(Modifier.height(5.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (dot != null) {
-                Box(Modifier.size(7.dp).clip(CircleShape).background(dot))
+    if (tags.isEmpty()) return
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        tags.forEach { (icon, label, f) ->
+            val on = filter == f
+            val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            val pressed by press.collectIsPressedAsState()
+            val up by animateFloatAsState(if (pressed || on) -2f else 0f, tween(160), label = "tag-up")
+            val tagShape = CircleShape
+            Row(
+                Modifier
+                    .graphicsLayer { translationY = up * density }
+                    .clip(tagShape)
+                    .background(
+                        if (on) Brush.verticalGradient(listOf(Blue.copy(alpha = 0.34f), Blue.copy(alpha = 0.12f)))
+                        else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.04f))),
+                    )
+                    .border(1.dp, Blue.copy(alpha = if (on) 0.7f else 0.24f), tagShape)
+                    .clickable(press, null) { onTag(f) }
+                    .padding(start = 9.dp, end = 11.dp, top = 5.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(icon, fontSize = 10.sp, color = Blue)
                 Spacer(Modifier.width(6.dp))
+                Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Ink, maxLines = 1)
             }
-            // "Não disponível" is long for a third of the bar: it gets two small lines instead of a cut.
-            val missing = value == str("nexus.ingame.notAvailable")
-            Text(
-                value, fontSize = if (missing) 10.sp else 13.sp, lineHeight = if (missing) 12.sp else 16.sp,
-                color = if (missing) Ink2 else Ink, fontWeight = FontWeight.Medium,
-                maxLines = if (missing) 2 else 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-            )
         }
     }
-}
-
-@Composable
-private fun InfoDivider() {
-    Box(Modifier.width(1.dp).fillMaxHeight(0.5f).background(Hair))
 }
 
 @Composable

@@ -161,6 +161,20 @@ fun str(key: String): String {
  */
 private val BASE_EN: Map<String, String> = mapOf(
     // --- Nexus2 ---
+        "memcard.selected" to "Selected",
+        "memcard.emptySlot" to "Empty slot",
+        "memcard.emptySlot.body" to "No card in this slot. Pick one in All cards.",
+        "memcard.allCards" to "All cards",
+        "memcard.savesIn" to "Saves on %s",
+        "memcard.noSaves" to "No saves on this card yet.",
+        "memcard.savedAt" to "Saved %s",
+        "memcard.states" to "Save states on this card",
+        "savestate.dialog.now" to "NOW",
+        "savestate.dialog.title" to "Save state of %s",
+        "savestate.dialog.slot" to "SLOT",
+        "savestate.dialog.card" to "CARD",
+        "savestate.dialog.replaces" to "Replaces the save from %s",
+        "savestate.dialog.save" to "Save",
     "nexus.drawer.armsSection" to "ARMSX2 (base project)",
     "nexus.drawer.armsDiscord" to "ARMSX2 Discord",
     "nexus.drawer.armsGithub" to "ARMSX2 GitHub",
