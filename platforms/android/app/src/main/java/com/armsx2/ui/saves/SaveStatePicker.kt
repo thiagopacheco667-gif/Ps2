@@ -88,6 +88,12 @@ private const val TILE_GRID_HEIGHT_DP = 338
  */
 @Composable
 fun SaveStatePickerScreen(mode: SaveMode, onBack: () -> Unit) {
+    // Saving: the owner's window (11/12) — the moment's picture, the slots with theirs, what a save
+    // replaces, the memory card to put it on — over the blurred game. Loading keeps the full screen.
+    if (mode == SaveMode.Save) {
+        SaveStateDialog(onBack)
+        return
+    }
     // Save/load run on Dispatchers.IO, not the VM thread — the single-threaded
     // eDispatcher is parked inside the VM main loop, so a Main-queued task would
     // never fire. onBack hops back to Main (it mutates overlay state + resumes).

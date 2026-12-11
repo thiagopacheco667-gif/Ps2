@@ -1,6 +1,15 @@
 package com.armsx2.ui.memorycards
 
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,52 +88,106 @@ fun MemoryCardScreen(onBack: () -> Unit, game: GameInfo? = null, viewModel: Memo
     }
     LaunchedEffect(Unit) { viewModel.refresh() }
 
-    ArmsBackdrop {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(horizontal = 8.dp),
+    // Which slot's card the screen shows the saves of (owner's design: the drawer is the selector).
+    var selSlot by remember { mutableIntStateOf(0) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var cardsOpen by remember { mutableStateOf(false) }
+    // With a game in context the slots are that game's (per-game cards), as the slot buttons were.
+    val slotCard: (Int) -> MemoryCardItem? = { n ->
+        if (serial != null) viewModel.perGameCard(serial, n)?.let { name -> state.cards.firstOrNull { it.file.name.equals(name, true) } }
+            ?: state.cards.firstOrNull { if (n == 1) it.slot1 else it.slot2 }
+        else state.cards.firstOrNull { if (n == 1) it.slot1 else it.slot2 }
+    }
+    val card1 = slotCard(1)
+    val card2 = slotCard(2)
+    val selected = if (selSlot == 0) card1 else card2
+
+    androidx.compose.foundation.layout.Box(
+        Modifier.fillMaxSize().background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to androidx.compose.ui.graphics.Color(0xFF163A7A),
+                0.40f to androidx.compose.ui.graphics.Color(0xFF0C1E44),
+                1f to McNight,
+            ),
+        ),
+    ) {
+        Column(
+            Modifier.fillMaxSize()
+                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)
+                .padding(horizontal = 16.dp),
         ) {
-            item {
-                ArmsTopBar(
-                    title = str("memcard.title"),
-                    leading = { RoundAction("←", str("action.back"), onBack) },
-                    actions = {
-                        RoundAction("＋", str("memcard.newCard"), { createDialog = true })
-                        RoundAction("⇩", str("action.import"), { importer.launch(arrayOf("application/octet-stream", "*/*")) })
-                        RoundAction("▣", str("memcard.importFolder"), { folderImporter.launch(null) })
-                        RoundAction("↻", str("games.card.refresh"), viewModel::refresh)
-                    },
-                    horizontalPadding = 0.dp,
-                )
+            // Back and the title on one line (owner's layout), the tools behind "⋯".
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                RoundAction("←", str("action.back"), onBack)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("NEXUS2", fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold, color = McBlue)
+                    Text(str("memcard.title"), fontSize = 26.sp, fontWeight = FontWeight.Light, color = McInk, maxLines = 1)
+                }
+                RoundAction("⋯", str("games.toolbar.more"), { menuOpen = true })
             }
-            if (state.cards.isEmpty()) {
-                item { EmptyState(str("memcard.empty"), str("memcard.size.hint"), str("memcard.create"), { createDialog = true }, Modifier.fillMaxWidth().height(280.dp).controllerFocusable("memcard.empty.create", onConfirm = { createDialog = true })) }
-            } else {
-                items(state.cards, key = { it.file.absolutePath }) { item ->
-                    // Scope-aware: with a game in context the slot buttons write a PER-GAME
-                    // override; from the library they set the global default. Previously BOTH
-                    // slot buttons were always global and the separate "This game" button was
-                    // hardcoded to slot 1 — so "MC2 in slot 2 for this game" was impossible to
-                    // express, and every game just kept whatever card was assigned globally last.
-                    val gameSlot1 = serial?.let { viewModel.perGameCard(it, 1) }
-                    val gameSlot2 = serial?.let { viewModel.perGameCard(it, 2) }
-                    MemoryCardRow(
-                        item = item,
-                        perGame = serial != null,
-                        slot1Active = if (serial != null) gameSlot1.equals(item.file.name, true) else item.slot1,
-                        slot2Active = if (serial != null) gameSlot2.equals(item.file.name, true) else item.slot2,
-                        onSlot1 = { if (serial != null) viewModel.assignToGame(serial, 1, item) else viewModel.assign(1, item) },
-                        onSlot2 = { if (serial != null) viewModel.assignToGame(serial, 2, item) else viewModel.assign(2, item) },
-                        onClearSlot1 = serial?.let { s -> { viewModel.clearGameCard(s, 1) } },
-                        onClearSlot2 = serial?.let { s -> { viewModel.clearGameCard(s, 2) } },
-                        onExport = item.takeIf { !it.file.isDirectory }?.let { card -> { exportPending = card; exporter.launch(card.file.name) } },
-                        onBackups = { backupsTarget = item },
-                        onDelete = { deleteTarget = item },
-                    )
+            Spacer(Modifier.height(14.dp))
+            com.armsx2.ui.nexus.MemoryCardDock(
+                label = str("memcard.selected"),
+                value = selected?.file?.name ?: str("memcard.emptySlot"),
+                slots = listOf(card1, card2).map { c ->
+                    com.armsx2.ui.nexus.DockSlot(c != null, c?.let { com.armsx2.ui.nexus.memoryCardCapacity(it.file) })
+                },
+                selected = selSlot,
+                leds = com.armsx2.ui.nexus.DockLeds.Selected,
+                onSlot = { selSlot = it },
+                onClick = { cardsOpen = true },
+                modifier = Modifier.fillMaxWidth().height(96.dp)
+                    .controllerFocusable("memcard.dock", onConfirm = { selSlot = 1 - selSlot }),
+            )
+            Spacer(Modifier.height(16.dp))
+            CardSaves(selected, Modifier.weight(1f).fillMaxWidth(), onPickCard = { cardsOpen = true })
+        }
+    }
+
+    if (menuOpen) {
+        com.armsx2.ui.common.PadModal(key = "memcard-menu", onDismiss = { menuOpen = false }, initialFocusId = "memcard.menu.new") {
+            McSheet {
+                McMenuRow("memcard.menu.new", "＋", str("memcard.newCard").trimStart('+', ' ')) { menuOpen = false; createDialog = true }
+                McMenuRow("memcard.menu.file", "⇩", str("memcard.importFile")) { menuOpen = false; importer.launch(arrayOf("application/octet-stream", "*/*")) }
+                McMenuRow("memcard.menu.folder", "▣", str("memcard.importFolder")) { menuOpen = false; folderImporter.launch(null) }
+                McMenuRow("memcard.menu.refresh", "↻", str("games.card.refresh")) { menuOpen = false; viewModel.refresh() }
+                McMenuRow("memcard.menu.all", "☰", str("memcard.allCards")) { menuOpen = false; cardsOpen = true }
+            }
+        }
+    }
+    if (cardsOpen) {
+        // Every card, with everything the old list had: slot 1/2 (per game with a game in context),
+        // use global, export, backups, delete.
+        com.armsx2.ui.common.PadModal(key = "memcard-cards", onDismiss = { cardsOpen = false }) {
+            McSheet(Modifier.heightIn(max = 560.dp)) {
+                Text(str("memcard.allCards"), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = McInk,
+                    modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
+                if (state.cards.isEmpty()) {
+                    EmptyState(str("memcard.empty"), str("memcard.size.hint"), str("memcard.create"), { cardsOpen = false; createDialog = true },
+                        Modifier.fillMaxWidth().height(240.dp).controllerFocusable("memcard.empty.create", onConfirm = { cardsOpen = false; createDialog = true }))
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(state.cards, key = { it.file.absolutePath }) { item ->
+                            val gameSlot1 = serial?.let { viewModel.perGameCard(it, 1) }
+                            val gameSlot2 = serial?.let { viewModel.perGameCard(it, 2) }
+                            MemoryCardRow(
+                                item = item,
+                                perGame = serial != null,
+                                slot1Active = if (serial != null) gameSlot1.equals(item.file.name, true) else item.slot1,
+                                slot2Active = if (serial != null) gameSlot2.equals(item.file.name, true) else item.slot2,
+                                onSlot1 = { if (serial != null) viewModel.assignToGame(serial, 1, item) else viewModel.assign(1, item) },
+                                onSlot2 = { if (serial != null) viewModel.assignToGame(serial, 2, item) else viewModel.assign(2, item) },
+                                onClearSlot1 = serial?.let { s -> { viewModel.clearGameCard(s, 1) } },
+                                onClearSlot2 = serial?.let { s -> { viewModel.clearGameCard(s, 2) } },
+                                onExport = item.takeIf { !it.file.isDirectory }?.let { card -> { exportPending = card; exporter.launch(card.file.name) } },
+                                onBackups = { backupsTarget = item },
+                                onDelete = { deleteTarget = item },
+                            )
+                        }
+                    }
                 }
             }
-            item { Spacer(Modifier.height(12.dp)) }
         }
     }
 
@@ -409,3 +472,184 @@ private fun CreateCardDialog(onDismiss: () -> Unit, onCreate: (String, Int, Int)
 }
 
 private fun humanSize(bytes: Long): String = if (bytes >= 1024L * 1024L) "%.1f MB".format(bytes / (1024f * 1024f)) else "${bytes / 1024L} KB"
+
+private val McNight = androidx.compose.ui.graphics.Color(0xFF050B1C)
+private val McBlue = androidx.compose.ui.graphics.Color(0xFF8CC0FF)
+private val McInk = androidx.compose.ui.graphics.Color(0xFFEAF2FF)
+private val McInk2 = androidx.compose.ui.graphics.Color(0xFFA9BBDA)
+
+@Composable
+private fun McSheet(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        modifier.padding(20.dp).widthIn(max = 480.dp)
+            .clip(shape)
+            .background(androidx.compose.ui.graphics.Color(0xF20C1730))
+            .border(1.dp, McBlue.copy(alpha = 0.27f), shape)
+            .padding(12.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun McMenuRow(id: String, glyph: String, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.widthIn(min = 220.dp).clip(RoundedCornerShape(12.dp))
+            .controllerFocusable(id, RoundedCornerShape(12.dp), onConfirm = onClick)
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(glyph, color = McBlue, fontSize = 15.sp, modifier = Modifier.width(24.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = McInk, fontSize = 15.sp)
+    }
+}
+
+/** One save inside a card, as the card's directory lists it. */
+private class CardSave(val folder: String, val title: String, val serial: String?, val modified: Long)
+
+/**
+ * The saves inside the selected card (owner's design: big, two a row): each with its real PS2 save
+ * icon (drawn from the card's icon.sys / icon file), the title the game wrote, and when it was saved —
+ * then the save states labelled with this card, if any. Reads the card off the main thread.
+ */
+@Composable
+private fun CardSaves(card: MemoryCardItem?, modifier: Modifier, onPickCard: () -> Unit) {
+    val file = card?.file
+    val saves by androidx.compose.runtime.produceState<List<CardSave>?>(null, file?.absolutePath, file?.lastModified()) {
+        value = if (file == null) emptyList() else withContext(Dispatchers.IO) {
+            runCatching {
+                com.armsx2.memcard.Ps2MemoryCard.open(file)?.use { c ->
+                    c.saves().mapNotNull { save ->
+                        val sys = com.armsx2.memcard.Ps2IconSys.parse(save.read("icon.sys")) ?: return@mapNotNull null
+                        CardSave(save.folder, sys.title.ifBlank { save.folder }, save.serial, save.modifiedMillis)
+                    }.sortedByDescending { it.modified }
+                }.orEmpty()
+            }.getOrDefault(emptyList())
+        }
+    }
+    val states by androidx.compose.runtime.produceState(emptyList<java.io.File>(), file?.name) {
+        value = file?.let { f -> withContext(Dispatchers.IO) { runCatching { com.armsx2.ui.saves.SaveStateCards.forCard(f.name) }.getOrDefault(emptyList()) } }.orEmpty()
+    }
+    Column(modifier) {
+        Text(
+            (file?.let { str("memcard.savesIn").format(it.name) } ?: str("memcard.emptySlot")).uppercase(),
+            fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold, color = McBlue, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, bottom = 10.dp),
+        )
+        val list = saves
+        when {
+            file == null -> McEmpty(str("memcard.emptySlot.body"), str("memcard.allCards"), onPickCard)
+            list == null -> McEmpty(str("memcard.viewer.loading"), null, null)
+            list.isEmpty() && states.isEmpty() -> McEmpty(str("memcard.noSaves"), null, null)
+            else -> androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(list.size, key = { "save:" + list[it].folder }) { i -> SaveTile(file, list[i]) }
+                if (states.isNotEmpty()) {
+                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                        Text(str("memcard.states").uppercase(), fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold,
+                            color = McBlue, modifier = Modifier.padding(start = 4.dp, top = 10.dp))
+                    }
+                    items(states.size, key = { "state:" + states[it].absolutePath }) { i -> StateTile(states[i]) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun McEmpty(text: String, action: String?, onAction: (() -> Unit)?) {
+    Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text, color = McInk2, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (action != null && onAction != null) {
+            Spacer(Modifier.height(14.dp))
+            Text(action, color = McNight, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(McBlue)
+                    .controllerFocusable("memcard.pickCard", RoundedCornerShape(50), onConfirm = onAction)
+                    .clickable { onAction() }.padding(horizontal = 18.dp, vertical = 10.dp))
+        }
+    }
+}
+
+private val iconCache = object : LinkedHashMap<String, android.graphics.Bitmap>(32, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, android.graphics.Bitmap>?) = size > 40
+}
+
+private fun dateText(ms: Long): String =
+    runCatching { java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms)) }.getOrDefault("")
+
+@Composable
+private fun SaveTile(card: java.io.File, save: CardSave) {
+    val key = card.absolutePath + "|" + save.folder + "|" + save.modified
+    val icon by androidx.compose.runtime.produceState(synchronized(iconCache) { iconCache[key] }, key) {
+        if (value != null) return@produceState
+        value = withContext(Dispatchers.Default) {
+            runCatching {
+                com.armsx2.memcard.Ps2MemoryCard.open(card)?.use { c ->
+                    val s = c.saves().firstOrNull { it.folder == save.folder } ?: return@use null
+                    val sys = com.armsx2.memcard.Ps2IconSys.parse(s.read("icon.sys")) ?: return@use null
+                    val ic = com.armsx2.memcard.Ps2Icon.parse(s.read(sys.iconNormal)) ?: return@use null
+                    val px = com.armsx2.memcard.Ps2IconRenderer.render(ic, sys, 192, 192, com.armsx2.memcard.Ps2IconRenderer.Options(background = false))
+                    android.graphics.Bitmap.createBitmap(px, 192, 192, android.graphics.Bitmap.Config.ARGB_8888)
+                }
+            }.getOrNull()?.also { b -> synchronized(iconCache) { iconCache[key] = b } }
+        }
+    }
+    val shape = RoundedCornerShape(18.dp)
+    Column(
+        Modifier.clip(shape)
+            .background(androidx.compose.ui.graphics.Color(0xFF0C1730))
+            .border(1.dp, McBlue.copy(alpha = 0.25f), shape),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxWidth().aspectRatio(1.15f).background(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    listOf(androidx.compose.ui.graphics.Color(0xFF2F6FD6).copy(alpha = 0.55f), androidx.compose.ui.graphics.Color(0xFF0C1730)),
+                ),
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            icon?.let {
+                androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxSize().padding(8.dp),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+            }
+            Text("SAVE", fontSize = 9.sp, letterSpacing = 2.sp, color = McBlue,
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(50))
+                    .background(McNight.copy(alpha = 0.7f)).padding(horizontal = 7.dp, vertical = 3.dp))
+        }
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Text(save.title.replace('\n', ' '), color = McInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (save.modified > 0) Text(str("memcard.savedAt").format(dateText(save.modified)), color = McInk2, fontSize = 11.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun StateTile(file: java.io.File) {
+    val image by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, file.absolutePath) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = kr.co.iefriends.pcsx2.NativeApp.getSaveStateImage(file.absolutePath) ?: return@runCatching null
+                if (bytes.isEmpty()) null else android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            }.getOrNull()
+        }
+    }
+    val shape = RoundedCornerShape(18.dp)
+    Column(Modifier.clip(shape).background(androidx.compose.ui.graphics.Color(0xFF0C1730)).border(1.dp, McBlue.copy(alpha = 0.25f), shape)) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().aspectRatio(1.6f).background(McNight)) {
+            image?.let {
+                androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            }
+        }
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Text(file.name.substringBefore(" ("), color = McInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(str("memcard.savedAt").format(dateText(file.lastModified())), color = McInk2, fontSize = 11.sp, maxLines = 1)
+        }
+    }
+}

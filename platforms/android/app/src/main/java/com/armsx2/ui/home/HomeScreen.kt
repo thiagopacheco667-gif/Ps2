@@ -454,6 +454,50 @@ fun HomeScreen(
             LaunchedEffect(toolbarBottom) { HomeInputController.setToolbarAtBottom(toolbarBottom) }
             val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
             val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val libraryOverflow: @Composable (androidx.compose.ui.geometry.Offset) -> Unit = { overflowAnchor ->
+                            LibraryOverflowMenu(
+                                expanded = overflowMenu,
+                                selectedSort = state.sort,
+                                use3dCovers = CoverArtStyle.use3d.value,
+                                showGridNames = GridLabels.show.value,
+                                customNames = com.armsx2.CustomNames.enabled.value,
+                                englishTitles = EnglishTitles.enabled.value,
+                                showHidden = com.armsx2.HiddenGames.showHidden.value,
+                                arcadeOnly = com.armsx2.ArcadeOnly.enabled.value,
+                                favoritesOnly = state.favoritesOnly,
+                                duplicatesOnly = state.duplicatesOnly,
+                                duplicateCount = state.duplicateCount,
+                                onToggleFavoritesOnly = { viewModel.setFavoritesOnly(!viewModel.state.value.favoritesOnly) },
+                                onToggleDuplicatesOnly = { viewModel.setDuplicatesOnly(!viewModel.state.value.duplicatesOnly) },
+                                hasCustomBackground = LibraryBackground.uri.value != null,
+                                onDismiss = { overflowMenu = false },
+                                onOpenNavigation = onOpenMenu,
+                                onSort = viewModel::setSort,
+                                onToggleCoverStyle = { CoverArtStyle.set(!CoverArtStyle.use3d.value) },
+                                onToggleGridNames = { GridLabels.set(!GridLabels.show.value) },
+                                onToggleCustomNames = { com.armsx2.CustomNames.set(!com.armsx2.CustomNames.enabled.value) },
+                                onToggleEnglishTitles = { EnglishTitles.set(!EnglishTitles.enabled.value) },
+                                onToggleShowHidden = { viewModel.setShowHidden(!com.armsx2.HiddenGames.showHidden.value) },
+                                onToggleArcadeOnly = { viewModel.setArcadeOnly(!com.armsx2.ArcadeOnly.enabled.value) },
+                                onChooseBackground = { backgroundPicker.launch(arrayOf("image/*")) },
+                                onClearBackground = LibraryBackground::clear,
+                                onExitApp = { showExitConfirm = true },
+                                anchor = overflowAnchor,
+                            )
+                            if (showExitConfirm) {
+                                com.armsx2.ui.common.ConfirmOverlay(
+                                    title = str("games.exit.title"),
+                                    message = str("games.exit.message"),
+                                    confirmLabel = str("games.toolbar.exit"),
+                                    idPrefix = "library-exit",
+                                    onConfirm = {
+                                        showExitConfirm = false
+                                        MainActivityRuntime.exitApp()
+                                    },
+                                    onDismiss = { showExitConfirm = false },
+                                )
+                            }
+            }
             val libraryToolbar: @Composable (Boolean) -> Unit = { bottomEdge ->
                 // Register the toolbar button actions (left→right order) so the
                 // controller's toolbar zone can fire them, and read the highlight
@@ -502,50 +546,7 @@ fun HomeScreen(
                     onOverflow = { overflowMenu = true },
                     onOpenNavigation = onOpenMenu,
                     bottomEdge = bottomEdge,
-                    overflow = { overflowAnchor ->
-                            LibraryOverflowMenu(
-                                expanded = overflowMenu,
-                                selectedSort = state.sort,
-                                use3dCovers = CoverArtStyle.use3d.value,
-                                showGridNames = GridLabels.show.value,
-                                customNames = com.armsx2.CustomNames.enabled.value,
-                                englishTitles = EnglishTitles.enabled.value,
-                                showHidden = com.armsx2.HiddenGames.showHidden.value,
-                                arcadeOnly = com.armsx2.ArcadeOnly.enabled.value,
-                                favoritesOnly = state.favoritesOnly,
-                                duplicatesOnly = state.duplicatesOnly,
-                                duplicateCount = state.duplicateCount,
-                                onToggleFavoritesOnly = { viewModel.setFavoritesOnly(!viewModel.state.value.favoritesOnly) },
-                                onToggleDuplicatesOnly = { viewModel.setDuplicatesOnly(!viewModel.state.value.duplicatesOnly) },
-                                hasCustomBackground = LibraryBackground.uri.value != null,
-                                onDismiss = { overflowMenu = false },
-                                onOpenNavigation = onOpenMenu,
-                                onSort = viewModel::setSort,
-                                onToggleCoverStyle = { CoverArtStyle.set(!CoverArtStyle.use3d.value) },
-                                onToggleGridNames = { GridLabels.set(!GridLabels.show.value) },
-                                onToggleCustomNames = { com.armsx2.CustomNames.set(!com.armsx2.CustomNames.enabled.value) },
-                                onToggleEnglishTitles = { EnglishTitles.set(!EnglishTitles.enabled.value) },
-                                onToggleShowHidden = { viewModel.setShowHidden(!com.armsx2.HiddenGames.showHidden.value) },
-                                onToggleArcadeOnly = { viewModel.setArcadeOnly(!com.armsx2.ArcadeOnly.enabled.value) },
-                                onChooseBackground = { backgroundPicker.launch(arrayOf("image/*")) },
-                                onClearBackground = LibraryBackground::clear,
-                                onExitApp = { showExitConfirm = true },
-                                anchor = overflowAnchor,
-                            )
-                            if (showExitConfirm) {
-                                com.armsx2.ui.common.ConfirmOverlay(
-                                    title = str("games.exit.title"),
-                                    message = str("games.exit.message"),
-                                    confirmLabel = str("games.toolbar.exit"),
-                                    idPrefix = "library-exit",
-                                    onConfirm = {
-                                        showExitConfirm = false
-                                        MainActivityRuntime.exitApp()
-                                    },
-                                    onDismiss = { showExitConfirm = false },
-                                )
-                            }
-                    },
+                    overflow = libraryOverflow,
                 )
             }
             // Showcase: a console screen, not a page. Toolbar, memory card, presentation and info bar
@@ -557,7 +558,7 @@ fun HomeScreen(
                 // that fades into the night blue; it changes smoothly as another game is picked.
                 val picked = state.visibleGames.getOrNull(state.selectedIndex.coerceIn(0, state.visibleGames.lastIndex))
                 val tone by androidx.compose.animation.animateColorAsState(
-                    rememberCoverColour(picked) ?: Color(0xFF285096),
+                    androidx.compose.ui.graphics.lerp(rememberCoverColour(picked) ?: Color(0xFF285096), Color.Black, 0.38f),
                     androidx.compose.animation.core.tween(600), label = "showcase-tone",
                 )
                 Box(
@@ -566,28 +567,46 @@ fun HomeScreen(
                         // night blue at the bottom.
                         Brush.verticalGradient(
                             0f to tone,
-                            0.45f to tone.copy(alpha = 0.33f),
-                            1f to Color(0xFF050B1C),
+                            0.30f to tone,
+                            0.75f to Color(0xFF050B1C),
                         ),
                     ),
                 )
+                // The library's tools, small, in the collection's title row (owner's design: no top
+                // toolbar). Same actions, same order for the pad's toolbar zone.
+                val showcaseTools: @Composable () -> Unit = {
+                    HomeInputController.setToolbarActions(
+                        listOf(
+                            { viewModel.refresh(chime = true) },
+                            { viewModel.toggleLayout() },
+                            { overflowMenu = true },
+                            onOpenMenu,
+                        ),
+                    )
+                    val tb = HomeInputController.zone.value == HomeZone.Toolbar && com.armsx2.ui.common.PadInput.active.value
+                    val tbi = HomeInputController.toolbarIndex.intValue
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        NexusToolButton(R.drawable.ic_nx_refresh, str("games.card.refresh"), tb && tbi == 0) { viewModel.refresh(chime = true) }
+                        NexusToolButton(R.drawable.ic_nx_games, str("nexus.lib.layout"), tb && tbi == 1) { viewModel.toggleLayout() }
+                        var anchor by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+                        Box(
+                            Modifier.onGloballyPositioned {
+                                val p = it.positionInRoot()
+                                anchor = androidx.compose.ui.geometry.Offset(p.x, p.y + it.size.height)
+                            },
+                        ) {
+                            NexusToolButton(R.drawable.ic_nx_more, str("games.toolbar.more"), overflowMenu || (tb && tbi == 2)) { overflowMenu = true }
+                            libraryOverflow(anchor)
+                        }
+                    }
+                }
                 Column(
                     Modifier.fillMaxSize().padding(
-                        start = 8.dp + cutout.calculateStartPadding(ld),
-                        end = 8.dp + cutout.calculateEndPadding(ld),
-                        top = if (toolbarBottom) statusBarTop + 8.dp else 0.dp,
-                        bottom = if (toolbarBottom) navBarBottom + 72.dp else 8.dp,
+                        start = cutout.calculateStartPadding(ld),
+                        end = cutout.calculateEndPadding(ld),
+                        bottom = if (toolbarBottom) navBarBottom + 64.dp else 0.dp,
                     ),
                 ) {
-                    if (!toolbarBottom) libraryToolbar(false)
-                    if (showSearch && toolbarBottom) {
-                        NexusSearchBar(
-                            value = state.query,
-                            placeholder = searchPlaceholder,
-                            focused = HomeInputController.zone.value == HomeZone.Search && com.armsx2.ui.common.PadInput.active.value,
-                            onClick = { LibraryKeyboard.open(viewModel.state.value.query, viewModel::setQuery, searchPlaceholder) },
-                        )
-                    }
                     LibraryShowcase(
                         games = state.visibleGames,
                         selectedIndex = state.selectedIndex,
@@ -596,6 +615,7 @@ fun HomeScreen(
                         onPlay = { viewModel.launch(it) },
                         onDetails = { menuGame = it },
                         filters = {},
+                        tools = showcaseTools,
                         modifier = Modifier.weight(1f),
                     )
                 }
