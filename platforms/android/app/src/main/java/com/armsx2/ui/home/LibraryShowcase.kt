@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
@@ -237,20 +238,20 @@ private fun Collection(
     tools: @Composable () -> Unit,
     modifier: Modifier,
 ) {
-    val shape = RoundedCornerShape(22.dp)
+    // One body with the screen (owner's request, 11/12): no panel round the collection, it sits on
+    // the same background and fades at its edges.
     Column(
         modifier
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = 0.10f),
-                    0.4f to Color.White.copy(alpha = 0.035f),
-                    1f to Navy.copy(alpha = 0.45f),
-                ),
-            )
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Blue.copy(alpha = 0.12f))), shape),
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The collection's title on a strip of frosted glass (owner's request, 11/12), the covers below
+        // on the screen itself.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp).clip(RoundedCornerShape(16.dp))
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.035f))))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Blue.copy(alpha = 0.10f))), RoundedCornerShape(16.dp))
+                .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(str("nexus.showcase.collection"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Ink, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (filter != null) {
@@ -393,7 +394,7 @@ private fun ShowcaseHero(
         val headerH = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 60.dp
         // The art and its tint, faded out towards the bottom as one layer.
         Box(
-            Modifier.fillMaxSize().padding(top = headerH)
+            Modifier.fillMaxSize()
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
@@ -458,19 +459,34 @@ private fun ShowcaseHero(
                     Brush.horizontalGradient(0f to tone, if (wide) 0.6f to Color.Transparent else 0.45f to Color.Transparent),
                 ),
             )
+            // Frosted glass over the art for the header (owner's request): the same picture, blurred,
+            // shown only in the header's band, under a light glass tint — it moves with the art.
+            val headerPx = with(androidx.compose.ui.platform.LocalDensity.current) { headerH.toPx() }
+            val glassModel: Any? = snapUrl ?: cover?.takeIf { !coverFailed } ?: urls.getOrNull(tryIndex)
+            if (glassModel != null) Box(
+                Modifier.fillMaxSize()
+                    // No edge (owner's request): the blur fades out down the header into the sharp art.
+                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            Brush.verticalGradient(0f to Color.Black, (headerPx * 0.55f) / size.height to Color.Black,
+                                (headerPx * 1.35f) / size.height to Color.Transparent),
+                            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                        )
+                    }
+                    .blur(22.dp),
+            ) {
+                coil.compose.AsyncImage(model = glassModel, contentDescription = null, contentScale = ContentScale.Crop,
+                    alignment = androidx.compose.ui.BiasAlignment(0f, -0.2f), modifier = kbModifier)
+            }
         }
-        // The header (owner's choice C, "stylish, following the screen, nothing harsh"): a band in the
-        // game's own colour, deep at the top and softening at its foot, with a fine light line and a
-        // soft shadow that melts into the art below.
+        // A soft glass tint that melts into the art — no line, no shadow, no edge to the phone's top.
         Box(
-            Modifier.fillMaxWidth().height(headerH).background(
-                Brush.verticalGradient(0f to androidx.compose.ui.graphics.lerp(tone, Night, 0.55f), 1f to androidx.compose.ui.graphics.lerp(tone, Night, 0.25f).copy(alpha = 0.92f)),
+            Modifier.fillMaxWidth().height(headerH * 1.4f).background(
+                Brush.verticalGradient(0f to Night.copy(alpha = 0.40f), 0.45f to Night.copy(alpha = 0.18f), 1f to Color.Transparent),
             ),
         )
-        Box(Modifier.padding(top = headerH).fillMaxWidth().height(1.dp).background(
-            Brush.horizontalGradient(0f to Color.Transparent, 0.5f to Blue.copy(alpha = 0.35f), 1f to Color.Transparent)))
-        Box(Modifier.padding(top = headerH).fillMaxWidth().height(22.dp).background(
-            Brush.verticalGradient(listOf(Night.copy(alpha = 0.45f), Color.Transparent))))
         Row(
             Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)

@@ -650,20 +650,6 @@ private fun dateText(ms: Long): String =
 @Composable
 private fun SaveTile(card: java.io.File, save: CardSave, onOpen: () -> Unit) {
     val key = card.absolutePath + "|" + save.folder + "|" + save.modified
-    val icon by androidx.compose.runtime.produceState(synchronized(iconCache) { iconCache[key] }, key) {
-        if (value != null) return@produceState
-        value = withContext(Dispatchers.Default) {
-            runCatching {
-                com.armsx2.memcard.Ps2MemoryCard.open(card)?.use { c ->
-                    val s = c.saves().firstOrNull { it.folder == save.folder } ?: return@use null
-                    val sys = com.armsx2.memcard.Ps2IconSys.parse(s.read("icon.sys")) ?: return@use null
-                    val ic = com.armsx2.memcard.Ps2Icon.parse(s.read(sys.iconNormal)) ?: return@use null
-                    val px = com.armsx2.memcard.Ps2IconRenderer.render(ic, sys, 192, 192, com.armsx2.memcard.Ps2IconRenderer.Options(background = false))
-                    android.graphics.Bitmap.createBitmap(px, 192, 192, android.graphics.Bitmap.Config.ARGB_8888)
-                }
-            }.getOrNull()?.also { b -> synchronized(iconCache) { iconCache[key] = b } }
-        }
-    }
     val shape = RoundedCornerShape(18.dp)
     Column(
         Modifier.clip(shape)
@@ -680,10 +666,15 @@ private fun SaveTile(card: java.io.File, save: CardSave, onOpen: () -> Unit) {
             ),
             contentAlignment = Alignment.Center,
         ) {
-            icon?.let {
-                androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxSize().padding(8.dp),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-            }
+            // The save's icon, animated as the PS2 shows it (the app's own icon player, GPU when it can).
+            com.armsx2.ui.home.AnimatedPs2Icon(
+                key = key,
+                load = { withContext(Dispatchers.IO) { com.armsx2.memcard.MemcardCovers.loadForViewer(com.armsx2.memcard.MemcardCovers.SaveRef(card, save.folder, save.title, save.serial, save.modified)) } },
+                options = com.armsx2.memcard.Ps2IconRenderer.Options(background = false),
+                aspect = 1f,
+                maxWidth = 256,
+                modifier = Modifier.fillMaxSize().padding(8.dp),
+            )
             Text(str("memcard.badge.icon"), fontSize = 9.sp, letterSpacing = 2.sp, color = McBlue,
                 modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(50))
                     .background(McNight.copy(alpha = 0.7f)).padding(horizontal = 7.dp, vertical = 3.dp))
@@ -754,10 +745,14 @@ private fun SaveIconModal(card: java.io.File, save: CardSave, onDismiss: () -> U
                     .background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(androidx.compose.ui.graphics.Color(0xFF2F6FD6).copy(alpha = 0.5f), androidx.compose.ui.graphics.Color.Transparent))),
                 contentAlignment = Alignment.Center,
             ) {
-                icon?.let {
-                    androidx.compose.foundation.Image(it.asImageBitmap(), null,
-                        Modifier.fillMaxSize().graphicsLayer { rotationY = turn; cameraDistance = 12f * density })
-                }
+                com.armsx2.ui.home.AnimatedPs2Icon(
+                    key = "modal:" + card.absolutePath + save.folder,
+                    load = { withContext(Dispatchers.IO) { com.armsx2.memcard.MemcardCovers.loadForViewer(com.armsx2.memcard.MemcardCovers.SaveRef(card, save.folder, save.title, save.serial, save.modified)) } },
+                    options = com.armsx2.memcard.Ps2IconRenderer.Options(background = false),
+                    aspect = 1f,
+                    maxWidth = 512,
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
             Text(save.title.replace('\n', ' '), color = McInk, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp))

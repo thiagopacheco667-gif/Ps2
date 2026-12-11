@@ -1,5 +1,7 @@
 package com.armsx2.ui.home
 
+import androidx.compose.ui.zIndex
+
 import androidx.compose.ui.graphics.drawscope.rotate
 
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -500,7 +502,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
         onCentre(games.getOrNull(centre))
     }
     val goTo: (Int) -> Unit = { i ->
-        scope.launch { pos.animateTo(i.coerceIn(0, count - 1).toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 220f)) }
+        scope.launch { pos.animateTo(i.coerceIn(0, count - 1).toFloat(), androidx.compose.animation.core.tween(600, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
     }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 44.dp else 30.dp
@@ -521,51 +523,37 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                extras.forEachIndexed { j, g ->
-                    val k = count + j - pos.value
-                    if (k <= 3.8f) Box(
-                        Modifier.width(itemW).aspectRatio(0.7f)
-                            .graphicsLayer {
-                                val back = k.coerceAtLeast(0f)
-                                translationX = back * size.width * 0.30f
-                                translationY = -back * size.height * 0.08f
-                                val sc = 1f - back * 0.13f
-                                scaleX = sc; scaleY = sc
-                                rotationY = -14f
-                                cameraDistance = 14f * density
-                                alpha = (1f - back * 0.20f).coerceIn(0f, 0.8f)
-                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                            }
-                            .clip(RoundedCornerShape(14.dp))
-                            .blur(5.dp),
-                    ) {
-                        GameCoverArt(g, Modifier.fillMaxSize(), whole = true)
-                        Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = 0.5f)))
-                    }
-                }
-                // Back to front, so the front card is drawn last.
-                for (i in (count - 1) downTo 0) {
+                // Orbital 2D (owner's spec, 11/12): every cover rides an imaginary ellipse round the
+                // centre — flat and front-on always (no 3D tilt), only moved, scaled, faded and, far
+                // away, softly blurred. Previous covers sit to the left, next ones to the right; the
+                // front one is the largest. The extra covers past "Ver todos" ride the same ellipse,
+                // blurred so they read as "more games", not which.
+                val total = count + extras.size
+                for (i in 0 until total) {
                     val k = i - pos.value
-                    if (k < -1.2f || k > 3.6f) continue
+                    if (k < -3.2f || k > 3.2f) continue
                     val shape = RoundedCornerShape(14.dp)
                     val isAll = i == games.size
+                    val isExtra = i >= count
+                    val theta = k * 0.62f
+                    val front = (kotlin.math.cos(theta) + 1f) / 2f
+                    val far = kotlin.math.abs(k)
                     Box(
-                        Modifier.width(itemW).aspectRatio(0.7f)
+                        Modifier.zIndex(front * 10f).width(itemW).aspectRatio(0.7f)
                             .graphicsLayer {
-                                val back = k.coerceAtLeast(0f)
-                                val gone = (-k).coerceIn(0f, 1f)
-                                translationX = back * size.width * 0.30f - gone * size.width * 1.15f
-                                translationY = -back * size.height * 0.08f
-                                val sc = 1f - back * 0.13f + gone * 0.08f
+                                translationX = kotlin.math.sin(theta) * widthPx * 0.40f
+                                translationY = -(1f - kotlin.math.cos(theta)) * size.height * 0.30f
+                                val sc = 0.52f + 0.48f * front * front
                                 scaleX = sc; scaleY = sc
-                                rotationY = -14f * back.coerceAtMost(1f) + 24f * gone
-                                cameraDistance = 14f * density
-                                alpha = (1f - back * 0.22f).coerceIn(0f, 1f) * (1f - gone)
-                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                                alpha = (if (far > 2.2f) (3.2f - far) else 1f).coerceIn(0f, 1f) * (if (isExtra) 0.8f else 1f)
+                                shadowElevation = 14f * density * front
+                                this.shape = shape
+                                clip = true
                             }
+                            .then(if (isExtra) Modifier.blur(5.dp) else if (far >= 1.6f) Modifier.blur(1.5.dp) else Modifier)
                             .padFocusRing(shape)
                             .clip(shape)
-                            .clickable {
+                            .clickable(enabled = !isExtra) {
                                 if (i != centre) goTo(i)
                                 else if (isAll) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.selectTab(com.armsx2.navigation.MainTab.Library) }
                                 else { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.openFrom(AppRoute.GameDetail(games[i])) }
@@ -601,10 +589,10 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                 Text(str("nexus.home.library.count").replace("{n}", all.size.toString()), fontSize = 11.sp, color = Color(0xFFA9BBDA))
                             }
                         } else {
-                            GameCoverArt(games[i], Modifier.fillMaxSize(), whole = true)
+                            GameCoverArt(if (isExtra) extras[i - count] else games[i], Modifier.fillMaxSize(), whole = true)
                         }
-                        // The ones behind sink into the dark.
-                        val dim = (k.coerceAtLeast(0f) * 0.22f).coerceAtMost(0.7f)
+                        // The ones further round the orbit sink into the dark.
+                        val dim = ((1f - front) * 0.75f + if (isExtra) 0.3f else 0f).coerceAtMost(0.8f)
                         if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = dim)))
                     }
                 }
