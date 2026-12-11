@@ -62,9 +62,6 @@ jobs:
           key: ccache-arm64-${{ github.run_id }}
           restore-keys: ccache-arm64-
 
-      - name: Gradle cache
-        uses: gradle/actions/setup-gradle@v4
-
       - name: Build release APK
         # Nexus2: versionCode rises with every build (above upstream's 1088), so each APK is a
         # newer version of the previous one and installs as an update.
