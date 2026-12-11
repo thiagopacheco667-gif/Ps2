@@ -340,29 +340,36 @@ private fun ShowcaseHero(game: GameInfo, wide: Boolean, onOpen: (GameInfo) -> Un
             // The whole card opens the game's page (Play lives there): no button on the art.
             .clickable { onOpen(game) },
     ) {
-        if (!artShown) {
-            // Until (or unless) the art arrives: the cover, blurred, as light.
+        // The game's illustration, large (owner's reference: key art behind the title). Of the art the
+        // app has, the cover's illustration is the real one, so it is shown big and sharp, cropped to its
+        // middle and a little enlarged: the "PlayStation 2" band at the top and the rating and publisher
+        // marks at the corners fall outside the card. The title screen (GameArt) only stands in for a game
+        // with no cover, since it carries "Press Start" and copyright lines.
+        var coverFailed by remember(cover) { mutableStateOf(cover == null) }
+        if (!coverFailed) {
             coil.compose.AsyncImage(
                 model = cover, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().blur(34.dp)
-                    .graphicsLayer { alpha = if (android.os.Build.VERSION.SDK_INT >= 31) 0.55f else 0.20f },
+                alignment = androidx.compose.ui.BiasAlignment(0f, -0.1f),
+                onError = { coverFailed = true },
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.14f; scaleY = 1.14f },
             )
-        }
-        urls.getOrNull(tryIndex)?.let { url ->
-            coil.compose.AsyncImage(
-                model = url, contentDescription = null, contentScale = ContentScale.Crop,
-                onSuccess = { artShown = true },
-                onError = { if (tryIndex < urls.lastIndex) tryIndex++ },
-                modifier = Modifier.fillMaxSize(),
-            )
+        } else {
+            urls.getOrNull(tryIndex)?.let { url ->
+                coil.compose.AsyncImage(
+                    model = url, contentDescription = null, contentScale = ContentScale.Crop,
+                    onSuccess = { artShown = true },
+                    onError = { if (tryIndex < urls.lastIndex) tryIndex++ },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         // Text side darker, art side clear; a little night at the bottom for the buttons.
         Box(
             Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(0f to Night.copy(alpha = 0.86f), 0.5f to Night.copy(alpha = 0.45f), 1f to Color.Transparent),
+                Brush.horizontalGradient(0f to Night.copy(alpha = 0.80f), 0.45f to Night.copy(alpha = 0.35f), 1f to Color.Transparent),
             ),
         )
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Night.copy(alpha = 0.70f))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Night.copy(alpha = 0.88f))))
 
         // Bottom gradient for the text, a little from the left too (as laid out by the owner).
         Column(
@@ -379,7 +386,7 @@ private fun ShowcaseHero(game: GameInfo, wide: Boolean, onOpen: (GameInfo) -> Un
             val a = about
             if (a?.synopsis != null) {
                 Spacer(Modifier.height(10.dp))
-                Text(a.synopsis, fontSize = 13.sp, lineHeight = 19.sp, color = Color(0xFFD5E2F7), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(a.synopsis, fontSize = 12.sp, lineHeight = 17.sp, color = Color(0xFFD5E2F7), maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
             if (a?.credits != null) {
                 Spacer(Modifier.height(8.dp))
