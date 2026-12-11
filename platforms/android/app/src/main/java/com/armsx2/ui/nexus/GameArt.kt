@@ -47,5 +47,10 @@ object GameArt {
         return out
     }
 
+    /** In-game scenes (libretro "Named_Snaps") for the same game, best first: the library's wide art
+     *  (owner's choice 11/12), shown with a slow zoom. Same names as the title screens. */
+    fun snapsFor(context: Context, game: GameInfo): List<String> =
+        urlsFor(context, game).map { it.replace("/Named_Titles/", "/Named_Snaps/") }
+
     private fun encode(name: String) = android.net.Uri.encode(name)
 }

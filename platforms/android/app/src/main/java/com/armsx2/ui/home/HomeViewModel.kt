@@ -72,11 +72,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     putBoolean("library.showcaseIntroduced", true)
                 }
             }
-            val layout = runCatching {
-                LibraryLayout.valueOf(
-                    MainActivityRuntime.prefs.getString(LayoutPreference, LibraryLayout.Showcase.name) ?: LibraryLayout.Showcase.name,
-                )
-            }.getOrDefault(LibraryLayout.Showcase)
+            // Vitrine only (owner's choice, 11/12).
+            val layout = LibraryLayout.Showcase
             pendingInitialScan = romDirectories.isNotEmpty() && cached.key != repository.cacheKey(romDirectories)
             state.value = buildState(
                 base = state.value.copy(
@@ -153,11 +150,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         state.value = buildState(state.value.copy(sort = value, selectedIndex = 0))
     }
 
+    /** The library is the Vitrine only (owner's choice, 11/12): no layout switch any more. */
     fun toggleLayout() {
-        val entries = LibraryLayout.entries
-        val next = entries[(state.value.layout.ordinal + 1) % entries.size]
-        MainActivityRuntime.prefs.edit { putString(LayoutPreference, next.name) }
-        state.value = state.value.copy(layout = next)
+        if (state.value.layout == LibraryLayout.Showcase) return
+        MainActivityRuntime.prefs.edit { putString(LayoutPreference, LibraryLayout.Showcase.name) }
+        state.value = state.value.copy(layout = LibraryLayout.Showcase)
     }
 
     fun moveSelection(delta: Int) {

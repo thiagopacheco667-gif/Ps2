@@ -572,34 +572,8 @@ fun HomeScreen(
                         ),
                     ),
                 )
-                // The library's tools, small, in the collection's title row (owner's design: no top
-                // toolbar). Same actions, same order for the pad's toolbar zone.
-                val showcaseTools: @Composable () -> Unit = {
-                    HomeInputController.setToolbarActions(
-                        listOf(
-                            { viewModel.refresh(chime = true) },
-                            { viewModel.toggleLayout() },
-                            { overflowMenu = true },
-                            onOpenMenu,
-                        ),
-                    )
-                    val tb = HomeInputController.zone.value == HomeZone.Toolbar && com.armsx2.ui.common.PadInput.active.value
-                    val tbi = HomeInputController.toolbarIndex.intValue
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        NexusToolButton(R.drawable.ic_nx_refresh, str("games.card.refresh"), tb && tbi == 0) { viewModel.refresh(chime = true) }
-                        NexusToolButton(R.drawable.ic_nx_games, str("nexus.lib.layout"), tb && tbi == 1) { viewModel.toggleLayout() }
-                        var anchor by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-                        Box(
-                            Modifier.onGloballyPositioned {
-                                val p = it.positionInRoot()
-                                anchor = androidx.compose.ui.geometry.Offset(p.x, p.y + it.size.height)
-                            },
-                        ) {
-                            NexusToolButton(R.drawable.ic_nx_more, str("games.toolbar.more"), overflowMenu || (tb && tbi == 2)) { overflowMenu = true }
-                            libraryOverflow(anchor)
-                        }
-                    }
-                }
+                // No tools on the Vitrine (owner's choice, 11/12): the pad's toolbar zone has nothing to fire.
+                LaunchedEffect(Unit) { HomeInputController.setToolbarActions(emptyList()) }
                 Column(
                     Modifier.fillMaxSize().padding(
                         start = cutout.calculateStartPadding(ld),
@@ -615,7 +589,6 @@ fun HomeScreen(
                         onPlay = { viewModel.launch(it) },
                         onDetails = { menuGame = it },
                         filters = {},
-                        tools = showcaseTools,
                         modifier = Modifier.weight(1f),
                     )
                 }
