@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -258,83 +259,103 @@ private fun MemoryCardTile() {
     }
 }
 
+/** The selected game's colour, from its cover (GameAccent), for the screen's gradient; null meanwhile. */
+@Composable
+internal fun rememberCoverColour(game: GameInfo?): Color? {
+    val context = LocalContext.current
+    val c by androidx.compose.runtime.produceState(
+        com.armsx2.ui.nexus.GameAccent.cached(game)?.let { Color(it) }, game?.uri,
+    ) {
+        value = game?.let { com.armsx2.ui.nexus.GameAccent.load(context.applicationContext, it) }?.let { Color(it) }
+    }
+    return c
+}
+
+/**
+ * The presentation: the game's ART filling the card — its title screen (GameArt) — under a soft
+ * gradient for the text. No box cover here (owner's request); when the game has no title screen in
+ * the set, its cover, blurred, gives the card its light instead.
+ */
 @Composable
 private fun ShowcaseHero(game: GameInfo, wide: Boolean, onOpen: (GameInfo) -> Unit, onPlay: (GameInfo) -> Unit) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(28.dp)
-    val art = remember(game.uri, com.armsx2.CustomCovers.version.value) {
+    val urls = remember(game.uri) { com.armsx2.ui.nexus.GameArt.urlsFor(context, game) }
+    var tryIndex by remember(game.uri) { androidx.compose.runtime.mutableIntStateOf(0) }
+    var artShown by remember(game.uri) { androidx.compose.runtime.mutableStateOf(false) }
+    val cover = remember(game.uri, com.armsx2.CustomCovers.version.value) {
         runCatching { com.armsx2.CustomCovers.fileFor(context, game) }.getOrNull() ?: game.flatCoverUrl ?: game.coverUrl
     }
     Box(
         Modifier.fillMaxSize().clip(shape)
             .background(Navy)
-            .border(1.5.dp, Brush.verticalGradient(listOf(Blue.copy(alpha = 0.70f), Blue.copy(alpha = 0.25f))), shape),
+            .border(1.5.dp, Brush.verticalGradient(listOf(Blue.copy(alpha = 0.60f), Blue.copy(alpha = 0.18f))), shape),
     ) {
-        // The game's own art, blurred, as the light of the card (no blur before Android 12: it is
-        // then just kept faint, so it never shows as a sharp second cover).
-        coil.compose.AsyncImage(
-            model = art,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize().blur(34.dp)
-                .graphicsLayer { alpha = if (android.os.Build.VERSION.SDK_INT >= 31) 0.62f else 0.22f },
-        )
+        if (!artShown) {
+            // Until (or unless) the art arrives: the cover, blurred, as light.
+            coil.compose.AsyncImage(
+                model = cover, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().blur(34.dp)
+                    .graphicsLayer { alpha = if (android.os.Build.VERSION.SDK_INT >= 31) 0.55f else 0.20f },
+            )
+        }
+        urls.getOrNull(tryIndex)?.let { url ->
+            coil.compose.AsyncImage(
+                model = url, contentDescription = null, contentScale = ContentScale.Crop,
+                onSuccess = { artShown = true },
+                onError = { if (tryIndex < urls.lastIndex) tryIndex++ },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+        // Text side darker, art side clear; a little night at the bottom for the buttons.
         Box(
             Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(0f to Night.copy(alpha = 0.92f), 0.55f to Navy.copy(alpha = 0.62f), 1f to Navy.copy(alpha = 0.20f)),
+                Brush.horizontalGradient(0f to Night.copy(alpha = 0.86f), 0.5f to Night.copy(alpha = 0.45f), 1f to Color.Transparent),
             ),
         )
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Night.copy(alpha = 0.55f))))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Night.copy(alpha = 0.70f))))
 
-        Row(Modifier.fillMaxSize().padding(horizontal = if (wide) 26.dp else 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                Text(str("nexus.showcase.selected").uppercase(), fontSize = 10.sp, letterSpacing = 4.sp, color = Ink2, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    game.title,
-                    fontSize = if (wide) 30.sp else 26.sp, lineHeight = if (wide) 34.sp else 30.sp,
-                    fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(8.dp))
-                val region = game.region
-                Text(
-                    listOfNotNull("PlayStation 2", region?.let { regionName(it) }).joinToString(" · "),
-                    fontSize = 14.sp, color = Blue,
-                )
-                // A real figure about the player and this game, when there is one.
-                val played = remember(game.serial) { com.armsx2.PlayTime.playedSeconds(game.serial) }
-                if (played >= 60) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(str("nexus.showcase.played").format(playedLabel(played)), fontSize = 12.sp, color = Ink2)
+        Column(
+            Modifier.fillMaxSize().padding(horizontal = if (wide) 26.dp else 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.Bottom,
+        ) {
+            Text(str("nexus.showcase.selected").uppercase(), fontSize = 10.sp, letterSpacing = 4.sp, color = Ink2, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                game.title,
+                fontSize = if (wide) 30.sp else 27.sp, lineHeight = if (wide) 34.sp else 31.sp,
+                fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(0.85f),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                listOfNotNull("PlayStation 2", game.region?.let { regionName(it) }).joinToString(" · "),
+                fontSize = 14.sp, color = Blue,
+            )
+            val played = remember(game.serial) { com.armsx2.PlayTime.playedSeconds(game.serial) }
+            if (played >= 60) {
+                Spacer(Modifier.height(4.dp))
+                Text(str("nexus.showcase.played").format(playedLabel(played)), fontSize = 12.sp, color = Ink2)
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(onClick = { onPlay(game) }, shape = RoundedCornerShape(50), color = Blue) {
+                    Row(Modifier.padding(horizontal = 18.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.Icon(
+                            androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_play),
+                            contentDescription = null, tint = Night, modifier = Modifier.size(13.dp),
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Text(str("nexus.showcase.play"), color = Night, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
+                    }
                 }
-                Spacer(Modifier.height(16.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(onClick = { onPlay(game) }, shape = RoundedCornerShape(50), color = Blue) {
-                        Row(Modifier.padding(horizontal = 18.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Icon(
-                                androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_play),
-                                contentDescription = null, tint = Night, modifier = Modifier.size(13.dp),
-                            )
-                            Spacer(Modifier.width(7.dp))
-                            Text(str("nexus.showcase.play"), color = Night, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        }
-                    }
-                    Surface(
-                        onClick = { onOpen(game) }, shape = RoundedCornerShape(50), color = Color.White.copy(alpha = 0.06f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Hair),
-                    ) {
-                        Text(str("nexus.showcase.details"), color = Ink, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
-                    }
+                Surface(
+                    onClick = { onOpen(game) }, shape = RoundedCornerShape(50), color = Night.copy(alpha = 0.35f),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Ink.copy(alpha = 0.25f)),
+                ) {
+                    Text(str("nexus.showcase.details"), color = Ink, fontSize = 14.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp))
                 }
             }
-            // The artistic presentation's anchor: the cover itself, sharp, with real depth.
-            Spacer(Modifier.width(16.dp))
-            val ratio = if (com.armsx2.CoverArtStyle.use3d.value) 0.646f else 0.72f
-            com.armsx2.ui.nexus.NexusCoverCard(
-                game,
-                Modifier.fillMaxHeight(0.96f).aspectRatio(ratio),
-                radius = 12.dp, elevation = 22.dp,
-            )
         }
     }
 }

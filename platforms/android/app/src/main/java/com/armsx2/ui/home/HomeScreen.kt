@@ -232,7 +232,15 @@ fun HomeScreen(
     // Search: both the controller (A on the Search zone) AND a touch tap open the app's own D-pad +
     // touch keyboard (LibraryKeyboard). The search bar is no longer an editable TextField, so the
     // Android system IME never appears. (Registered once the library has loaded.)
-    val showSearch = LibraryChromePreferences.showSearch.value
+    // The Showcase has no search (owner's request, 11/12): its collection is the whole library.
+    val showSearch = LibraryChromePreferences.showSearch.value && state.layout != LibraryLayout.Showcase
+    // …and no filter chips either, so a filter left on from another layout must not hide games there.
+    LaunchedEffect(state.layout) {
+        if (state.layout == LibraryLayout.Showcase) {
+            if (viewModel.state.value.filter != LibraryFilter.All) viewModel.setFilter(LibraryFilter.All)
+            if (viewModel.state.value.regionFilter != null) viewModel.setRegionFilter(null)
+        }
+    }
     val searchPlaceholder = str("games.search.placeholder")
     LaunchedEffect(state.initialized, showSearch) {
         if (!showSearch && viewModel.state.value.query.isNotEmpty()) viewModel.setQuery("")
@@ -542,6 +550,22 @@ fun HomeScreen(
             // empty libraries still go through the grid below, which already handles them.
             val showcaseMode = state.layout == LibraryLayout.Showcase && state.initialized && state.visibleGames.isNotEmpty()
             if (showcaseMode) {
+                // The whole screen takes the selected game's colours (its cover's), in a gradient
+                // that fades into the night blue; it changes smoothly as another game is picked.
+                val picked = state.visibleGames.getOrNull(state.selectedIndex.coerceIn(0, state.visibleGames.lastIndex))
+                val tone by androidx.compose.animation.animateColorAsState(
+                    rememberCoverColour(picked) ?: Color(0xFF285096),
+                    androidx.compose.animation.core.tween(600), label = "showcase-tone",
+                )
+                Box(
+                    Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            0f to tone.copy(alpha = 0.55f),
+                            0.45f to tone.copy(alpha = 0.22f),
+                            1f to Color(0xFF050B1C),
+                        ),
+                    ),
+                )
                 Column(
                     Modifier.fillMaxSize().padding(
                         start = 8.dp + cutout.calculateStartPadding(ld),
@@ -566,16 +590,7 @@ fun HomeScreen(
                         onOpen = { openGame(it) },
                         onPlay = { viewModel.launch(it) },
                         onDetails = { menuGame = it },
-                        filters = {
-                            NexusLibraryFilters(
-                                selected = state.filter,
-                                region = state.regionFilter,
-                                regions = state.regions,
-                                regionLabel = { regionLabel(it) },
-                                onSelect = viewModel::setFilter,
-                                onRegion = viewModel::setRegionFilter,
-                            )
-                        },
+                        filters = {},
                         modifier = Modifier.weight(1f),
                     )
                 }
