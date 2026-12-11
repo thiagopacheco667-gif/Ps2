@@ -55,12 +55,58 @@ fun SettingsHomeScreen(viewModel: SettingsViewModel = viewModel()) {
     fun openGroup(g: SettingsGroup) =
         UiNavigator.openFrom(AppRoute.Settings(category = g.categories.first { it != SettingsCategory.Info }, group = g.name))
 
-    val profile = str(com.armsx2.ui.settings.currentProfileKey(viewModel.settings.value))
-    SettingsHomeLayout(
-        profile = profile,
-        firstFocus = firstFocus,
-        openGroup = ::openGroup,
-    )
+    Box(Modifier.fillMaxSize().background(com.armsx2.ui.nexus.Ps2NightBrush).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.fillMaxSize().widthIn(max = 840.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("NEXUS2", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp, color = colors.primary)
+                    Text(str("nexus.nav.settings"), fontSize = 28.sp, fontWeight = FontWeight.Light, letterSpacing = 1.sp, color = colors.onBackground)
+                }
+                NexusIconButton(R.drawable.ic_nx_search, str("action.search")) {
+                    // Settings search lives on the settings page; open it there.
+                    UiNavigator.openFrom(AppRoute.Settings(SettingsCategory.Graphics))
+                    SettingsSearchLauncher.pending = true
+                }
+            }
+            Spacer(Modifier.size(14.dp))
+            // Nexus2: one pill card per category, each in its own tone of the live theme (see NexusPillCard),
+            // rising in one after the other.
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                NexusPillCard(str("nexus.settings.group.graphics"), Modifier.focusRequester(firstFocus), description = str("nexus.settings.graphics.desc"),
+                    icon = R.drawable.ic_nx_texture, tone = SettingsGroup.Graphics.tone(), enterDelayMs = 0,
+                    onClick = { openGroup(SettingsGroup.Graphics) })
+                NexusPillCard(str("nexus.settings.group.emulation"), description = str("nexus.settings.emulation.desc"),
+                    icon = R.drawable.ic_nx_pulse, tone = SettingsGroup.Emulation.tone(), enterDelayMs = 45,
+                    onClick = { openGroup(SettingsGroup.Emulation) })
+                NexusPillCard(str("nexus.settings.group.audio"), description = str("nexus.settings.audio.desc"),
+                    icon = R.drawable.ic_nx_audio, tone = SettingsGroup.Audio.tone(), enterDelayMs = 90,
+                    onClick = { openGroup(SettingsGroup.Audio) })
+                NexusPillCard(str("nexus.settings.group.controls"), description = str("nexus.settings.controls.desc"),
+                    icon = R.drawable.ic_nx_pad, tone = SettingsGroup.Controls.tone(), enterDelayMs = 135,
+                    onClick = { openGroup(SettingsGroup.Controls) })
+                NexusPillCard(str("nexus.settings.group.system"), description = str("nexus.settings.system.desc"),
+                    icon = R.drawable.ic_nx_folder, tone = SettingsGroup.System.tone(), enterDelayMs = 180,
+                    onClick = { UiNavigator.openFrom(AppRoute.Tools) })
+                NexusPillCard(str("nexus.settings.group.diagnostics"), description = str("nexus.settings.diagnostics.desc"),
+                    icon = R.drawable.ic_nx_gauge, tone = SettingsGroup.Diagnostics.tone(), enterDelayMs = 225,
+                    onClick = { UiNavigator.openFrom(AppRoute.Diagnostics) })
+                NexusPillCard("Nexus Performance", description = str("bench.entry.desc"),
+                    icon = R.drawable.ic_nx_rocket, tone = NexusTone.Primary, enterDelayMs = 270,
+                    onClick = { UiNavigator.openFrom(AppRoute.NexusPerformance) })
+                NexusPillCard(str("nexus.about.title"), description = str("nexus.about.row.desc"),
+                    icon = R.drawable.ic_nx_pulse, tone = NexusTone.Muted, enterDelayMs = 315,
+                    onClick = { UiNavigator.openFrom(AppRoute.About) })
+            }
+
+            NexusSectionHeader(str("nexus.settings.profile"))
+            val profile = str(com.armsx2.ui.settings.currentProfileKey(viewModel.settings.value))
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                NexusPillCard(str("nexus.settings.profile.current"), description = profile,
+                    icon = R.drawable.ic_nx_rocket, tone = NexusTone.Primary, enterDelayMs = 360,
+                    onClick = { UiNavigator.openFrom(AppRoute.Profile) })
+            }
+        }
+    }
 }
 
 /** Lets the Ajustes page ask the settings screen to open its search once it is up. */
