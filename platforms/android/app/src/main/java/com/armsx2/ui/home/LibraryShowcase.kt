@@ -345,7 +345,7 @@ private fun ShowcaseHero(game: GameInfo, wide: Boolean, onOpen: (GameInfo) -> Un
         // middle and a little enlarged: the "PlayStation 2" band at the top and the rating and publisher
         // marks at the corners fall outside the card. The title screen (GameArt) only stands in for a game
         // with no cover, since it carries "Press Start" and copyright lines.
-        var coverFailed by remember(cover) { mutableStateOf(cover == null) }
+        var coverFailed by remember(cover) { androidx.compose.runtime.mutableStateOf(cover == null) }
         if (!coverFailed) {
             coil.compose.AsyncImage(
                 model = cover, contentDescription = null, contentScale = ContentScale.Crop,
