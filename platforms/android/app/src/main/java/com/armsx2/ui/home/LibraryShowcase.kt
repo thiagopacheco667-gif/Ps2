@@ -465,24 +465,28 @@ private fun ShowcaseHero(
             val glassModel: Any? = snapUrl ?: cover?.takeIf { !coverFailed } ?: urls.getOrNull(tryIndex)
             if (glassModel != null) Box(
                 Modifier.fillMaxSize()
-                    .drawWithContent { clipRect(bottom = headerPx) { this@drawWithContent.drawContent() } }
+                    // No edge (owner's request): the blur fades out down the header into the sharp art.
+                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            Brush.verticalGradient(0f to Color.Black, (headerPx * 0.55f) / size.height to Color.Black,
+                                (headerPx * 1.35f) / size.height to Color.Transparent),
+                            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                        )
+                    }
                     .blur(22.dp),
             ) {
                 coil.compose.AsyncImage(model = glassModel, contentDescription = null, contentScale = ContentScale.Crop,
                     alignment = androidx.compose.ui.BiasAlignment(0f, -0.2f), modifier = kbModifier)
             }
         }
-        // The glass tint over the blurred band: a soft light from the top, a faint wash of the game's
-        // colour, a fine bright edge at the foot and a shadow that melts into the art.
+        // A soft glass tint that melts into the art — no line, no shadow, no edge to the phone's top.
         Box(
-            Modifier.fillMaxWidth().height(headerH).background(
-                Brush.verticalGradient(0f to Color.White.copy(alpha = 0.10f), 1f to tone.copy(alpha = 0.18f)),
-            ).background(Night.copy(alpha = 0.28f)),
+            Modifier.fillMaxWidth().height(headerH * 1.4f).background(
+                Brush.verticalGradient(0f to Night.copy(alpha = 0.40f), 0.45f to Night.copy(alpha = 0.18f), 1f to Color.Transparent),
+            ),
         )
-        Box(Modifier.padding(top = headerH).fillMaxWidth().height(1.dp).background(
-            Brush.horizontalGradient(0f to Color.White.copy(alpha = 0.05f), 0.5f to Color.White.copy(alpha = 0.30f), 1f to Color.White.copy(alpha = 0.05f))))
-        Box(Modifier.padding(top = headerH).fillMaxWidth().height(18.dp).background(
-            Brush.verticalGradient(listOf(Night.copy(alpha = 0.30f), Color.Transparent))))
         Row(
             Modifier.align(Alignment.TopStart).fillMaxWidth()
                 .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)
