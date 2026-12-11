@@ -484,7 +484,10 @@ fun HomeScreen(
                         }
                     } else null
                 NexusLibraryHeader(
+                    // The Showcase has no title row text (owner's layout); the buttons stay.
                     title = str("games.section.library"),
+                    // Showcase: no title row, the buttons in one slim row (owner's layout).
+                    minimal = state.layout == LibraryLayout.Showcase,
                     // The count and order sit under the filters now; the header only says when a scan runs.
                     subtitle = if (state.scanning) str("games.scanningRoms") else "",
                     scanning = state.scanning,
@@ -559,9 +562,11 @@ fun HomeScreen(
                 )
                 Box(
                     Modifier.fillMaxSize().background(
+                        // As laid out by the owner: the game's colour at the top, a third of it at 45%,
+                        // night blue at the bottom.
                         Brush.verticalGradient(
-                            0f to tone.copy(alpha = 0.55f),
-                            0.45f to tone.copy(alpha = 0.22f),
+                            0f to tone,
+                            0.45f to tone.copy(alpha = 0.33f),
                             1f to Color(0xFF050B1C),
                         ),
                     ),
