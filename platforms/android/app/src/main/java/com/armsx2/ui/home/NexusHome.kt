@@ -247,18 +247,8 @@ private fun ContinueHero(game: GameInfo, forceEn: Boolean, k: Float, focus: Modi
             Text(str("nexus.home.continue").uppercase(), fontSize = (13 * t).sp, fontWeight = FontWeight.Medium, letterSpacing = (3 * t).sp, color = LabelBlue, maxLines = 1, softWrap = false)
             Spacer(Modifier.height(4.dp * t))
             Text(game.displayTitle(forceEn), fontSize = (31 * t).sp, lineHeight = (36 * t).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFEAF2FF), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val lines = listOfNotNull(
-                lastSession.takeIf { it.isNotEmpty() },
-                played.takeIf { it.isNotEmpty() }?.let { str("nexus.home.timeInGame").replace("{time}", it) },
-            )
-            if (lines.isNotEmpty()) {
-                Spacer(Modifier.height(2.dp * t))
-                // Opens the play history: link blue and "›" so it reads as tappable; at least 48 dp to hit.
-                Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(6.dp)).clickable { UiNavigator.openFrom(AppRoute.Stats) }, contentAlignment = Alignment.CenterStart) {
-                    Text(lines.joinToString("\n") + "  ›", fontSize = (15.6f * t).sp, lineHeight = (21 * t).sp, color = Blue, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(vertical = 3.dp))
-                }
-            }
+            // The date · time-played line left the Home (owner, 12/12); the history stays in Conquistas/Stats.
+            Spacer(Modifier.height(14.dp * t))
             if (running) {
                 Spacer(Modifier.height(4.dp))
                 com.armsx2.ui.nexus.NexusChip(str("nexus.home.running"))
@@ -783,7 +773,11 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                     val isAll = order[i] == null
                     val ak = kotlin.math.abs(k)
                     val sgn = kotlin.math.sign(k)
-                    val dim = (ak * 0.42f).coerceIn(0f, 0.7f)
+                    // Past "Ver todos" (owner's choice, editor AWCzifXR8owtcCJpJYUiwV): the covers beyond the stop
+                    // blur and darken with how far past it they sit — out of reach, not selectable.
+                    val at = pos.value + k
+                    val beyond = maxOf(at - maxRight, -maxLeft - at, 0f).coerceAtMost(1f)
+                    val dim = (ak * 0.42f + 0.45f * beyond).coerceIn(0f, 0.85f)
                     Box(
                         Modifier.zIndex(100f - ak * 20f).align(Alignment.TopCenter).offset(y = topOff)
                             .width(itemW).height(coverH + e * 4f + reflH)
@@ -814,7 +808,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                         center = center, radius = size.width / 2f), size = size)
                                 },
                         )
-                        // "Chão de vidro" reflection: 2 under the cover, 34 % of its height, 13 %, squashed to 85 %
+                        if (beyond < 0.5f) // "Chão de vidro" reflection: 2 under the cover, 34 % of its height, 13 %, squashed to 85 %
                         // and fading to nothing by 85 % of its height — no hard edge anywhere.
                         Box(
                             Modifier.align(Alignment.TopCenter).offset(y = coverH + e * 2f).fillMaxWidth().height(reflH)
@@ -842,7 +836,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                     else { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.openFrom(AppRoute.GameDetail(order[i]!!)) }
                                 },
                         ) {
-                            CarouselFace(order[i], all, e)
+                            Box(Modifier.fillMaxSize().then(if (beyond > 0.01f) Modifier.blur(4.dp * beyond) else Modifier)) { CarouselFace(order[i], all, e) }
                             if (dim > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = dim)))
                         }
                     }
