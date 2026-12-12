@@ -168,6 +168,7 @@ private val BASE_EN: Map<String, String> = mapOf(
         "memcard.tab.saves" to "Saves",
         "memcard.tab.icons" to "Icons",
         "memcard.badge.icon" to "ICON",
+        "nexus.home.collectionBand" to "LIBRARY",
         "memcard.stage.totalFree" to "Total space",
         "memcard.stage.onBoth" to "free on both cards",
         "memcard.stage.saves" to "Saves",

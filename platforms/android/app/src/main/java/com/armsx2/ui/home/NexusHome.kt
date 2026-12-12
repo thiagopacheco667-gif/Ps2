@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -535,7 +536,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 44.dp else 30.dp
         val rowH = height - titleH - 4.dp
-        val itemW = (rowH * 0.66f).coerceAtMost(maxWidth * 0.55f)
+        val itemW = (rowH * 0.58f).coerceAtMost(maxWidth * 0.5f)
         val widthPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.toPx() }
         Column {
             Box(
@@ -557,147 +558,98 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                // Orbital 2D (owner's spec, 11/12): every cover rides an imaginary ellipse round the
-                // centre — flat and front-on always (no 3D tilt), only moved, scaled, faded and, far
-                // away, softly blurred. Previous covers sit to the left, next ones to the right; the
-                // front one is the largest. The extra covers past "Ver todos" ride the same ellipse,
-                // blurred so they read as "more games", not which.
-                // Blurred covers round the real ones: two on the left from the start (so the orbit is
-                // never empty there) and three after "Ver todos" — the rest of the library, unreadable.
+                // One floor (owner's choice, 2nd round, editor 5ZhNKg97GGc8mYZED7pNsz): the 2D covers stand on
+                // the same line — each scaled from its base, the sides turned back a little (18°), evenly
+                // spaced (the 1st round's spacing, owner's note), darker but still readable; a short contact
+                // shadow under each and a faint, short reflection. No blur, no floating.
+                val coverH = itemW / 0.7f
+                val reflH = coverH * 0.22f
                 for (slot in 0 until count) {
                     val i = slot
                     val k = ringOffset(slot, pos.value)
-                    if (k < -3.2f || k > 3.2f) continue
-                    // Covers past "Ver todos" (round the back of the circle, beyond where it stops): a light,
-                    // natural blur and a touch darker (owner, 12/12), pushed a little further out.
+                    if (k < -3.3f || k > 3.3f) continue
                     val at = pos.value + k
                     val beyond = (maxOf(at - maxRight, -maxLeft - at, 0f)).coerceAtMost(1f)
-                    val shape = RoundedCornerShape(14.dp)
                     val isAll = order[i] == null
-                    val isExtra = false
-                    val theta = k * 0.62f
-                    val front = (kotlin.math.cos(theta) + 1f) / 2f
-                    val far = kotlin.math.abs(k)
-                    // The front cover "floats" (owner's choice in the editor, 12/12): it rises a little, casts
-                    // a large soft shadow all round and gets a light rim, so the covers behind read as clearly
-                    // behind — its edge is a step in depth, not a line across the next cover.
-                    val lift = ((1f - far * 2f).coerceIn(0f, 1f)).let { it * it * (3f - 2f * it) }
-                    if (lift > 0.01f) {
-                        Box(
-                            Modifier.zIndex(front * 10f - 0.05f).size(itemW + 64.dp, itemW / 0.7f + 64.dp)
-                                .graphicsLayer {
-                                    translationX = kotlin.math.sin(theta) * widthPx * 0.40f
-                                    translationY = (1f - kotlin.math.cos(theta)) * (itemW / 0.7f).toPx() * 0.10f + (14f - 10f) * lift * density
-                                    val sc = 0.52f + 0.48f * front * front
-                                    scaleX = sc; scaleY = sc
-                                }
-                                .drawBehind {
-                                    // A soft shadow made of stacked rounded rects (no blur needed, any Android).
-                                    val steps = 12
-                                    for (n in 0 until steps) {
-                                        val inset = (32.dp.toPx() * n) / steps
-                                        drawRoundRect(Color.Black.copy(alpha = 0.075f * lift),
-                                            topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
-                                            size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
-                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx() + 32.dp.toPx() - inset))
-                                    }
-                                },
-                        )
-                    }
+                    val ak = kotlin.math.abs(k)
+                    val sgn = kotlin.math.sign(k)
+                    val shape = RoundedCornerShape(6.dp)
+                    val dim = (ak * 0.28f + 0.12f * beyond).coerceIn(0f, 0.55f)
                     Box(
-                        Modifier.zIndex(front * 10f).width(itemW).aspectRatio(0.7f)
+                        Modifier.zIndex(10f - ak).width(itemW).height(coverH + reflH)
                             .graphicsLayer {
-                                // Past "Ver todos" a little further out to the side (owner, 12/12): they peek in less.
-                                translationX = kotlin.math.sin(theta) * widthPx * 0.40f + beyond * widthPx * 0.16f * kotlin.math.sign(k)
-                                // The front cover a little above the side ones (owner, 12/12): the sides sit lower.
-                                translationY = (1f - kotlin.math.cos(theta)) * size.height * 0.10f - 10.dp.toPx() * lift
-                                val sc = 0.52f + 0.48f * front * front
+                                translationX = sgn * (minOf(ak, 1f) * widthPx * 0.33f + maxOf(0f, ak - 1f) * widthPx * 0.1485f)
+                                translationY = reflH.toPx() * 0.5f
+                                val sc = if (ak < 1f) 1f - 0.26f * ak else 0.74f - 0.07f * (ak - 1f)
                                 scaleX = sc; scaleY = sc
-                                alpha = (if (far > 2.2f) (3.2f - far) else 1f).coerceIn(0f, 1f) * (if (isExtra) 0.8f else 1f)
-                                shadowElevation = (14f + 18f * lift) * density * front
-                                this.shape = shape
-                                clip = true
-                            }
-
-                            // Where covers overlap, the one behind fades out towards the centre instead of
-                            // showing a hard edge (owner: "mais degradê").
-                            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                            .drawWithContent {
-                                drawContent()
-                                // No hard seam (design review, 12/12): (1) the front-most cover is never faded,
-                                // so the one behind can't show through it as a ghost; the fade only grows on a
-                                // cover as it goes behind its neighbour (|k| 0.45 -> 0.85). (2) Where it fades, its
-                                // edge starts fully clear and eases in over a third of its width (smoothstep),
-                                // instead of a straight band that left a visible line.
-                                val ak = kotlin.math.abs(k)
-                                val amt = ((ak - 0.45f) / 0.4f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
-                                if (amt > 0.01f) {
-                                    val ss = { t: Float -> t * t * (3f - 2f * t) }
-                                    val stops = listOf(0f, 0.08f, 0.16f, 0.24f, 0.33f)
-                                    val a = { t: Float -> Color.Black.copy(alpha = 1f - amt * (1f - ss(t / 0.33f))) }
-                                    val brush = if (k > 0) Brush.horizontalGradient(*stops.map { it to a(it) }.toTypedArray(), 1f to Color.Black)
-                                        else Brush.horizontalGradient(0f to Color.Black, *stops.reversed().map { (1f - it) to a(it) }.toTypedArray())
-                                    drawRect(brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                                }
-                                // A light rim and a thin top highlight on the floating front cover.
-                                if (lift > 0.01f) {
-                                    drawRoundRect(Color(0xFFAAD2FF).copy(alpha = 0.45f * lift), cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
-                                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
-                                    drawLine(Color.White.copy(alpha = 0.25f * lift), androidx.compose.ui.geometry.Offset(14.dp.toPx(), 1.dp.toPx()),
-                                        androidx.compose.ui.geometry.Offset(size.width - 14.dp.toPx(), 1.dp.toPx()), 1.dp.toPx())
-                                }
-                            }
-                            .padFocusRing(shape)
-                            .clip(shape)
-                            .clickable(enabled = !isExtra) {
-                                if (i != centre) goTo(i)
-                                else if (isAll) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.selectTab(com.armsx2.navigation.MainTab.Library) }
-                                else { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.openFrom(AppRoute.GameDetail(order[i]!!)) }
+                                rotationY = -sgn * minOf(ak, 1f) * 18f
+                                cameraDistance = 14f * density
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, coverH / (coverH + reflH))
+                                alpha = (if (ak > 2.3f) (3.3f - ak) else 1f).coerceIn(0f, 1f)
                             },
                     ) {
-                        if (isAll) {
-                            // "Ver todos" (owner's choice in the editor, 12/12: fanned covers): its own solid
-                            // night-blue face with a fine edge, a fan of four of the library's covers and the
-                            // real count. No transparency, so the covers behind no longer show through.
-                            Column(
-                                Modifier.fillMaxSize()
-                                    .background(Brush.linearGradient(listOf(Color(0xFF132A57), Color(0xFF0C1730), Color(0xFF081127)),
-                                        start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset.Infinite))
-                                    .border(1.dp, Blue.copy(alpha = 0.38f), shape),
-                                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                BoxWithConstraints(Modifier.fillMaxWidth(0.66f).aspectRatio(1f), contentAlignment = Alignment.Center) {
-                                    val cw = maxWidth * 0.56f
+                        // The short contact shadow, right under the cover's base.
+                        Box(
+                            Modifier.align(Alignment.TopCenter).offset(y = coverH - 5.dp).fillMaxWidth(0.92f).height(10.dp)
+                                .drawBehind {
+                                    drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent),
+                                        center = center, radius = size.width / 2f), size = size)
+                                },
+                        )
+                        // The faint reflection on the floor (covers only).
+                        if (!isAll) Box(
+                            Modifier.align(Alignment.TopCenter).offset(y = coverH + 2.dp).fillMaxWidth().height(reflH - 2.dp)
+                                .clip(shape)
+                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.07f }
+                                .drawWithContent {
+                                    drawContent()
+                                    drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent)), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                                },
+                        ) {
+                            Box(Modifier.fillMaxWidth().height(coverH).graphicsLayer { scaleY = -1f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f); translationY = 0f }) {
+                                GameCoverArt(order[i]!!, Modifier.fillMaxSize(), whole = true)
+                            }
+                        }
+                        Box(
+                            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(coverH)
+                                .padFocusRing(shape)
+                                .clip(shape)
+                                .clickable {
+                                    if (i != centre) goTo(i)
+                                    else if (isAll) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.selectTab(com.armsx2.navigation.MainTab.Library) }
+                                    else { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.openFrom(AppRoute.GameDetail(order[i]!!)) }
+                                },
+                        ) {
+                            if (isAll) {
+                                // "Ver todos" as a case of the collection (2nd round): the same shape, floor and
+                                // shadow as the covers; a black "BIBLIOTECA" band like the covers' PS2 band, four
+                                // of the library's covers, and the real count.
+                                Column(Modifier.fillMaxSize().background(Color(0xFF0B1224))) {
+                                    Box(Modifier.fillMaxWidth().fillMaxHeight(0.12f).background(Color(0xFF060607)), contentAlignment = Alignment.CenterStart) {
+                                        Text(str("nexus.home.collectionBand"), fontSize = 8.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFD8DBE4), maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+                                    }
                                     val fan = all.take(4)
-                                    listOf(-16f, -6f, 4f, 14f).forEachIndexed { n, deg ->
-                                        val g = fan.getOrNull(n)
-                                        Box(
-                                            Modifier.width(cw).aspectRatio(0.7f)
-                                                .graphicsLayer {
-                                                    rotationZ = deg
-                                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1.2f)
-                                                    shadowElevation = 6f * density
-                                                    this.shape = RoundedCornerShape(5.dp)
-                                                    clip = true
+                                    Column(Modifier.weight(1f).fillMaxWidth().padding(5.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        for (r in 0..1) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            for (c in 0..1) {
+                                                val g = fan.getOrNull(r * 2 + c)
+                                                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Color(0xFF1B2A4A))) {
+                                                    if (g != null) GameCoverArt(g, Modifier.fillMaxSize(), whole = true)
                                                 }
-                                                .background(listOf(Color(0xFF2B4E9A), Color(0xFF3D6FD1), Color(0xFF4566A8), Color(0xFF5C86D6))[n])
-                                                .border(1.dp, Color.Black.copy(alpha = 0.5f), RoundedCornerShape(5.dp)),
-                                        ) {
-                                            if (g != null) GameCoverArt(g, Modifier.fillMaxSize(), whole = true)
-                                            else Box(Modifier.fillMaxWidth().fillMaxHeight(0.12f).background(Color(0xFF0B0B0D)))
+                                            }
                                         }
                                     }
+                                    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(str("nexus.home.seeAll"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFEAF2FF), maxLines = 1)
+                                        Text(str("nexus.home.library.count").replace("{n}", all.size.toString()), fontSize = 10.sp, color = Color(0xFFA9BBDA), maxLines = 1)
+                                    }
                                 }
-                                Spacer(Modifier.height(4.dp))
-                                Text(str("nexus.home.seeAll"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FF))
-                                Text(str("nexus.home.library.count").replace("{n}", all.size.toString()), fontSize = 11.sp, color = Color(0xFFA9BBDA))
+                            } else {
+                                GameCoverArt(order[i]!!, Modifier.fillMaxSize(), whole = true)
                             }
-                        } else {
-                            GameCoverArt(order[i]!!, if (beyond > 0.01f) Modifier.fillMaxSize().blur((3f * beyond).dp) else Modifier.fillMaxSize(), whole = true)
+                            if (dim > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = dim)))
                         }
-                        // The ones further round the orbit sink into the dark; those past "Ver todos" more.
-                        val dim = ((1f - front) * 0.95f + 0.12f * beyond).coerceAtMost(0.88f)
-                        if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = dim)))
                     }
                 }
             }
