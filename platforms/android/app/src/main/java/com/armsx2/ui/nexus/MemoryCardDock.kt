@@ -451,3 +451,76 @@ private fun StripCard(index: Int, slot: DockSlot, light: Offset, measurer: TextM
         }
     }
 }
+
+/**
+ * The library's memory card piece as the PS2's own front (owner's choice "2", 12/12): the console's
+ * dark horizontal bands, the slot numbers 1 and 2, the two MEMORY CARD openings with the cards in
+ * them and a small light under each — and only a discreet printed "MEMORY CARD" on the left. Each
+ * card rises out of its slot while held; a tap opens the manager.
+ */
+@Composable
+fun Ps2FrontDock(slots: List<DockSlot>, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val light by rememberTiltLight()
+    val measurer = rememberTextMeasurer()
+    Box(
+        modifier.clip(RoundedCornerShape(10.dp))
+            .drawBehind {
+                drawRect(Color(0xFF16171A))
+                val band = 10.dp.toPx(); var yy = 0f
+                while (yy < size.height) {
+                    drawRect(Color(0xFF2B2C30), topLeft = Offset(0f, yy), size = Size(size.width, 1f))
+                    drawRect(Color(0xFF0B0B0D), topLeft = Offset(0f, yy + band - 2f), size = Size(size.width, 1f))
+                    drawRect(Color(0xFF1E1F23), topLeft = Offset(0f, yy + band - 1f), size = Size(size.width, 1f))
+                    yy += band
+                }
+                drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.06f), Color.Transparent),
+                    center = Offset(size.width * (0.5f + light.x * 0.4f), size.height * 0.3f), radius = size.width * 0.5f))
+            }
+            .clickable { onClick() },
+    ) {
+        Text("MEMORY CARD", fontSize = 8.sp, letterSpacing = 2.sp, color = Color(0xFF7F8590),
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 14.dp))
+        Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 10.dp)) {
+            slots.take(2).forEachIndexed { i, s -> FrontSlot(i, s, light, measurer, onClick) }
+        }
+    }
+}
+
+@Composable
+private fun FrontSlot(index: Int, slot: DockSlot, light: Offset, measurer: TextMeasurer, onTap: () -> Unit) {
+    var held by remember { mutableStateOf(false) }
+    val lift by animateFloatAsState(if (held) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = 260f), label = "front-lift")
+    Canvas(
+        Modifier.width(86.dp).fillMaxHeight()
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }, onTap = { onTap() })
+            },
+    ) {
+        val frameTop = size.height * 0.53f; val frameH = 16.dp.toPx()
+        val fx = 4.dp.toPx(); val fw = size.width - 8.dp.toPx()
+        // The card, its lower half inside the opening.
+        if (slot.present) {
+            val cw = 34.dp.toPx(); val ch = cw / 0.70f
+            val top = frameTop + frameH / 2f - ch * 0.62f - lift * 16.dp.toPx()
+            clipRect(bottom = frameTop + frameH / 2f) {
+                translate(left = (size.width - cw) / 2f, top = top) { drawRealCard(Size(cw, ch), light, slot.capacity, measurer) }
+            }
+        }
+        // The opening's frame and the dark slot.
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF2E2F34), Color(0xFF1A1B1F)), startY = frameTop, endY = frameTop + frameH),
+            topLeft = Offset(fx, frameTop), size = Size(fw, frameH), cornerRadius = CornerRadius(3.dp.toPx()))
+        drawRoundRect(Color(0xFF050506), topLeft = Offset(fx, frameTop), size = Size(fw, frameH), cornerRadius = CornerRadius(3.dp.toPx()), style = Stroke(1f))
+        drawRoundRect(Color(0xFF050506), topLeft = Offset(fx + 6.dp.toPx(), frameTop + 4.dp.toPx()), size = Size(fw - 12.dp.toPx(), frameH - 8.dp.toPx()),
+            cornerRadius = CornerRadius(2.dp.toPx()))
+        drawLine(Color.White.copy(alpha = 0.08f), Offset(fx + 2f, frameTop + frameH + 0.5f), Offset(fx + fw - 2f, frameTop + frameH + 0.5f), 1f)
+        // The slot's number, printed at its top left.
+        val n = measurer.measure("${index + 1}", TextStyle(color = Color(0xFFAEB3BD), fontSize = 10.sp))
+        drawText(n, topLeft = Offset(fx + 4.dp.toPx(), frameTop - n.size.height - 1.dp.toPx()))
+        // The small light under it.
+        val c = Offset(size.width / 2f, frameTop + frameH + 8.dp.toPx())
+        if (slot.present) {
+            drawCircle(DockBlue.copy(alpha = 0.35f), 5.dp.toPx(), c)
+            drawCircle(DockBlue, 2.dp.toPx(), c)
+        } else drawCircle(LedOff, 2.dp.toPx(), c)
+    }
+}

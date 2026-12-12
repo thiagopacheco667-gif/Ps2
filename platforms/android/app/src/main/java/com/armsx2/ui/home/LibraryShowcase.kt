@@ -139,7 +139,7 @@ internal fun LibraryShowcase(
             Column(Modifier.fillMaxSize()) {
                 Hero(game, filter, onTag, onOpen, wide = false, Modifier.fillMaxWidth().height(heroH))
                 Spacer(Modifier.height(10.dp))
-                ShowcaseDock(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(76.dp))
+                ShowcaseDock(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(86.dp))
                 Spacer(Modifier.height(16.dp))
                 Collection(
                     games, shown, sel, filter, { filter = null }, onSelect, onOpen, onDetails, tools,
@@ -189,16 +189,8 @@ private fun ShowcaseDock(modifier: Modifier) {
     val info by androidx.compose.runtime.produceState<DockInfo?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { readDock(context) }.getOrNull() }
     }
-    val cards = info?.cards
-    val cap = info?.slots?.firstOrNull { it.present }?.capacity
-    // Two PS2 cards with the count and capacity (owner's PS2-classic design, 12/12).
-    com.armsx2.ui.nexus.MemoryCardStrip(
-        title = "Memory Card",
-        detail = listOfNotNull(
-            cards?.let { str(if (it == 1) "nexus.home.q.card1" else "nexus.home.q.cardsN").replace("{n}", it.toString()) },
-            cap?.let { str("nexus.showcase.capEach").format(it) },
-        ).joinToString(" · ").ifEmpty { str("nexus.ingame.notAvailable") },
-        manage = str("nexus.showcase.manage"),
+    // The PS2's front with the two cards in their slots (owner's choice "2", 12/12).
+    com.armsx2.ui.nexus.Ps2FrontDock(
         slots = info?.slots ?: listOf(com.armsx2.ui.nexus.DockSlot(false), com.armsx2.ui.nexus.DockSlot(false)),
         modifier = modifier,
         onClick = { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.MemoryCardManager()) },
