@@ -463,6 +463,7 @@ private fun StripCard(index: Int, slot: DockSlot, light: Offset, measurer: TextM
  */
 @Composable
 fun Ps2FrontDock(slots: List<DockSlot>, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    if (MemoryCard3DAvailable) { Ps2FrontDock3D(slots, modifier, onClick); return }
     val light by rememberTiltLight()
     val measurer = rememberTextMeasurer()
     val held = remember { mutableStateListOf(false, false) }
@@ -551,3 +552,45 @@ private fun FrontSlot(index: Int, slot: DockSlot, light: Offset, measurer: TextM
     }
 }
 
+
+/**
+ * The same strip as a real 3D model (owner's choice, 12/12): the console front with depth and the
+ * cards lying in their openings. Holding a card slides it out a little and lights only its LED in
+ * green (a soft glow drawn over the model's own light); letting go puts it back. A tap opens the
+ * manager.
+ */
+@Composable
+private fun Ps2FrontDock3D(slots: List<DockSlot>, modifier: Modifier, onClick: () -> Unit) {
+    val held = remember { mutableStateListOf(false, false) }
+    val present = listOf(slots.getOrNull(0)?.present == true, slots.getOrNull(1)?.present == true)
+    val p0 by animateFloatAsState(if (held[0] && present[0]) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 320f), label = "pull0")
+    val p1 by animateFloatAsState(if (held[1] && present[1]) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 320f), label = "pull1")
+    Box(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0xFF0B0C0F))) {
+        Ps2Front3D(FrontState(present, listOf(p0, p1)), Modifier.fillMaxSize())
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(present) {
+                detectTapGestures(
+                    onPress = { at ->
+                        // The card under the finger: the nearer of the two openings, if close enough.
+                        val w = size.width.toFloat(); val h = size.height.toFloat()
+                        val xs = (0..1).map { FrontCamera.project(FrontCamera.slotX[it], FrontCamera.SLOT_Y, 0.01f, w, h).x }
+                        val i = xs.indices.minByOrNull { kotlin.math.abs(xs[it] - at.x) } ?: -1
+                        val hit = i >= 0 && kotlin.math.abs(xs[i] - at.x) < w * 0.16f
+                        if (hit) held[i] = true
+                        tryAwaitRelease()
+                        if (hit) held[i] = false
+                    },
+                    onTap = { onClick() },
+                )
+            },
+        ) {
+            listOf(p0, p1).forEachIndexed { i, on ->
+                if (on < 0.02f) return@forEachIndexed
+                val l = FrontCamera.led(i)
+                val c = FrontCamera.project(l[0], l[1], l[2], size.width, size.height)
+                drawCircle(Brush.radialGradient(listOf(LedGreen.copy(alpha = 0.45f * on), Color.Transparent), center = c, radius = 10.dp.toPx()), 10.dp.toPx(), c)
+                drawCircle(LedGreen.copy(alpha = on), 1.6.dp.toPx(), c)
+            }
+        }
+    }
+}

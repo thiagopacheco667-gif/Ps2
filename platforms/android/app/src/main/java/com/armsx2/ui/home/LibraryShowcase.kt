@@ -140,7 +140,7 @@ internal fun LibraryShowcase(
             Column(Modifier.fillMaxSize()) {
                 Hero(game, filter, onTag, onOpen, wide = false, Modifier.fillMaxWidth().height(heroH))
                 Spacer(Modifier.height(8.dp))
-                ShowcaseDock(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(86.dp))
+                ShowcaseDock(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(96.dp))
                 Spacer(Modifier.height(12.dp))
                 Collection(
                     games, shown, sel, filter, { filter = null }, onSelect, onOpen, onDetails, tools,

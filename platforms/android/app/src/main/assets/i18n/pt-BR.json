@@ -2820,5 +2820,7 @@
  "memcard.icons.empty.title": "Sem ícones neste cartão",
  "memcard.icons.empty.body": "Os saves daqui não trazem ícone. Eles continuam na aba Saves (%d).",
  "memcard.states.link": "Save states do emulador",
- "memcard.states.linkHint": "Ficam fora do cartão: são os salvamentos instantâneos do Nexus2"
+ "memcard.states.linkHint": "Ficam fora do cartão: são os salvamentos instantâneos do Nexus2",
+ "memcard.section.onCard": "No cartão (%d)",
+ "memcard.section.states": "Save states do emulador"
 }
