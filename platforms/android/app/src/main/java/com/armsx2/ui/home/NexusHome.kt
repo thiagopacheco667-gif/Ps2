@@ -1,6 +1,7 @@
 package com.armsx2.ui.home
 
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.draw.drawWithContent
 
 import androidx.compose.ui.graphics.drawscope.rotate
 
@@ -496,7 +497,8 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     val pos = remember { androidx.compose.animation.core.Animatable(0f) }
     // A ring (owner's request, 11/12): the covers loop, so there are covers on the left from the
     // start and the line never ends — "Ver todos" sits between the last game and the first.
-    val centre by remember { derivedStateOf { Math.floorMod(pos.value.roundToInt(), count) } }
+    // Ends at "Ver todos", the last cover (owner's request, 11/12): no loop.
+    val centre by remember { derivedStateOf { pos.value.roundToInt().coerceIn(0, count - 1) } }
     var lastCentre by remember { mutableStateOf(-1) }
     LaunchedEffect(centre) {
         if (lastCentre >= 0 && centre != lastCentre) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.CAROUSEL)
@@ -507,13 +509,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     // eases into place (owner: "uma transição mais suave").
     val settle = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.92f, stiffness = 90f)
     val goTo: (Int) -> Unit = { i ->
-        // The nearest way round the ring to cover i.
-        val here = pos.value
-        val base = Math.floorMod(here.roundToInt(), count)
-        var d = i - base
-        if (d > count / 2) d -= count
-        if (d < -count / 2) d += count
-        scope.launch { pos.animateTo(here.roundToInt() + d.toFloat(), settle) }
+        scope.launch { pos.animateTo(i.coerceIn(0, count - 1).toFloat(), settle) }
     }
     val tracker = remember { androidx.compose.ui.input.pointer.util.VelocityTracker() }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -529,14 +525,14 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             onDragStart = { tracker.resetTracking() },
                             onDragEnd = {
                                 val v = -tracker.calculateVelocity().x / (widthPx * 0.45f)
-                                val target = (pos.value + v * 0.18f).roundToInt().toFloat()
+                                val target = (pos.value + v * 0.18f).roundToInt().coerceIn(0, count - 1).toFloat()
                                 scope.launch { pos.animateTo(target, settle, initialVelocity = v) }
                             },
-                            onDragCancel = { scope.launch { pos.animateTo(pos.value.roundToInt().toFloat(), settle) } },
+                            onDragCancel = { scope.launch { pos.animateTo(pos.value.roundToInt().coerceIn(0, count - 1).toFloat(), settle) } },
                         ) { change, dx ->
                             change.consume()
                             tracker.addPosition(change.uptimeMillis, change.position)
-                            scope.launch { pos.snapTo(pos.value - dx / (widthPx * 0.45f)) }
+                            scope.launch { pos.snapTo((pos.value - dx / (widthPx * 0.45f)).coerceIn(-0.35f, count - 0.65f)) }
                         }
                     },
                 contentAlignment = Alignment.Center,
@@ -546,15 +542,17 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                 // away, softly blurred. Previous covers sit to the left, next ones to the right; the
                 // front one is the largest. The extra covers past "Ver todos" ride the same ellipse,
                 // blurred so they read as "more games", not which.
-                val total = count
-                for (i in 0 until total) {
-                    // Where this cover is round the ring, from -count/2 to count/2.
-                    val raw = (i - pos.value) % count
-                    val k = when { raw > count / 2f -> raw - count; raw < -count / 2f -> raw + count; else -> raw }
+                // Blurred covers round the real ones: two on the left from the start (so the orbit is
+                // never empty there) and three after "Ver todos" — the rest of the library, unreadable.
+                val decoLeft = remember(all) { all.drop(HOME_CAROUSEL_LIMIT).reversed().take(2).ifEmpty { games.reversed().take(2) } }
+                for (slot in -decoLeft.size until count + extras.size) {
+                    val i = slot
+                    val k = slot - pos.value
                     if (k < -3.2f || k > 3.2f) continue
+                    val deco = slot < 0 || slot >= count
                     val shape = RoundedCornerShape(14.dp)
                     val isAll = i == games.size
-                    val isExtra = i >= count
+                    val isExtra = deco
                     val theta = k * 0.62f
                     val front = (kotlin.math.cos(theta) + 1f) / 2f
                     val far = kotlin.math.abs(k)
@@ -570,7 +568,20 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                 this.shape = shape
                                 clip = true
                             }
-                            .then(if (far >= 1.6f) Modifier.blur(((far - 1.2f) * 1.2f).coerceAtMost(3f).dp) else Modifier)
+                            .then(if (deco) Modifier.blur(5.dp) else if (far >= 1.6f) Modifier.blur(((far - 1.2f) * 1.2f).coerceAtMost(3f).dp) else Modifier)
+                            // Where covers overlap, the one behind fades out towards the centre instead of
+                            // showing a hard edge (owner: "mais degradê").
+                            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                val side = k.coerceIn(-1f, 1f)
+                                if (kotlin.math.abs(side) > 0.02f) {
+                                    val fade = kotlin.math.abs(side) * 0.85f
+                                    val brush = if (side > 0) Brush.horizontalGradient(0f to Color.Black.copy(alpha = 1f - fade), 0.45f to Color.Black)
+                                        else Brush.horizontalGradient(0.55f to Color.Black, 1f to Color.Black.copy(alpha = 1f - fade))
+                                    drawRect(brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                                }
+                            }
                             .padFocusRing(shape)
                             .clip(shape)
                             .clickable(enabled = !isExtra) {
@@ -609,7 +620,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                 Text(str("nexus.home.library.count").replace("{n}", all.size.toString()), fontSize = 11.sp, color = Color(0xFFA9BBDA))
                             }
                         } else {
-                            GameCoverArt(if (isExtra) extras[i - count] else games[i], Modifier.fillMaxSize(), whole = true)
+                            GameCoverArt(if (slot < 0) decoLeft[-slot - 1] else if (isExtra) extras[i - count] else games[i], Modifier.fillMaxSize(), whole = true)
                         }
                         // The ones further round the orbit sink into the dark.
                         val dim = ((1f - front) * 0.75f + if (isExtra) 0.3f else 0f).coerceAtMost(0.8f)
