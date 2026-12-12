@@ -783,51 +783,54 @@ private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot
  */
 @Composable
 private fun HomeBottomCards(last: GameInfo?, wide: Boolean) {
+    // 2nd round (editor 5ZhNKg97GGc8mYZED7pNsz): one strip without boxes — disc at the left, a thin
+    // vertical divider, the clock at the right.
     Row(
-        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp)
-            .height(if (wide) 78.dp else 118.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 10.dp)
+            .height(if (wide) 72.dp else 92.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (last != null) DiscCard(last, wide, Modifier.weight(1f).fillMaxHeight())
+        if (last != null) {
+            DiscCard(last, wide, Modifier.weight(1.25f).fillMaxHeight())
+            Box(
+                Modifier.padding(horizontal = 12.dp).width(1.dp).fillMaxHeight(0.62f)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF8CC0FF).copy(alpha = 0.22f), Color.Transparent)))
+            )
+        }
         ClockCard(wide, Modifier.weight(1f).fillMaxHeight())
     }
 }
 
-/** The last game's cover cut into a disc, spinning slowly; a tap starts the game. */
+/** The last game's cover cut into a disc, spinning slowly. Decorative only (owner's request): no tap. */
 @Composable
 private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
     val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "disc")
-    // Read in the draw phase only (NexusDisc's graphicsLayer): the spin never recomposes the card.
+    // Read in the draw phase only (NexusDisc's graphicsLayer): the spin never recomposes the strip.
     val angle = spin.animateFloat(
         0f, 360f,
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
         label = "disc-angle",
     )
-    val disc = if (wide) 56.dp else 56.dp
-    @Composable
-    fun Disc() = com.armsx2.ui.nexus.NexusDisc(game, disc, { angle.value })
-    val label = @Composable {
-        Text(str("nexus.home.disc.ready").uppercase(), fontSize = 10.sp, letterSpacing = 3.sp, color = LabelBlue, maxLines = 1)
-        Text(game.displayTitle(com.armsx2.EnglishTitles.enabled.value), fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FF), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = if (wide) TextAlign.Start else TextAlign.Center)
-    }
-    if (wide) {
-        Row(
-            modifier.softPanel().padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Disc()
-            Spacer(Modifier.width(12.dp))
-            Column { label() }
-        }
-    } else {
-        Column(
-            modifier.softPanel().padding(10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Disc()
-            Spacer(Modifier.height(10.dp))
-            label()
+    val disc = if (wide) 52.dp else 58.dp
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        // Contact shadow: a soft oval under the disc, so it sits on the floor instead of floating.
+        Box(
+            Modifier.size(disc).drawBehind {
+                val w = size.width * 0.86f
+                val h = size.height * 0.16f
+                drawOval(
+                    Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent), center = Offset(size.width / 2f, size.height + h * 0.1f), radius = w / 2f),
+                    topLeft = Offset((size.width - w) / 2f, size.height - h * 0.4f),
+                    size = androidx.compose.ui.geometry.Size(w, h),
+                )
+            },
+        ) { com.armsx2.ui.nexus.NexusDisc(game, disc, { angle.value }) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(str("nexus.home.disc.ready").uppercase(), fontSize = 9.sp, letterSpacing = 2.6.sp, color = LabelBlue, maxLines = 1)
+            Spacer(Modifier.height(2.dp))
+            Text(game.displayTitle(com.armsx2.EnglishTitles.enabled.value), fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FF), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("PlayStation 2", fontSize = 10.sp, letterSpacing = 0.6.sp, color = Color(0xFF8FA3C4), maxLines = 1)
         }
     }
 }
@@ -855,15 +858,14 @@ private fun ClockCard(wide: Boolean, modifier: Modifier) {
     val time = remember(now) { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now)) }
     val date = remember(now) { java.text.SimpleDateFormat("EEE · dd MMM", java.util.Locale.getDefault()).format(java.util.Date(now)).uppercase().replace(".", "") }
     Column(
-        modifier.softPanel().padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier,
+        horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(time, fontSize = if (wide) 28.sp else 40.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = 2.sp, color = Color(0xFFEAF2FF), maxLines = 1)
-        Text(date, fontSize = 10.sp, letterSpacing = 3.sp, color = Color(0xFFA9BEDF), maxLines = 1)
-        if (!wide) Spacer(Modifier.height(8.dp))
+        Text(time, fontSize = if (wide) 28.sp else 34.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = 1.5.sp, color = Color(0xFFEAF2FF), maxLines = 1)
+        Text(date, fontSize = 9.sp, letterSpacing = 2.6.sp, color = Color(0xFFA9BEDF), maxLines = 1)
         battery?.let { (pct, c) ->
-            Text("$pct%  ·  $c °C", fontSize = 12.sp, color = Color(0xFFCFE0FF), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+            Text("$pct%  ·  $c °C", fontSize = 11.sp, color = Color(0xFF8FA3C4), maxLines = 1, modifier = Modifier.padding(top = 3.dp))
         }
     }
 }
