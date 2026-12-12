@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -577,17 +578,43 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                     val theta = k * 0.62f
                     val front = (kotlin.math.cos(theta) + 1f) / 2f
                     val far = kotlin.math.abs(k)
+                    // The front cover "floats" (owner's choice in the editor, 12/12): it rises a little, casts
+                    // a large soft shadow all round and gets a light rim, so the covers behind read as clearly
+                    // behind — its edge is a step in depth, not a line across the next cover.
+                    val lift = ((1f - far * 2f).coerceIn(0f, 1f)).let { it * it * (3f - 2f * it) }
+                    if (lift > 0.01f) {
+                        Box(
+                            Modifier.zIndex(front * 10f - 0.05f).size(itemW + 64.dp, itemW / 0.7f + 64.dp)
+                                .graphicsLayer {
+                                    translationX = kotlin.math.sin(theta) * widthPx * 0.40f
+                                    translationY = (1f - kotlin.math.cos(theta)) * (itemW / 0.7f).toPx() * 0.10f + (14f - 10f) * lift * density
+                                    val sc = 0.52f + 0.48f * front * front
+                                    scaleX = sc; scaleY = sc
+                                }
+                                .drawBehind {
+                                    // A soft shadow made of stacked rounded rects (no blur needed, any Android).
+                                    val steps = 12
+                                    for (n in 0 until steps) {
+                                        val inset = (32.dp.toPx() * n) / steps
+                                        drawRoundRect(Color.Black.copy(alpha = 0.075f * lift),
+                                            topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                                            size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx() + 32.dp.toPx() - inset))
+                                    }
+                                },
+                        )
+                    }
                     Box(
                         Modifier.zIndex(front * 10f).width(itemW).aspectRatio(0.7f)
                             .graphicsLayer {
                                 // Past "Ver todos" a little further out to the side (owner, 12/12): they peek in less.
                                 translationX = kotlin.math.sin(theta) * widthPx * 0.40f + beyond * widthPx * 0.16f * kotlin.math.sign(k)
                                 // The front cover a little above the side ones (owner, 12/12): the sides sit lower.
-                                translationY = (1f - kotlin.math.cos(theta)) * size.height * 0.10f
+                                translationY = (1f - kotlin.math.cos(theta)) * size.height * 0.10f - 10.dp.toPx() * lift
                                 val sc = 0.52f + 0.48f * front * front
                                 scaleX = sc; scaleY = sc
                                 alpha = (if (far > 2.2f) (3.2f - far) else 1f).coerceIn(0f, 1f) * (if (isExtra) 0.8f else 1f)
-                                shadowElevation = 14f * density * front
+                                shadowElevation = (14f + 18f * lift) * density * front
                                 this.shape = shape
                                 clip = true
                             }
@@ -612,20 +639,13 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                         else Brush.horizontalGradient(0f to Color.Black, *stops.reversed().map { (1f - it) to a(it) }.toTypedArray())
                                     drawRect(brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                                 }
-                                // (3) The front cover's edge reads as depth, not as a line: a soft shadow it
-                                // "casts" on the cover behind, darkest at the side facing the centre and gone by
-                                // the middle of that cover, so the visible strip next to the front edge is darker.
-                                val sh = ((ak - 0.35f) / 0.5f).coerceIn(0f, 1f)
-                                if (sh > 0.01f) {
-                                    val c0 = Color.Black.copy(alpha = 0.55f * sh)
-                                    val band = if (k > 0) Brush.horizontalGradient(0f to c0, 0.3f to c0.copy(alpha = 0.3f * sh), 0.6f to Color.Transparent)
-                                        else Brush.horizontalGradient(0.4f to Color.Transparent, 0.7f to c0.copy(alpha = 0.3f * sh), 1f to c0)
-                                    drawRect(band, blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+                                // A light rim and a thin top highlight on the floating front cover.
+                                if (lift > 0.01f) {
+                                    drawRoundRect(Color(0xFFAAD2FF).copy(alpha = 0.45f * lift), cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
+                                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                                    drawLine(Color.White.copy(alpha = 0.25f * lift), androidx.compose.ui.geometry.Offset(14.dp.toPx(), 1.dp.toPx()),
+                                        androidx.compose.ui.geometry.Offset(size.width - 14.dp.toPx(), 1.dp.toPx()), 1.dp.toPx())
                                 }
-                                // And a fine light rim on the front cover, so its edge is a clean, lit border.
-                                val rim = ((0.35f - ak) / 0.35f).coerceIn(0f, 1f)
-                                if (rim > 0.01f) drawRoundRect(Color(0xFF7FB3FF).copy(alpha = 0.28f * rim), cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
-                                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                             }
                             .padFocusRing(shape)
                             .clip(shape)
@@ -676,7 +696,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             GameCoverArt(order[i]!!, if (beyond > 0.01f) Modifier.fillMaxSize().blur((3f * beyond).dp) else Modifier.fillMaxSize(), whole = true)
                         }
                         // The ones further round the orbit sink into the dark; those past "Ver todos" more.
-                        val dim = ((1f - front) * 0.75f + 0.12f * beyond).coerceAtMost(0.85f)
+                        val dim = ((1f - front) * 0.95f + 0.12f * beyond).coerceAtMost(0.88f)
                         if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = dim)))
                     }
                 }
