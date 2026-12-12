@@ -2825,5 +2825,9 @@
  "memcard.section.states": "Save states do emulador",
  "memcard.states.mine": "Feitos com este cartão",
  "memcard.states.others": "Outros save states",
- "memcard.stage.hint": "Toque num memory card"
+ "memcard.stage.hint": "Toque num memory card",
+ "memcard.cardN": "Memory Card %d",
+ "memcard.freeShort": "%s livres",
+ "memcard.lastSave": "Último: %1$s · %2$s",
+ "memcard.section.onCardPlain": "No cartão"
 }
