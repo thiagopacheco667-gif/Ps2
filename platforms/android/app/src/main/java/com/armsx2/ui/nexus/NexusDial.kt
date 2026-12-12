@@ -86,7 +86,7 @@ fun NexusDial(size: Dp, modifier: Modifier = Modifier) {
             }
             override fun onAccuracyChanged(s: Sensor?, a: Int) {}
         }
-        if (sensor != null) sm.registerListener(l, sensor, SensorManager.SENSOR_DELAY_UI)
+        if (sensor != null) sm?.registerListener(l, sensor, SensorManager.SENSOR_DELAY_UI)
         onDispose { sm?.unregisterListener(l) }
     }
     val tm = rememberTextMeasurer(cacheSize = 32)
