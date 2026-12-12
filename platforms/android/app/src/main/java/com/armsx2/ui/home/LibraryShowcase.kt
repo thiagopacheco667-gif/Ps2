@@ -139,7 +139,7 @@ internal fun LibraryShowcase(
             Column(Modifier.fillMaxSize()) {
                 Hero(game, filter, onTag, onOpen, wide = false, Modifier.fillMaxWidth().height(heroH))
                 Spacer(Modifier.height(10.dp))
-                ShowcaseDock(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(76.dp))
+                ShowcaseDock(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(86.dp))
                 Spacer(Modifier.height(16.dp))
                 Collection(
                     games, shown, sel, filter, { filter = null }, onSelect, onOpen, onDetails, tools,
@@ -189,14 +189,10 @@ private fun ShowcaseDock(modifier: Modifier) {
     val info by androidx.compose.runtime.produceState<DockInfo?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { readDock(context) }.getOrNull() }
     }
-    val cards = info?.cards
-    com.armsx2.ui.nexus.MemoryCardDock(
-        label = "Memory Card",
-        value = cards?.let { str(if (it == 1) "nexus.home.q.card1" else "nexus.home.q.cardsN").replace("{n}", it.toString()) }
-            ?: str("nexus.ingame.notAvailable"),
+    // The PS2's front with the two cards in their slots (owner's choice "2", 12/12).
+    com.armsx2.ui.nexus.Ps2FrontDock(
         slots = info?.slots ?: listOf(com.armsx2.ui.nexus.DockSlot(false), com.armsx2.ui.nexus.DockSlot(false)),
         modifier = modifier,
-        onSlot = { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.MemoryCardManager()) },
         onClick = { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.MemoryCardManager()) },
     )
 }
@@ -243,15 +239,13 @@ private fun Collection(
     Column(
         modifier
     ) {
-        // The collection's title on a strip of frosted glass (owner's request, 11/12), the covers below
-        // on the screen itself.
+        // The collection's title with a small blue marker (owner's PS2-classic design, 12/12).
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp).clip(RoundedCornerShape(16.dp))
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.035f))))
-                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Blue.copy(alpha = 0.10f))), RoundedCornerShape(16.dp))
-                .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF7FB3FF)))
+            Spacer(Modifier.width(8.dp))
             Text(str("nexus.showcase.collection"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Ink, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             if (filter != null) {
@@ -506,7 +500,9 @@ private fun ShowcaseHero(
                     withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF7FB3FF), fontWeight = FontWeight.Medium)) { append("2") }
                 },
                 fontSize = 18.sp, fontWeight = FontWeight.Light, letterSpacing = 6.sp, maxLines = 1,
+                modifier = Modifier.weight(1f),
             )
+            Text(str("games.section.library"), fontSize = 12.sp, color = Ink2, letterSpacing = 1.sp, maxLines = 1)
         }
         // The text, over the lower part of the art (shadowed so it reads on any picture).
         val shadow = androidx.compose.ui.graphics.Shadow(Night.copy(alpha = 0.75f), Offset(0f, 1f), 10f)
@@ -514,12 +510,15 @@ private fun ShowcaseHero(
             Modifier.align(Alignment.BottomStart).fillMaxWidth()
                 .padding(start = 20.dp, end = if (wide) 28.dp else 30.dp, bottom = 2.dp),
         ) {
+            Text(str("nexus.showcase.featured").uppercase(), fontSize = 9.sp, letterSpacing = 3.sp, color = Ink2,
+                style = androidx.compose.ui.text.TextStyle(shadow = shadow))
             Text(
                 game.title,
                 style = androidx.compose.ui.text.TextStyle(shadow = shadow),
                 fontSize = if (wide) 26.sp else 28.sp, lineHeight = if (wide) 30.sp else 32.sp,
                 fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
+            Text("PlayStation 2", fontSize = 12.sp, color = Color(0xFFC9D6EE), style = androidx.compose.ui.text.TextStyle(shadow = shadow))
             ShowcaseTags(game, filter, onTag, Modifier.padding(top = 8.dp))
             val a = about
             if (a?.synopsis != null) {

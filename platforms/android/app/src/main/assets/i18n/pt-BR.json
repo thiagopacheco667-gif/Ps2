@@ -2803,5 +2803,8 @@
  "memcard.iconsIn": "Ícones no %s",
  "memcard.tab.saves": "Saves",
  "memcard.tab.icons": "Ícones",
- "memcard.badge.icon": "ÍCONE"
+ "memcard.badge.icon": "ÍCONE",
+ "nexus.showcase.featured": "Jogo em destaque",
+ "nexus.showcase.capEach": "%s cada",
+ "nexus.showcase.manage": "Gerenciar"
 }

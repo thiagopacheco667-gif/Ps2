@@ -490,11 +490,17 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     // big, the next ones smaller, darker and further up behind it. Five games at most; the last card
     // is "Ver todos", which opens the library where every game is.
     val games = remember(all) { all.take(HOME_CAROUSEL_LIMIT) }
-    val count = games.size + 1
+    // Free both ways (owner's request, 12/12): the last game played in the middle, the next ones on
+    // either side, and "Ver todos" at both ends — reaching it means tapping it for the whole library.
+    val order: List<GameInfo?> = remember(games) {
+        listOf<GameInfo?>(null) + games.drop(3).reversed() + games.take(1) + games.drop(1).take(2) + listOf<GameInfo?>(null)
+    }
+    val count = order.size
+    val startAt = remember(games) { 1 + games.drop(3).size }
     // A few more covers behind "Ver todos", blurred and dark so they read as "more games", not which.
     val extras = remember(all) { all.drop(HOME_CAROUSEL_LIMIT).take(3) }
     val scope = rememberCoroutineScope()
-    val pos = remember { androidx.compose.animation.core.Animatable(0f) }
+    val pos = remember(games) { androidx.compose.animation.core.Animatable(startAt.toFloat()) }
     // A ring (owner's request, 11/12): the covers loop, so there are covers on the left from the
     // start and the line never ends — "Ver todos" sits between the last game and the first.
     // Ends at "Ver todos", the last cover (owner's request, 11/12): no loop.
@@ -503,7 +509,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     LaunchedEffect(centre) {
         if (lastCentre >= 0 && centre != lastCentre) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.CAROUSEL)
         lastCentre = centre
-        onCentre(games.getOrNull(centre))
+        onCentre(order.getOrNull(centre))
     }
     // Settling is a soft spring carrying the finger's speed, so a swipe glides round the orbit and
     // eases into place (owner: "uma transição mais suave").
@@ -544,14 +550,13 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                 // blurred so they read as "more games", not which.
                 // Blurred covers round the real ones: two on the left from the start (so the orbit is
                 // never empty there) and three after "Ver todos" — the rest of the library, unreadable.
-                val decoLeft = remember(all) { all.drop(HOME_CAROUSEL_LIMIT).reversed().take(2).ifEmpty { games.reversed().take(2) } }
-                for (slot in -decoLeft.size until count + extras.size) {
+                for (slot in 0 until count) {
                     val i = slot
                     val k = slot - pos.value
                     if (k < -3.2f || k > 3.2f) continue
-                    val deco = slot < 0 || slot >= count
+                    val deco = false
                     val shape = RoundedCornerShape(14.dp)
-                    val isAll = i == games.size
+                    val isAll = order[i] == null
                     val isExtra = deco
                     val theta = k * 0.62f
                     val front = (kotlin.math.cos(theta) + 1f) / 2f
@@ -568,7 +573,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                 this.shape = shape
                                 clip = true
                             }
-                            .then(if (deco) Modifier.blur(5.dp) else if (far >= 1.6f) Modifier.blur(((far - 1.2f) * 1.2f).coerceAtMost(3f).dp) else Modifier)
+
                             // Where covers overlap, the one behind fades out towards the centre instead of
                             // showing a hard edge (owner: "mais degradê").
                             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
@@ -587,7 +592,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             .clickable(enabled = !isExtra) {
                                 if (i != centre) goTo(i)
                                 else if (isAll) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.selectTab(com.armsx2.navigation.MainTab.Library) }
-                                else { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.openFrom(AppRoute.GameDetail(games[i])) }
+                                else { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.openFrom(AppRoute.GameDetail(order[i]!!)) }
                             },
                     ) {
                         if (isAll) {
@@ -620,7 +625,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                 Text(str("nexus.home.library.count").replace("{n}", all.size.toString()), fontSize = 11.sp, color = Color(0xFFA9BBDA))
                             }
                         } else {
-                            GameCoverArt(if (slot < 0) decoLeft[-slot - 1] else if (isExtra) extras[i - count] else games[i], Modifier.fillMaxSize(), whole = true)
+                            GameCoverArt(order[i]!!, Modifier.fillMaxSize(), whole = true)
                         }
                         // The ones further round the orbit sink into the dark.
                         val dim = ((1f - front) * 0.75f + if (isExtra) 0.3f else 0f).coerceAtMost(0.8f)
@@ -629,7 +634,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                 }
             }
             if (showTitle) Text(
-                games.getOrNull(centre)?.displayTitle(forceEn) ?: str("nexus.home.seeAll"),
+                order.getOrNull(centre)?.displayTitle(forceEn) ?: str("nexus.home.seeAll"),
                 fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFDDE3F5),
                 maxLines = titleLines, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().height(titleH - 2.dp).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),

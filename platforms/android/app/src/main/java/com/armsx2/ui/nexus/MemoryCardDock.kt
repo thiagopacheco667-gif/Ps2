@@ -264,61 +264,49 @@ private fun DockSlotView(
 }
 
 /**
- * A PS2 memory card front-on: charcoal plastic with a lit bevel and the clipped corner, ridges on
- * its side, the dark label window ("MEMORY CARD", its capacity, a blue line), the gold contacts at
- * the end that goes in, and a sheen that moves with [light].
+ * A PS2 memory card front-on, close to the original (owner's request, 12/12: "less futuristic"):
+ * matte black plastic with the clipped top-right corner and a faint lit edge, the slightly recessed
+ * label with "PS2", "MEMORY CARD" and its capacity in grey, and the horizontal grip ridges on the
+ * lower half. [light] only moves a soft sheen.
  */
 fun DrawScope.drawRealCard(s: Size, light: Offset, capacity: String?, measurer: TextMeasurer?) {
-    val w = s.width; val h = s.height; val r = w * 0.05f
+    val w = s.width; val h = s.height
+    val x = { v: Float -> v / 70f * w }
+    val y = { v: Float -> v / 100f * h }
     val body = Path().apply {
-        moveTo(r, 0f); lineTo(w * 0.73f, 0f); lineTo(w, h * 0.17f); lineTo(w, h - r)
-        quadraticTo(w, h, w - r, h); lineTo(r, h); quadraticTo(0f, h, 0f, h - r); lineTo(0f, r); quadraticTo(0f, 0f, r, 0f); close()
+        moveTo(x(4f), y(2f)); lineTo(x(56f), y(2f)); lineTo(x(66f), y(12f)); lineTo(x(66f), y(96f))
+        quadraticTo(x(66f), y(98f), x(64f), y(98f)); lineTo(x(4f), y(98f)); quadraticTo(x(2f), y(98f), x(2f), y(96f))
+        lineTo(x(2f), y(4f)); quadraticTo(x(2f), y(2f), x(4f), y(2f)); close()
     }
-    // Side thickness (seen because the card leans) and its shadow.
-    translate(w * 0.05f, h * 0.035f) { drawPath(body, Color.Black.copy(alpha = 0.55f)) }
-    translate(w * 0.025f, 0f) { drawPath(body, Brush.horizontalGradient(listOf(Color(0xFF2B303B), Color(0xFF0C0E13)))) }
-    drawPath(body, Brush.linearGradient(listOf(Color(0xFF555B67), Color(0xFF2D3139), Color(0xFF17191E), Color(0xFF0C0D10)), end = Offset(w, h)))
-    drawPath(body, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.06f), Color.Black.copy(alpha = 0.6f)), end = Offset(w, h)), style = Stroke(w * 0.018f))
-    // The corner's fold line.
-    drawLine(Color.Black.copy(alpha = 0.35f), Offset(w * 0.73f, 0f), Offset(w * 0.73f, h * 0.13f), w * 0.01f)
-    drawLine(Color.Black.copy(alpha = 0.35f), Offset(w * 0.77f, h * 0.17f), Offset(w, h * 0.17f), w * 0.01f)
-    // Ridges along the right side.
-    for (k in 0 until 6) {
-        val y = h * (0.30f + k * 0.04f)
-        drawLine(Color.Black.copy(alpha = 0.45f), Offset(w * 0.85f, y), Offset(w * 0.90f, y), w * 0.012f)
-        drawLine(Color.White.copy(alpha = 0.10f), Offset(w * 0.85f, y + h * 0.01f), Offset(w * 0.90f, y + h * 0.01f), w * 0.008f)
-    }
-    // Label window.
-    val lx = w * 0.14f; val ly = h * 0.13f; val lw = w * 0.62f; val lh = h * 0.44f
-    drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF1C1F25), Color(0xFF0A0B0E)), startY = ly, endY = ly + lh),
-        topLeft = Offset(lx, ly), size = Size(lw, lh), cornerRadius = CornerRadius(w * 0.04f))
-    drawRoundRect(Color.Black.copy(alpha = 0.7f), topLeft = Offset(lx, ly), size = Size(lw, lh), cornerRadius = CornerRadius(w * 0.04f), style = Stroke(w * 0.012f))
-    drawRoundRect(DockBlue.copy(alpha = 0.85f), topLeft = Offset(lx + lw * 0.08f, ly + lh * 0.10f), size = Size(lw * 0.84f, lh * 0.05f), cornerRadius = CornerRadius(lh * 0.03f))
-    if (measurer != null && w > 30f) {
-        val big = TextStyle(color = Color(0xFFD7E2F5), fontSize = (w * 0.075f / density).sp, fontWeight = FontWeight.SemiBold, letterSpacing = (w * 0.012f / density).sp)
-        val small = TextStyle(color = DockBlue, fontSize = (w * 0.06f / density).sp, letterSpacing = (w * 0.008f / density).sp)
-        listOf("MEMORY" to 0.38f, "CARD" to 0.58f).forEach { (t, fy) ->
-            val m = measurer.measure(t, big)
-            drawText(m, topLeft = Offset(lx + (lw - m.size.width) / 2, ly + lh * fy - m.size.height / 2))
+    translate(w * 0.03f, h * 0.025f) { drawPath(body, Color.Black.copy(alpha = 0.5f)) }
+    drawPath(body, Brush.linearGradient(listOf(Color(0xFF2A2B2F), Color(0xFF18191C), Color(0xFF0E0F11)), end = Offset(w, h)))
+    drawPath(body, Color(0xFF3A3B40), style = Stroke(w * 0.014f))
+    drawLine(Color.White.copy(alpha = 0.18f), Offset(x(4.5f), y(3f)), Offset(x(55.5f), y(3f)), w * 0.014f)
+    // The label, a little recessed.
+    val lx = x(8f); val ly = y(10f); val lw = x(50f); val lh = y(40f)
+    drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF1F2023), Color(0xFF141517)), startY = ly, endY = ly + lh),
+        topLeft = Offset(lx, ly), size = Size(lw, lh), cornerRadius = CornerRadius(x(2f)))
+    drawRoundRect(Color(0xFF0A0A0C), topLeft = Offset(lx, ly), size = Size(lw, lh), cornerRadius = CornerRadius(x(2f)), style = Stroke(w * 0.012f))
+    if (measurer != null && w > 26f) {
+        fun label(t: String, cy: Float, size: Float, color: Color, weight: FontWeight, italic: Boolean = false) {
+            val st = TextStyle(color = color, fontSize = (x(size) / density).sp, fontWeight = weight, letterSpacing = (x(size * 0.15f) / density).sp,
+                fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic else null)
+            val m = measurer.measure(t, st)
+            drawText(m, topLeft = Offset(x(33f) - m.size.width / 2f, y(cy) - m.size.height / 2f))
         }
-        capacity?.let { cap ->
-            val m = measurer.measure(cap, small)
-            drawText(m, topLeft = Offset(lx + (lw - m.size.width) / 2, ly + lh * 0.82f - m.size.height / 2))
-        }
+        label("PS2", 24f, 7.2f, Color(0xFFC8CBD2), FontWeight.Bold, italic = true)
+        label("MEMORY CARD", 35f, 4.6f, Color(0xFF9EA3AD), FontWeight.SemiBold)
+        capacity?.let { label("(" + it.replace(" ", "") + ")", 43f, 4f, Color(0xFF7F8590), FontWeight.Normal) }
     }
-    // Contacts at the end that goes into the slot.
-    drawRoundRect(Color(0xFF07080A), topLeft = Offset(w * 0.11f, h * 0.80f), size = Size(w * 0.72f, h * 0.11f), cornerRadius = CornerRadius(w * 0.02f))
-    for (k in 0 until 9) {
-        drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFF8A6A22), Color(0xFFF4D57E), Color(0xFF8A6A22))),
-            topLeft = Offset(w * (0.135f + k * 0.075f), h * 0.82f), size = Size(w * 0.045f, h * 0.08f), cornerRadius = CornerRadius(w * 0.008f))
+    // Grip ridges.
+    for (q in 0 until 8) {
+        val ry = y(60f + q * 3.6f)
+        drawRoundRect(Color(0xFF0B0B0D), topLeft = Offset(x(10f), ry), size = Size(x(46f), y(1.4f)), cornerRadius = CornerRadius(y(0.7f)))
+        drawRect(Color.White.copy(alpha = 0.07f), topLeft = Offset(x(10f), ry + y(1.4f)), size = Size(x(46f), y(0.6f)))
     }
-    // Sheen: a soft light that slides with the phone's tilt, plus the fixed glare on the top-left.
-    drawPath(body, Brush.radialGradient(
-        listOf(Color.White.copy(alpha = 0.30f), Color.Transparent),
-        center = Offset(w * (0.35f + light.x * 0.35f), h * (0.25f + light.y * 0.25f)), radius = w * 0.75f,
-    ))
-    val glare = Path().apply { moveTo(r, 0f); lineTo(w * 0.73f, 0f); lineTo(w * 0.80f, h * 0.07f); lineTo(0f, h * 0.55f); lineTo(0f, r); close() }
-    drawPath(glare, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.18f), Color.Transparent), end = Offset(w * 0.5f, h * 0.4f)))
+    // A soft sheen that moves with the phone's tilt.
+    drawPath(body, Brush.radialGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent),
+        center = Offset(w * (0.35f + light.x * 0.3f), h * (0.25f + light.y * 0.2f)), radius = w * 0.8f))
 }
 
 /** The dock's thick base under the face, and its shadow. */
@@ -398,3 +386,141 @@ fun rememberTiltLight(): State<Offset> {
 fun memoryCardCapacity(file: java.io.File): String =
     if (file.isDirectory) com.armsx2.i18n.I18n.get("memcard.type.folder").uppercase()
     else ((file.length() + 512 * 1024) / (1024 * 1024)).coerceAtLeast(1).let { "$it MB" }
+
+/**
+ * The library's memory card panel (owner's PS2-classic design, 12/12): two PS2 8 MB cards side by
+ * side, leaning a little, the count and capacity, and "Gerenciar". Each card rises on its own while
+ * held and drops back when let go (the same lift as the drawer); a tap anywhere opens the manager.
+ */
+@Composable
+fun MemoryCardStrip(
+    title: String,
+    detail: String,
+    manage: String,
+    slots: List<DockSlot>,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val light by rememberTiltLight()
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier.clip(shape)
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.02f))))
+            .drawBehind { drawRoundRect(DockBlue.copy(alpha = 0.22f), cornerRadius = CornerRadius(16.dp.toPx()), style = Stroke(1.dp.toPx())) }
+            .clickable { onClick() }
+            .padding(start = 10.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val measurer = rememberTextMeasurer()
+        Box(Modifier.width(88.dp).fillMaxHeight()) {
+            slots.take(2).forEachIndexed { i, s ->
+                StripCard(i, s, light, measurer, Modifier.align(Alignment.BottomStart).padding(start = (4 + i * 34).dp, bottom = 6.dp), onClick)
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DockInk, maxLines = 1)
+            Text(detail, fontSize = 12.sp, color = Color(0xFFA9BBDA), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("$manage ›", fontSize = 12.sp, color = DockBlue, maxLines = 1)
+    }
+}
+
+@Composable
+private fun StripCard(index: Int, slot: DockSlot, light: Offset, measurer: TextMeasurer, modifier: Modifier, onTap: () -> Unit) {
+    var held by remember { mutableStateOf(false) }
+    val lift by animateFloatAsState(if (held) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = 260f), label = "strip-lift")
+    val lean = if (index == 0) -8f else 6f
+    Canvas(
+        modifier.width(40.dp).height(52.dp)
+            .graphicsLayer {
+                rotationZ = lean * (1f - lift * 0.6f)
+                translationY = -lift * 14.dp.toPx()
+                scaleX = 1f + lift * 0.08f; scaleY = 1f + lift * 0.08f
+                alpha = if (slot.present) 1f else 0.35f
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = { held = true; tryAwaitRelease(); held = false },
+                    onTap = { onTap() },
+                )
+            },
+    ) {
+        translate(left = 0f, top = 0f) {
+            drawRealCard(Size(size.width, size.width / 0.78f), light, slot.capacity, measurer)
+        }
+    }
+}
+
+/**
+ * The library's memory card piece as the PS2's own front (owner's choice "2", 12/12): the console's
+ * dark horizontal bands, the slot numbers 1 and 2, the two MEMORY CARD openings with the cards in
+ * them and a small light under each — and only a discreet printed "MEMORY CARD" on the left. Each
+ * card rises out of its slot while held; a tap opens the manager.
+ */
+@Composable
+fun Ps2FrontDock(slots: List<DockSlot>, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val light by rememberTiltLight()
+    val measurer = rememberTextMeasurer()
+    Box(
+        modifier.clip(RoundedCornerShape(10.dp))
+            .drawBehind {
+                drawRect(Color(0xFF16171A))
+                val band = 10.dp.toPx(); var yy = 0f
+                while (yy < size.height) {
+                    drawRect(Color(0xFF2B2C30), topLeft = Offset(0f, yy), size = Size(size.width, 1f))
+                    drawRect(Color(0xFF0B0B0D), topLeft = Offset(0f, yy + band - 2f), size = Size(size.width, 1f))
+                    drawRect(Color(0xFF1E1F23), topLeft = Offset(0f, yy + band - 1f), size = Size(size.width, 1f))
+                    yy += band
+                }
+                drawRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.06f), Color.Transparent),
+                    center = Offset(size.width * (0.5f + light.x * 0.4f), size.height * 0.3f), radius = size.width * 0.5f))
+            }
+            .clickable { onClick() },
+    ) {
+        Text("MEMORY CARD", fontSize = 8.sp, letterSpacing = 2.sp, color = Color(0xFF7F8590),
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 14.dp))
+        Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 10.dp)) {
+            slots.take(2).forEachIndexed { i, s -> FrontSlot(i, s, light, measurer, onClick) }
+        }
+    }
+}
+
+@Composable
+private fun FrontSlot(index: Int, slot: DockSlot, light: Offset, measurer: TextMeasurer, onTap: () -> Unit) {
+    var held by remember { mutableStateOf(false) }
+    val lift by animateFloatAsState(if (held) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = 260f), label = "front-lift")
+    Canvas(
+        Modifier.width(86.dp).fillMaxHeight()
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }, onTap = { onTap() })
+            },
+    ) {
+        val frameTop = size.height * 0.53f; val frameH = 16.dp.toPx()
+        val fx = 4.dp.toPx(); val fw = size.width - 8.dp.toPx()
+        // The card, its lower half inside the opening.
+        if (slot.present) {
+            val cw = 34.dp.toPx(); val ch = cw / 0.70f
+            val top = frameTop + frameH / 2f - ch * 0.62f - lift * 16.dp.toPx()
+            clipRect(bottom = frameTop + frameH / 2f) {
+                translate(left = (size.width - cw) / 2f, top = top) { drawRealCard(Size(cw, ch), light, slot.capacity, measurer) }
+            }
+        }
+        // The opening's frame and the dark slot.
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF2E2F34), Color(0xFF1A1B1F)), startY = frameTop, endY = frameTop + frameH),
+            topLeft = Offset(fx, frameTop), size = Size(fw, frameH), cornerRadius = CornerRadius(3.dp.toPx()))
+        drawRoundRect(Color(0xFF050506), topLeft = Offset(fx, frameTop), size = Size(fw, frameH), cornerRadius = CornerRadius(3.dp.toPx()), style = Stroke(1f))
+        drawRoundRect(Color(0xFF050506), topLeft = Offset(fx + 6.dp.toPx(), frameTop + 4.dp.toPx()), size = Size(fw - 12.dp.toPx(), frameH - 8.dp.toPx()),
+            cornerRadius = CornerRadius(2.dp.toPx()))
+        drawLine(Color.White.copy(alpha = 0.08f), Offset(fx + 2f, frameTop + frameH + 0.5f), Offset(fx + fw - 2f, frameTop + frameH + 0.5f), 1f)
+        // The slot's number, printed at its top left.
+        val n = measurer.measure("${index + 1}", TextStyle(color = Color(0xFFAEB3BD), fontSize = 10.sp))
+        drawText(n, topLeft = Offset(fx + 4.dp.toPx(), frameTop - n.size.height - 1.dp.toPx()))
+        // The small light under it.
+        val c = Offset(size.width / 2f, frameTop + frameH + 8.dp.toPx())
+        if (slot.present) {
+            drawCircle(DockBlue.copy(alpha = 0.35f), 5.dp.toPx(), c)
+            drawCircle(DockBlue, 2.dp.toPx(), c)
+        } else drawCircle(LedOff, 2.dp.toPx(), c)
+    }
+}
