@@ -161,6 +161,9 @@ fun str(key: String): String {
  */
 private val BASE_EN: Map<String, String> = mapOf(
     // --- Nexus2 ---
+        "nexus.showcase.featured" to "Featured game",
+        "nexus.showcase.capEach" to "%s each",
+        "nexus.showcase.manage" to "Manage",
         "memcard.iconsIn" to "Icons on %s",
         "memcard.tab.saves" to "Saves",
         "memcard.tab.icons" to "Icons",

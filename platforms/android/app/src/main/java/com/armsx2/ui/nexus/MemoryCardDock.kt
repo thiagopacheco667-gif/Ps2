@@ -398,3 +398,68 @@ fun rememberTiltLight(): State<Offset> {
 fun memoryCardCapacity(file: java.io.File): String =
     if (file.isDirectory) com.armsx2.i18n.I18n.get("memcard.type.folder").uppercase()
     else ((file.length() + 512 * 1024) / (1024 * 1024)).coerceAtLeast(1).let { "$it MB" }
+
+/**
+ * The library's memory card panel (owner's PS2-classic design, 12/12): two PS2 8 MB cards side by
+ * side, leaning a little, the count and capacity, and "Gerenciar". Each card rises on its own while
+ * held and drops back when let go (the same lift as the drawer); a tap anywhere opens the manager.
+ */
+@Composable
+fun MemoryCardStrip(
+    title: String,
+    detail: String,
+    manage: String,
+    slots: List<DockSlot>,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val light by rememberTiltLight()
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier.clip(shape)
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.02f))))
+            .drawBehind { drawRoundRect(DockBlue.copy(alpha = 0.22f), cornerRadius = CornerRadius(16.dp.toPx()), style = Stroke(1.dp.toPx())) }
+            .clickable { onClick() }
+            .padding(start = 10.dp, end = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val measurer = rememberTextMeasurer()
+        Box(Modifier.width(88.dp).fillMaxHeight()) {
+            slots.take(2).forEachIndexed { i, s ->
+                StripCard(i, s, light, measurer, Modifier.align(Alignment.BottomStart).padding(start = (4 + i * 34).dp, bottom = 6.dp), onClick)
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = DockInk, maxLines = 1)
+            Text(detail, fontSize = 12.sp, color = Color(0xFFA9BBDA), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("$manage ›", fontSize = 12.sp, color = DockBlue, maxLines = 1)
+    }
+}
+
+@Composable
+private fun StripCard(index: Int, slot: DockSlot, light: Offset, measurer: TextMeasurer, modifier: Modifier, onTap: () -> Unit) {
+    var held by remember { mutableStateOf(false) }
+    val lift by animateFloatAsState(if (held) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = 260f), label = "strip-lift")
+    val lean = if (index == 0) -8f else 6f
+    Canvas(
+        modifier.width(40.dp).height(52.dp)
+            .graphicsLayer {
+                rotationZ = lean * (1f - lift * 0.6f)
+                translationY = -lift * 14.dp.toPx()
+                scaleX = 1f + lift * 0.08f; scaleY = 1f + lift * 0.08f
+                alpha = if (slot.present) 1f else 0.35f
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onPress = { held = true; tryAwaitRelease(); held = false },
+                    onTap = { onTap() },
+                )
+            },
+    ) {
+        translate(left = 0f, top = 0f) {
+            drawRealCard(Size(size.width, size.width / 0.78f), light, slot.capacity, measurer)
+        }
+    }
+}
