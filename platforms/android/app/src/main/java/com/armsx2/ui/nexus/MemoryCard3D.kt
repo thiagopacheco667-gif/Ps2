@@ -94,10 +94,10 @@ private class CardsRenderer(context: Context, count: Int) : UiHelper.RendererCal
         view.setAntiAliasing(View.AntiAliasing.FXAA)
         renderer.setClearOptions(Renderer.ClearOptions().apply { clear = true }) // clears to transparent
         camera.setExposure(16f, 1f / 125f, 100f)
-        // (World y grows downwards, as on screen.) A soft key light from the upper left, in front, and a cool even fill: plastic reads as
+        // A soft key light from the upper left, in front, and a cool even fill: plastic reads as
         // plastic, the gold contacts as metal.
         LightManager.Builder(LightManager.Type.DIRECTIONAL)
-            .color(1f, 0.98f, 0.95f).intensity(105_000f).direction(0.45f, 0.6f, -0.7f).castShadows(false)
+            .color(1f, 0.98f, 0.95f).intensity(105_000f).direction(0.45f, -0.6f, -0.7f).castShadows(false)
             .build(engine, sun)
         scene.addEntity(sun)
         indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(0.78f, 0.84f, 1f)).intensity(26_000f).build(engine)
@@ -141,9 +141,8 @@ private class CardsRenderer(context: Context, count: Int) : UiHelper.RendererCal
         this.width = width
         this.height = height
         view.viewport = Viewport(0, 0, width, height)
-        // Orthographic, in the view's own pixels with the origin at the top left, so a pose is
-        // where the card is on screen.
-        camera.setProjection(Camera.Projection.ORTHO, 0.0, width.toDouble(), height.toDouble(), 0.0, -2000.0, 2000.0)
+        // Orthographic, in the view's own pixels (origin at the bottom left, y up).
+        camera.setProjection(Camera.Projection.ORTHO, 0.0, width.toDouble(), 0.0, height.toDouble(), -2000.0, 2000.0)
         request()
     }
 
@@ -160,9 +159,10 @@ private class CardsRenderer(context: Context, count: Int) : UiHelper.RendererCal
             val p = poses.getOrNull(i) ?: return@forEachIndexed
             val s = p.height / MODEL_HEIGHT
             Matrix.setIdentityM(m, 0)
-            Matrix.translateM(m, 0, p.cx, p.cy - p.lift, 0f)
-            // Screen y grows downwards here, so flip the model's y (it is built y-up).
-            Matrix.scaleM(m, 0, s, -s, s)
+            // World y grows upwards (no mirroring anywhere: a mirrored model gets its faces culled
+            // the wrong way and showed its inside, all black), so the pose's screen y is flipped here.
+            Matrix.translateM(m, 0, p.cx, height - p.cy + p.lift, 0f)
+            Matrix.scaleM(m, 0, s, s, s)
             Matrix.rotateM(tmp.also { Matrix.setIdentityM(it, 0) }, 0, Math.toDegrees(p.pitch.toDouble()).toFloat(), 1f, 0f, 0f)
             Matrix.multiplyMM(m, 0, m.copyOf(), 0, tmp, 0)
             Matrix.setIdentityM(tmp, 0)
