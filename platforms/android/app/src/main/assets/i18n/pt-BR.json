@@ -2835,5 +2835,7 @@
  "memcard.stage.saves": "Saves",
  "memcard.stage.inCards": "nos cartões",
  "memcard.stage.last": "último · %s",
- "nexus.home.collectionBand": "BIBLIOTECA"
+ "nexus.home.collectionBand": "BIBLIOTECA",
+ "nexus.home.yourGames": "Seus jogos",
+ "nexus.home.swipeMore": "arraste para ver mais"
 }
