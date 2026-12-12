@@ -578,7 +578,8 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                         Modifier.zIndex(front * 10f).width(itemW).aspectRatio(0.7f)
                             .graphicsLayer {
                                 translationX = kotlin.math.sin(theta) * widthPx * 0.40f
-                                translationY = -(1f - kotlin.math.cos(theta)) * size.height * 0.30f
+                                // The front cover a little above the side ones (owner, 12/12): the sides sit lower.
+                                translationY = (1f - kotlin.math.cos(theta)) * size.height * 0.10f
                                 val sc = 0.52f + 0.48f * front * front
                                 scaleX = sc; scaleY = sc
                                 alpha = (if (far > 2.2f) (3.2f - far) else 1f).coerceIn(0f, 1f) * (if (isExtra) 0.8f else 1f)
