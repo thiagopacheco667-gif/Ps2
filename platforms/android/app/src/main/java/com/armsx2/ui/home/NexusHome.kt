@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
@@ -568,6 +569,21 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
         Column {
             Box(
                 Modifier.fillMaxWidth().height(rowH)
+                    // The floor the covers stand on (editor v2): a faint glow spreading from the covers' base
+                    // and a thin horizon line at that base, so the row reads as objects on one surface.
+                    .drawBehind {
+                        val baseY = size.height / 2f + (itemW / 0.7f).toPx() / 2f
+                        drawRect(
+                            Brush.radialGradient(listOf(Color(0xFF8CAADC).copy(alpha = 0.09f), Color.Transparent),
+                                center = Offset(size.width / 2f, baseY), radius = size.width * 0.55f),
+                            topLeft = Offset(0f, baseY), size = androidx.compose.ui.geometry.Size(size.width, size.height - baseY),
+                        )
+                        drawLine(
+                            Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFA0BEF0).copy(alpha = 0.16f), Color.Transparent),
+                                startX = size.width * 0.06f, endX = size.width * 0.94f),
+                            start = Offset(size.width * 0.06f, baseY), end = Offset(size.width * 0.94f, baseY), strokeWidth = 1.dp.toPx(),
+                        )
+                    }
                     .pointerInput(count) {
                         detectHorizontalDragGestures(
                             onDragStart = { tracker.resetTracking() },
@@ -590,7 +606,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                 // spaced (the 1st round's spacing, owner's note), darker but still readable; a short contact
                 // shadow under each and a faint, short reflection. No blur, no floating.
                 val coverH = itemW / 0.7f
-                val reflH = coverH * 0.22f
+                val reflH = coverH * 0.30f
                 for (slot in 0 until count) {
                     val i = slot
                     val k = ringOffset(slot, pos.value)
@@ -601,7 +617,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                     val ak = kotlin.math.abs(k)
                     val sgn = kotlin.math.sign(k)
                     val shape = RoundedCornerShape(6.dp)
-                    val dim = (ak * 0.28f + 0.12f * beyond).coerceIn(0f, 0.55f)
+                    val dim = (ak * 0.34f + 0.12f * beyond).coerceIn(0f, 0.6f)
                     Box(
                         Modifier.zIndex(10f - ak).width(itemW).height(coverH + reflH)
                             .graphicsLayer {
@@ -627,13 +643,16 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                         if (!isAll) Box(
                             Modifier.align(Alignment.TopCenter).offset(y = coverH + 2.dp).fillMaxWidth().height(reflH - 2.dp)
                                 .clip(shape)
-                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.07f }
+                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.18f }
                                 .drawWithContent {
                                     drawContent()
                                     drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent)), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                                 },
                         ) {
-                            Box(Modifier.fillMaxWidth().height(coverH).graphicsLayer { scaleY = -1f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f); translationY = 0f }) {
+                            // The whole cover, mirrored about its middle so its base touches the floor line; the
+                            // box above shows only the top reflH of it. (Before, the mirror flipped about the top
+                            // edge and the height was clamped to the box, so nothing showed.)
+                            Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(coverH).graphicsLayer { scaleY = -1f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f) }) {
                                 GameCoverArt(order[i]!!, Modifier.fillMaxSize(), whole = true)
                             }
                         }
