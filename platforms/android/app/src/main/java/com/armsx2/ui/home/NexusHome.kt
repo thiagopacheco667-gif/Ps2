@@ -490,12 +490,17 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     // big, the next ones smaller, darker and further up behind it. Five games at most; the last card
     // is "Ver todos", which opens the library where every game is.
     val games = remember(all) { all.take(HOME_CAROUSEL_LIMIT) }
-    // A circle (owner's request, 12/12): the games and a single "Ver todos" ride one endless ring,
-    // both ways; the last game played starts in front, the next ones to its right, "Ver todos" to its
-    // left (between the last game and the first).
-    val order: List<GameInfo?> = remember(games) { games + listOf<GameInfo?>(null) }
+    // A circle that stops (owner's request, 12/12): the games and a single "Ver todos" sit round one
+    // ring; the last game played starts in front, two more to its right, the rest to its left, and
+    // "Ver todos" at the back. Turning either way stops when "Ver todos" comes to the front.
+    val order: List<GameInfo?> = remember(games) {
+        games.take(1) + games.drop(1).take(2) + listOf<GameInfo?>(null) + games.drop(3).reversed()
+    }
     val count = order.size
     val startAt = 0
+    // How far it may turn: right until "Ver todos" (index maxRight), left until it again (-maxLeft).
+    val maxRight = order.indexOf(null)
+    val maxLeft = if (count <= 1) 0 else count - maxRight
     // A few more covers behind "Ver todos", blurred and dark so they read as "more games", not which.
     val extras = remember(all) { all.drop(HOME_CAROUSEL_LIMIT).take(3) }
     val scope = rememberCoroutineScope()
@@ -521,7 +526,9 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     // eases into place (owner: "uma transição mais suave").
     val settle = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.92f, stiffness = 90f)
     val goTo: (Int) -> Unit = { i ->
-        scope.launch { pos.animateTo((pos.value + ringOffset(i, pos.value)).roundToInt().toFloat(), settle) }
+        // The nearest turn that shows slot i and stays between the two stops.
+        val t = listOf(i, i - count, i + count).filter { it in -maxLeft..maxRight }.minByOrNull { kotlin.math.abs(it - pos.value) } ?: 0
+        scope.launch { pos.animateTo(t.toFloat(), settle) }
     }
     val tracker = remember { androidx.compose.ui.input.pointer.util.VelocityTracker() }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -537,14 +544,14 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             onDragStart = { tracker.resetTracking() },
                             onDragEnd = {
                                 val v = -tracker.calculateVelocity().x / (widthPx * 0.45f)
-                                val target = (pos.value + v * 0.18f).roundToInt().toFloat()
+                                val target = (pos.value + v * 0.18f).roundToInt().coerceIn(-maxLeft, maxRight).toFloat()
                                 scope.launch { pos.animateTo(target, settle, initialVelocity = v) }
                             },
-                            onDragCancel = { scope.launch { pos.animateTo(pos.value.roundToInt().toFloat(), settle) } },
+                            onDragCancel = { scope.launch { pos.animateTo(pos.value.roundToInt().coerceIn(-maxLeft, maxRight).toFloat(), settle) } },
                         ) { change, dx ->
                             change.consume()
                             tracker.addPosition(change.uptimeMillis, change.position)
-                            scope.launch { pos.snapTo(pos.value - dx / (widthPx * 0.45f)) }
+                            scope.launch { pos.snapTo((pos.value - dx / (widthPx * 0.45f)).coerceIn(-maxLeft - 0.35f, maxRight + 0.35f)) }
                         }
                     },
                 contentAlignment = Alignment.Center,
