@@ -49,6 +49,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -322,63 +323,64 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
     val played = PlayTime.formatPlayed(PlayTime.playedSeconds(game.serial))
     val running = MainActivityRuntime.currentGame.value?.uri == game.uri &&
         (MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING || MainActivityRuntime.eState.value == com.armsx2.EmuState.PAUSED)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp).softPanel().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_nx_play), null, tint = Blue, modifier = Modifier.size(13.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(str("nexus.home.continue").uppercase(), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp, color = LabelBlue)
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.Top) {
-            val shape = RoundedCornerShape(12.dp)
-            com.armsx2.ui.nexus.NexusCoverCard(game, Modifier.width(96.dp).aspectRatio(0.7f), radius = 14.dp, elevation = 18.dp)
-            Spacer(Modifier.width(14.dp))
+    // 2nd round (owner's choice, editor 5ZhNKg97GGc8mYZED7pNsz): no box. The cover, whole and with an object's
+    // shadow, at the left; at the right a small label, the name, one line of date · time, and a light
+    // "Continuar" pill the size of its text with ⓘ beside it. A fine line of light separates the collection.
+    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            com.armsx2.ui.nexus.NexusCoverCard(game, Modifier.width(96.dp).aspectRatio(0.7f), radius = 6.dp, elevation = 14.dp)
+            Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
+                Text(str("nexus.home.continue").uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.4.sp, color = LabelBlue, maxLines = 1)
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    game.displayTitle(forceEn), fontSize = 22.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold,
-                    color = colors.onBackground, maxLines = 4, overflow = TextOverflow.Ellipsis,
+                    game.displayTitle(forceEn), fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold,
+                    color = colors.onBackground, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(10.dp))
-                if (lastSession.isNotEmpty()) InfoLine(R.drawable.ic_nx_refresh, str("nexus.home.lastSession").replace("{date}", lastSession))
-                if (played.isNotEmpty()) {
-                    // Tapping the time opens the play history.
-                    Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { UiNavigator.openFrom(AppRoute.Stats) }) {
-                        InfoLine(R.drawable.ic_nx_gauge, str("nexus.home.timeInGame").replace("{time}", played))
-                    }
+                val meta = listOfNotNull(
+                    lastSession.takeIf { it.isNotEmpty() }?.let { str("nexus.home.lastSession").replace("{date}", it) },
+                    played.takeIf { it.isNotEmpty() }?.let { str("nexus.home.timeInGame").replace("{time}", it) },
+                ).joinToString("  ·  ")
+                if (meta.isNotEmpty()) {
+                    Spacer(Modifier.height(4.dp))
+                    // Tapping the line opens the play history, as the time did.
+                    Text(meta, fontSize = 12.sp, lineHeight = 16.sp, color = Color(0xFFA9BBDA), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { UiNavigator.openFrom(AppRoute.Stats) })
                 }
                 if (running) {
                     Spacer(Modifier.height(6.dp))
                     com.armsx2.ui.nexus.NexusChip(str("nexus.home.running"))
                 }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val bshape = RoundedCornerShape(50)
+                    Row(
+                        focus.height(40.dp).padFocusRing(bshape).clip(bshape)
+                            .background(Color(0xFFEAF2FF))
+                            .clickable {
+                                com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+                                if (running) com.armsx2.ui.WindowImpl.showLibrary.value = false else onPlay()
+                            }
+                            .padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color(0xFF071330), modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF071330), maxLines = 1)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier.size(40.dp).padFocusRing(CircleShape).clip(CircleShape).border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.22f), CircleShape)
+                            .clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_nx_info), str("nexus.home.details"), tint = Color(0xFFA9BBDA), modifier = Modifier.size(18.dp))
+                    }
+                }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val bshape = RoundedCornerShape(16.dp)
-            Row(
-                focus.weight(1f).height(48.dp).padFocusRing(bshape).clip(bshape)
-                    .background(Brush.verticalGradient(listOf(Color(0xFF4F86E0).copy(alpha = 0.55f), Color(0xFF2F5CB0).copy(alpha = 0.40f))))
-                    .clickable {
-                        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
-                        if (running) com.armsx2.ui.WindowImpl.showLibrary.value = false else onPlay()
-                    },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color.White, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
-            }
-            Spacer(Modifier.width(8.dp))
-            val ishape = RoundedCornerShape(16.dp)
-            Box(
-                Modifier.size(48.dp).padFocusRing(ishape).clip(ishape).background(Color(0xFF3C6EC8).copy(alpha = 0.18f))
-                    .clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.ic_nx_info), str("nexus.home.details"), tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
-            }
-        }
+        Spacer(Modifier.height(14.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF8CC0FF).copy(alpha = 0.16f), Color.Transparent))))
     }
 }
 
