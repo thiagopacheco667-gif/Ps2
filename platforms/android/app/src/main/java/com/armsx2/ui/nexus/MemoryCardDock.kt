@@ -36,6 +36,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -454,15 +455,20 @@ private fun StripCard(index: Int, slot: DockSlot, light: Offset, measurer: TextM
 
 /**
  * The library's memory card piece as the PS2's own front (owner's choice "2", 12/12): the console's
- * dark horizontal bands, the slot numbers 1 and 2, the two MEMORY CARD openings with the cards in
- * them and a small light under each — and only a discreet printed "MEMORY CARD" on the left. Each
- * card rises out of its slot while held; a tap opens the manager.
+ * dark horizontal bands, the slot numbers 1 and 2, the two openings with the 3D cards in them and a
+ * small light under each, and only a discreet printed "MEMORY CARD" on the left. The lights stay
+ * off; holding a card lifts it out of its slot and lights only its own LED, in green, until it is
+ * let go (owner, 12/12). A tap opens the manager.
  */
 @Composable
 fun Ps2FrontDock(slots: List<DockSlot>, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val light by rememberTiltLight()
     val measurer = rememberTextMeasurer()
-    Box(
+    val held = remember { mutableStateListOf(false, false) }
+    val lift0 by animateFloatAsState(if (held[0]) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 260f), label = "lift0")
+    val lift1 by animateFloatAsState(if (held[1]) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 260f), label = "lift1")
+    val lifts = listOf(lift0, lift1)
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier.clip(RoundedCornerShape(10.dp))
             .drawBehind {
                 drawRect(Color(0xFF16171A))
@@ -478,28 +484,47 @@ fun Ps2FrontDock(slots: List<DockSlot>, modifier: Modifier = Modifier, onClick: 
             }
             .clickable { onClick() },
     ) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val slotW = 86.dp; val endPad = 10.dp
+        val frameTop = maxHeight * 0.53f; val frameH = 16.dp
         Text("MEMORY CARD", fontSize = 8.sp, letterSpacing = 2.sp, color = Color(0xFF7F8590),
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 14.dp))
-        Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = 10.dp)) {
-            slots.take(2).forEachIndexed { i, s -> FrontSlot(i, s, light, measurer, onClick) }
+        // The cards, in one 3D view that ends at the middle of the openings (so their lower part is
+        // inside the console). Under the frames, which are drawn over them.
+        val viewH = frameTop + frameH / 2
+        with(density) {
+            val cardH = 46.dp.toPx()
+            val poses = (0..1).map { i ->
+                val cx = (maxWidth - endPad - slotW * (2 - i) + slotW / 2).toPx()
+                val present = slots.getOrNull(i)?.present == true
+                CardPose(cx = cx, cy = viewH.toPx() - cardH * 0.12f + if (present) 0f else cardH * 2f, height = cardH,
+                    yaw = -0.22f, pitch = 0.10f, lift = lifts[i] * 16.dp.toPx())
+            }
+            MemoryCards3D(poses, Modifier.fillMaxWidth().height(viewH)) {}
+        }
+        Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(end = endPad)) {
+            slots.take(2).forEachIndexed { i, s ->
+                FrontSlot(i, s, light, measurer, held[i], lifts[i], onHold = { held[i] = it }, onTap = onClick)
+            }
         }
     }
 }
 
 @Composable
-private fun FrontSlot(index: Int, slot: DockSlot, light: Offset, measurer: TextMeasurer, onTap: () -> Unit) {
-    var held by remember { mutableStateOf(false) }
-    val lift by animateFloatAsState(if (held) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = 260f), label = "front-lift")
+private fun FrontSlot(index: Int, slot: DockSlot, light: Offset, measurer: TextMeasurer, held: Boolean, lift: Float,
+                      onHold: (Boolean) -> Unit, onTap: () -> Unit) {
+    val glow by animateFloatAsState(if (held && slot.present) 1f else 0f, tween(180), label = "led")
+    val draw3D = MemoryCard3DAvailable
     Canvas(
         Modifier.width(86.dp).fillMaxHeight()
             .pointerInput(Unit) {
-                detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }, onTap = { onTap() })
+                detectTapGestures(onPress = { onHold(true); tryAwaitRelease(); onHold(false) }, onTap = { onTap() })
             },
     ) {
         val frameTop = size.height * 0.53f; val frameH = 16.dp.toPx()
         val fx = 4.dp.toPx(); val fw = size.width - 8.dp.toPx()
-        // The card, its lower half inside the opening.
-        if (slot.present) {
+        // Without 3D (a device where it cannot start) the card is drawn here, as before.
+        if (slot.present && !draw3D) {
             val cw = 34.dp.toPx(); val ch = cw / 0.70f
             val top = frameTop + frameH / 2f - ch * 0.62f - lift * 16.dp.toPx()
             clipRect(bottom = frameTop + frameH / 2f) {
@@ -516,11 +541,12 @@ private fun FrontSlot(index: Int, slot: DockSlot, light: Offset, measurer: TextM
         // The slot's number, printed at its top left.
         val n = measurer.measure("${index + 1}", TextStyle(color = Color(0xFFAEB3BD), fontSize = 10.sp))
         drawText(n, topLeft = Offset(fx + 4.dp.toPx(), frameTop - n.size.height - 1.dp.toPx()))
-        // The small light under it.
+        // The small light under it: a dark lens, green only while this card is held.
         val c = Offset(size.width / 2f, frameTop + frameH + 8.dp.toPx())
-        if (slot.present) {
-            drawCircle(DockBlue.copy(alpha = 0.35f), 5.dp.toPx(), c)
-            drawCircle(DockBlue, 2.dp.toPx(), c)
-        } else drawCircle(LedOff, 2.dp.toPx(), c)
+        drawOval(Color(0xFF0B0D10), topLeft = Offset(c.x - 4.5.dp.toPx(), c.y - 3.dp.toPx()), size = Size(9.dp.toPx(), 6.dp.toPx()))
+        if (glow > 0.01f) drawCircle(Brush.radialGradient(listOf(LedGreen.copy(alpha = 0.40f * glow), Color.Transparent), center = c, radius = 9.dp.toPx()), 9.dp.toPx(), c)
+        drawCircle(androidx.compose.ui.graphics.lerp(Color(0xFF16231B), LedGreen, glow), 2.dp.toPx(), c)
+        drawCircle(Color.White.copy(alpha = 0.18f + 0.2f * glow), 0.7.dp.toPx(), Offset(c.x - 0.7.dp.toPx(), c.y - 0.7.dp.toPx()))
     }
 }
+
