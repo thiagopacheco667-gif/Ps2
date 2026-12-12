@@ -256,14 +256,17 @@ object FrontCamera {
      */
     fun pose(aspect: Float, stage: Boolean, fly: Float): Pair<FloatArray, FloatArray> {
         if (!stage) return eye(aspect) to centre
+        // Stage (design review, 12/12): the whole console centred, about 185 mm across the screen,
+        // sitting a little above the middle (~40% of the height), never cut at the sides.
         val tv = kotlin.math.tan(Math.toRadians(FOV / 2.0))
-        val near = maxOf(0.064 / (tv * aspect), 0.03 / tv).toFloat()
+        val near = maxOf(0.0925 / (tv * aspect), 0.03 / tv).toFloat()
         val far = near * 2.4f
         val t = fly.coerceIn(0f, 1f)
         val d = far + (near - far) * t
         val el = 0.08f + 0.22f * t
-        val c = floatArrayOf(0.031f * t, -0.008f * t, 0f)
-        return floatArrayOf(c[0], c[1] + kotlin.math.sin(el) * d, kotlin.math.cos(el) * d) to c
+        val ly = (-0.004 - 0.2 * d * tv).toFloat()
+        val c = floatArrayOf(0f, ly, 0f)
+        return floatArrayOf(0f, ly + kotlin.math.sin(el) * d, kotlin.math.cos(el) * d) to c
     }
 
     /** Where the world point (x, y, z) lands in a w x h view, in pixels from the top left. */

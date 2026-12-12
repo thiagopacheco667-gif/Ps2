@@ -43,6 +43,9 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -668,7 +671,8 @@ fun MemoryCardShelfSlots(slots: List<DockSlot>, onClick: () -> Unit, modifier: M
     val measurer = rememberTextMeasurer()
     // Both slots in one recessed glass bay, same size and spacing (owner, 12/12: "bem organizado").
     Row(
-        modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF02060F).copy(alpha = 0.45f))
+        modifier.onGloballyPositioned { ShelfBay.rect = it.boundsInWindow() }
+            .clip(RoundedCornerShape(12.dp)).background(Color(0xFF02060F).copy(alpha = 0.45f))
             .border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.16f), RoundedCornerShape(12.dp)).padding(5.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -678,7 +682,7 @@ fun MemoryCardShelfSlots(slots: List<DockSlot>, onClick: () -> Unit, modifier: M
             val lift by animateFloatAsState(if (held && present) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 300f), label = "shelf-lift$i")
             Canvas(
                 Modifier.width(52.dp).height(44.dp).pointerInput(present) {
-                    detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }, onTap = { onClick() })
+                    detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }, onTap = { ShelfBay.tappedAt = System.currentTimeMillis(); onClick() })
                 },
             ) {
                 val bezH = 22.dp.toPx(); val bezTop = size.height - bezH
@@ -711,28 +715,61 @@ fun MemoryCardShelfSlots(slots: List<DockSlot>, onClick: () -> Unit, modifier: M
     }
 }
 
+/** Where the library's slot bay was on screen when it was tapped: the stage grows it into the 3D slots. */
+object ShelfBay {
+    var rect: androidx.compose.ui.geometry.Rect? = null
+    var tappedAt = 0L
+}
+
 /**
- * "Inside the PS2" (owner's flow, 12/12, editor 3kJk2B73bFSe35QgxktSLQ): the Memory Card screen opens on
- * the PS2 front in 3D, the camera flying in from afar to the two openings (about 1.1 s). Tapping a card
- * slides it out towards you with its LED lit green, then [onPick] opens that card's saves.
+ * "Inside the PS2" (owner's flow, 12/12; corrected after the design review, editor T9k4pQDQDfbfVCkB5h7m2i):
+ * the Memory Card screen opens on the whole PS2 front in 3D, centred. Coming from the library, the
+ * shelf's slot bay grows from where it was into the console's slots (~450 ms), then the 3D takes its
+ * place — one continuous move. Under each slot: the card's name, free space and last save, with a soft
+ * blue pulse showing where to tap. Tapping a card slides it out (green LED), then [onPick] opens it.
  */
 @Composable
-fun Ps2FrontStage(present: List<Boolean>, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val fly = remember { androidx.compose.animation.core.Animatable(0f) }
+fun Ps2FrontStage(present: List<Boolean>, labels: List<List<String>>, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val now = remember { System.currentTimeMillis() }
+    val from = remember { ShelfBay.rect.takeIf { now - ShelfBay.tappedAt < 3000 }.also { ShelfBay.tappedAt = 0L } }
+    val grow = remember { androidx.compose.animation.core.Animatable(if (from != null) 0f else 1f) }
+    val labelsIn = remember { androidx.compose.animation.core.Animatable(0f) }
     val out = remember { listOf(androidx.compose.animation.core.Animatable(0f), androidx.compose.animation.core.Animatable(0f)) }
     val held = remember { mutableStateListOf(false, false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var picking by remember { mutableStateOf(false) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val measurer = rememberTextMeasurer()
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        fly.animateTo(1f, tween(1100, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
+        grow.animateTo(1f, tween(450, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
+        labelsIn.animateTo(1f, tween(320))
     }
+    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "stage-pulse").animateFloat(
+        0.35f, 0.9f, androidx.compose.animation.core.infiniteRepeatable(tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "stage-pulse-a")
     val p0 by animateFloatAsState(if (held[0] && present.getOrElse(0) { false }) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 320f), label = "stage-pull0")
     val p1 by animateFloatAsState(if (held[1] && present.getOrElse(1) { false }) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 320f), label = "stage-pull1")
-    Box(modifier) {
+    val night = Color(0xFF050B1C)
+    Box(
+        modifier
+            .onGloballyPositioned { origin = it.positionInWindow() }
+            .drawBehind {
+                // A soft blue "floor" under the console.
+                val f = FrontCamera.project(0f, -0.028f, 0.01f, size.width, size.height, stage = true)
+                scale(1f, 0.14f, pivot = f) {
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFF7FB3FF).copy(alpha = 0.22f), Color.Transparent), center = f, radius = size.width * 0.55f), size.width * 0.55f, f)
+                }
+            }
+            .drawWithContent {
+                drawContent()
+                // Darkened edges, so the stage is never a flat empty field.
+                drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Transparent, night.copy(alpha = 0.75f)),
+                    center = Offset(size.width / 2f, size.height * 0.42f), radius = size.maxDimension * 0.7f))
+            },
+    ) {
         Ps2Front3D(
             FrontState(listOf(present.getOrElse(0) { false }, present.getOrElse(1) { false }), listOf(p0, p1),
-                out = listOf(out[0].value, out[1].value), stage = true, fly = fly.value),
-            Modifier.fillMaxSize(),
+                out = listOf(out[0].value, out[1].value), stage = true, fly = 1f),
+            Modifier.fillMaxSize().graphicsLayer { alpha = ((grow.value - 0.85f) / 0.15f).coerceIn(0f, 1f) },
         )
         Canvas(
             Modifier.fillMaxSize().pointerInput(present) {
@@ -741,17 +778,17 @@ fun Ps2FrontStage(present: List<Boolean>, onPick: (Int) -> Unit, modifier: Modif
                     val pts = (0..1).map { FrontCamera.project(FrontCamera.slotX[it], FrontCamera.SLOT_Y, 0.01f, w, h, stage = true) }
                     val d = pts.map { kotlin.math.hypot(it.x - x, (it.y - y) * 0.6f) }
                     val i = if (d[0] <= d[1]) 0 else 1
-                    return if (d[i] < w * 0.25f && present.getOrElse(i) { false }) i else -1
+                    return if (d[i] < w * 0.22f && present.getOrElse(i) { false }) i else -1
                 }
                 detectTapGestures(
                     onPress = { at ->
-                        val i = if (picking || fly.value < 0.95f) -1 else nearest(at.x, at.y)
+                        val i = if (picking || grow.value < 1f) -1 else nearest(at.x, at.y)
                         if (i >= 0) held[i] = true
                         tryAwaitRelease()
                         if (i >= 0) held[i] = false
                     },
                     onTap = { at ->
-                        val i = if (picking || fly.value < 0.95f) -1 else nearest(at.x, at.y)
+                        val i = if (picking || grow.value < 1f) -1 else nearest(at.x, at.y)
                         if (i >= 0) {
                             picking = true
                             scope.launch {
@@ -763,21 +800,60 @@ fun Ps2FrontStage(present: List<Boolean>, onPick: (Int) -> Unit, modifier: Modif
                 )
             },
         ) {
+            val w = size.width; val h = size.height
+            // The bay from the library, growing into the console's slots.
+            if (from != null && grow.value < 1f) {
+                val a = FrontCamera.project(-0.021f, -0.002f, 0.002f, w, h, stage = true)
+                val b = FrontCamera.project(0.085f, -0.0105f, 0.002f, w, h, stage = true)
+                val to = androidx.compose.ui.geometry.Rect(a.x, minOf(a.y, b.y) - 14.dp.toPx(), b.x, maxOf(a.y, b.y) + 14.dp.toPx())
+                val f0 = from.translate(-origin.x, -origin.y)
+                val t = grow.value
+                val r = androidx.compose.ui.geometry.Rect(
+                    f0.left + (to.left - f0.left) * t, f0.top + (to.top - f0.top) * t,
+                    f0.right + (to.right - f0.right) * t, f0.bottom + (to.bottom - f0.bottom) * t)
+                val fade = 1f - ((t - 0.85f) / 0.15f).coerceIn(0f, 1f)
+                drawRoundRect(Color(0xFF02060F).copy(alpha = 0.6f * fade), topLeft = r.topLeft, size = r.size, cornerRadius = CornerRadius(12.dp.toPx()))
+                drawRoundRect(Color(0xFF8CC0FF).copy(alpha = 0.35f * fade), topLeft = r.topLeft, size = r.size, cornerRadius = CornerRadius(12.dp.toPx()), style = Stroke(1.dp.toPx()))
+                val pad = r.width * 0.04f; val gap = r.width * 0.04f; val sw = (r.width - pad * 2 - gap) / 2f
+                for (k in 0..1) {
+                    val x = r.left + pad + k * (sw + gap)
+                    drawRoundRect(Color(0xFF8CC0FF).copy(alpha = 0.18f * fade), topLeft = Offset(x, r.top + r.height * 0.45f), size = Size(sw, r.height * 0.45f), cornerRadius = CornerRadius(8.dp.toPx()))
+                    drawRoundRect(Color(0xFF02060F).copy(alpha = fade), topLeft = Offset(x + sw * 0.1f, r.top + r.height * 0.6f), size = Size(sw * 0.8f, r.height * 0.14f), cornerRadius = CornerRadius(2.dp.toPx()))
+                    drawRoundRect(Color(0xFF17181C).copy(alpha = fade), topLeft = Offset(x + sw * 0.22f, r.top + r.height * 0.12f), size = Size(sw * 0.56f, r.height * 0.48f), cornerRadius = CornerRadius(2.dp.toPx()))
+                }
+            }
+            val shown = labelsIn.value * (if (picking) 0f else 1f)
             (0..1).forEach { i ->
+                val q = FrontCamera.project(FrontCamera.slotX[i], FrontCamera.SLOT_Y, 0.01f, w, h, stage = true)
+                // The soft pulse that says "tap here".
+                if (shown > 0.01f && present.getOrElse(i) { false }) {
+                    scale(1f, 0.45f, pivot = q) {
+                        drawCircle(Brush.radialGradient(listOf(Color(0xFF7FB3FF).copy(alpha = 0.35f * pulse * shown), Color.Transparent), center = q, radius = 60.dp.toPx()), 60.dp.toPx(), q)
+                    }
+                }
+                // The card's name, free space and last save, under its slot.
+                val lines = labels.getOrNull(i).orEmpty()
+                if (shown > 0.01f && lines.isNotEmpty()) {
+                    val u = FrontCamera.project(FrontCamera.slotX[i], -0.03f, 0.002f, w, h, stage = true)
+                    var y = u.y + 8.dp.toPx()
+                    lines.forEachIndexed { n, line ->
+                        val tl = measurer.measure(line, TextStyle(color = (if (n == 0) Color(0xFFEAF2FF) else Color(0xFFA9BBDA)).copy(alpha = shown),
+                            fontSize = if (n == 0) 13.sp else 11.sp, fontWeight = if (n == 0) FontWeight.Medium else FontWeight.Normal),
+                            constraints = androidx.compose.ui.unit.Constraints(maxWidth = (w * 0.42f).toInt()), maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        drawText(tl, topLeft = Offset(u.x - tl.size.width / 2f, y))
+                        y += tl.size.height
+                    }
+                }
                 val on = maxOf(listOf(p0, p1)[i], out[i].value)
-                if (on < 0.02f) return@forEach
-                val l = FrontCamera.led(i)
-                val c = FrontCamera.project(l[0], l[1], l[2], size.width, size.height, stage = true, fly = fly.value)
-                drawCircle(Brush.radialGradient(listOf(LedGreen.copy(alpha = 0.45f * on), Color.Transparent), center = c, radius = 12.dp.toPx()), 12.dp.toPx(), c)
-                drawCircle(LedGreen.copy(alpha = on), 2.dp.toPx(), c)
+                if (on > 0.02f) {
+                    val l = FrontCamera.led(i)
+                    val c = FrontCamera.project(l[0], l[1], l[2], w, h, stage = true)
+                    drawCircle(Brush.radialGradient(listOf(LedGreen.copy(alpha = 0.45f * on), Color.Transparent), center = c, radius = 12.dp.toPx()), 12.dp.toPx(), c)
+                    drawCircle(LedGreen.copy(alpha = on), 2.dp.toPx(), c)
+                }
             }
         }
-        // The prompt, once the camera has arrived.
-        Text(
-            com.armsx2.i18n.str("memcard.stage.hint"), fontSize = 14.sp, letterSpacing = 2.sp, color = Color(0xFFA9BBDA),
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp)
-                .graphicsLayer { alpha = ((fly.value - 0.85f) / 0.15f).coerceIn(0f, 1f) * (if (picking) 0f else 1f) },
-        )
     }
 }
 

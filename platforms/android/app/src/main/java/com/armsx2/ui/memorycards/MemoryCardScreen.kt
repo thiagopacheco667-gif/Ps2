@@ -138,15 +138,35 @@ fun MemoryCardScreen(onBack: () -> Unit, game: GameInfo? = null, viewModel: Memo
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("NEXUS2", fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold, color = McBlue)
-                    Text(str("memcard.title"), fontSize = 26.sp, fontWeight = FontWeight.Light, color = McInk, maxLines = 1)
+                    Text(if (has3D && picked) str("memcard.cardN").format(selSlot + 1) else str("memcard.title"),
+                        fontSize = 26.sp, fontWeight = FontWeight.Light, color = McInk, maxLines = 1)
                 }
                 RoundAction("⋯", str("games.toolbar.more"), { menuOpen = true })
             }
             Spacer(Modifier.height(14.dp))
             if (!picked) {
                 // Inside the PS2: tap a card to open it.
+                // Under each slot: the card's name, free space and last save (real, read from the card).
+                val f1 = card1?.file; val f2 = card2?.file
+                val stageLabels by androidx.compose.runtime.produceState(listOf<List<String>>(emptyList(), emptyList()), f1?.absolutePath, f2?.absolutePath, savesRevision) {
+                    value = withContext(Dispatchers.IO) {
+                        listOf(f1, f2).mapIndexed { i, f ->
+                            if (f == null) listOf(com.armsx2.i18n.I18n.get("memcard.cardN").format(i + 1), com.armsx2.i18n.I18n.get("memcard.emptySlot"))
+                            else runCatching {
+                                val sp = com.armsx2.memcard.Ps2MemoryCard.space(f)
+                                val last = readCardSaves(f).firstOrNull()
+                                listOfNotNull(
+                                    com.armsx2.i18n.I18n.get("memcard.cardN").format(i + 1),
+                                    sp?.let { com.armsx2.i18n.I18n.get("memcard.freeShort").format(mb(it.freeBytes)) } ?: f.name,
+                                    last?.let { com.armsx2.i18n.I18n.get("memcard.lastSave").format(it.title.replace('\n', ' '), if (it.modified > 0) dateText(it.modified) else "") },
+                                )
+                            }.getOrDefault(listOf(com.armsx2.i18n.I18n.get("memcard.cardN").format(i + 1), f.name))
+                        }
+                    }
+                }
                 com.armsx2.ui.nexus.Ps2FrontStage(
                     present = listOf(card1 != null, card2 != null),
+                    labels = stageLabels,
                     onPick = { selSlot = it; picked = true },
                     modifier = Modifier.weight(1f).fillMaxWidth()
                         .controllerFocusable("memcard.stage", onConfirm = { picked = true }),
@@ -629,7 +649,7 @@ private fun CardSaves(card: MemoryCardItem?, modifier: Modifier, revision: Int, 
                 list == null || busy -> McEmpty(str("memcard.viewer.loading"), null, null)
                 // Owner's layout (11/12, confirmed 12/12): Saves = the save states, with their pictures;
                 // Ícones = the saves on this card, as their icons (tap one for its details and delete).
-                tab == 0 -> StatesTab(file)
+                tab == 0 -> StatesTab(file, list) { open = it }
                 else -> {
                     val icons = list
                     if (icons.isEmpty()) IconsEmpty(0)
@@ -656,7 +676,17 @@ private fun CardSaves(card: MemoryCardItem?, modifier: Modifier, revision: Int, 
  * this card in the slot, then the others.
  */
 @Composable
-private fun StatesTab(file: java.io.File) {
+private fun StatesTab(file: java.io.File, saves: List<CardSave>, onOpen: (CardSave) -> Unit) {
+    // The library, to show each card save as its game (cover and name) — design review, 12/12.
+    val library by androidx.compose.runtime.produceState<Map<String, com.armsx2.GameInfo>>(emptyMap()) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val ctx = com.armsx2.runtime.MainActivityRuntime.instance?.applicationContext ?: return@runCatching emptyMap()
+                com.armsx2.data.library.GameLibraryRepository(ctx).loadCached().games
+                    .mapNotNull { g -> g.serial?.uppercase()?.let { it to g } }.toMap()
+            }.getOrDefault(emptyMap())
+        }
+    }
     val states by androidx.compose.runtime.produceState<Pair<List<java.io.File>, List<java.io.File>>?>(null, file.name) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -679,6 +709,15 @@ private fun StatesTab(file: java.io.File) {
     ) {
         val span: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan =
             { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+        // First what is on this card, as games; then the emulator's save states, apart.
+        item(key = "h-card", span = span) { McSection(str("memcard.section.onCardPlain")) }
+        if (saves.isEmpty()) item(key = "card-none", span = span) {
+            Text(str("memcard.noSaves"), color = McInk2, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
+        }
+        items(saves.size, key = { "c:" + saves[it].folder }, span = { span() }) { i ->
+            val sv = saves[i]
+            CardSaveRow(file, sv, sv.serial?.uppercase()?.let { library[it] }) { onOpen(sv) }
+        }
         if (st.first.isNotEmpty()) {
             item(key = "h-mine", span = span) { McSection(str("memcard.states.mine")) }
             items(st.first.size, key = { "m:" + st.first[it].absolutePath }) { i -> StateTile(st.first[i], Modifier.fillMaxWidth()) }
@@ -695,6 +734,36 @@ private fun StatesTab(file: java.io.File) {
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, McBlue.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
                     .controllerFocusable("memcard.states.manage", RoundedCornerShape(14.dp), onConfirm = manage)
                     .clickable { manage() }.padding(horizontal = 14.dp, vertical = 12.dp))
+        }
+    }
+}
+
+/** One save on the card, shown as its game: the cover (or the save's icon), the game's name, date and size. */
+@Composable
+private fun CardSaveRow(card: java.io.File, save: CardSave, game: com.armsx2.GameInfo?, onOpen: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    val english = com.armsx2.EnglishTitles.enabled.value
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(androidx.compose.ui.graphics.Color(0xFF0C1730)).border(1.dp, McBlue.copy(alpha = 0.15f), shape)
+            .controllerFocusable("memcard.cardsave.${save.folder}", shape, onConfirm = onOpen).clickable { onOpen() }.padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.foundation.layout.Box(Modifier.width(44.dp).height(60.dp).clip(RoundedCornerShape(8.dp)).background(McNight), contentAlignment = Alignment.Center) {
+            when {
+                game != null -> com.armsx2.ui.common.GameCoverArt(game, Modifier.fillMaxSize(), whole = true)
+                save.status == SaveStatus.OK -> com.armsx2.ui.home.AnimatedPs2Icon(
+                    key = "row:" + card.absolutePath + "|" + save.folder + "|" + save.modified,
+                    load = { withContext(Dispatchers.IO) { com.armsx2.memcard.MemcardCovers.loadForViewer(com.armsx2.memcard.MemcardCovers.SaveRef(card, save.folder, save.title, save.serial, save.modified)) } },
+                    options = com.armsx2.memcard.Ps2IconRenderer.Options(background = false), aspect = 1f, maxWidth = 96, modifier = Modifier.fillMaxSize().padding(3.dp))
+                else -> Text("▢", color = McInk2, fontSize = 18.sp)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(game?.displayTitle(english)?.takeIf { it.isNotBlank() } ?: save.title.replace('\n', ' '), color = McInk, fontSize = 14.sp,
+                fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(save.modified.takeIf { it > 0 }?.let { str("memcard.savedAt").format(dateText(it)) }, sizeText(save.size)).joinToString(" · "),
+                color = McInk2, fontSize = 11.sp, maxLines = 1)
         }
     }
 }
