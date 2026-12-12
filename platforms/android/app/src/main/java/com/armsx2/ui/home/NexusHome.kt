@@ -597,11 +597,19 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                             .drawWithContent {
                                 drawContent()
-                                val side = k.coerceIn(-1f, 1f)
-                                if (kotlin.math.abs(side) > 0.02f) {
-                                    val fade = kotlin.math.abs(side) * 0.85f
-                                    val brush = if (side > 0) Brush.horizontalGradient(0f to Color.Black.copy(alpha = 1f - fade), 0.45f to Color.Black)
-                                        else Brush.horizontalGradient(0.55f to Color.Black, 1f to Color.Black.copy(alpha = 1f - fade))
+                                // No hard seam (design review, 12/12): (1) the front-most cover is never faded,
+                                // so the one behind can't show through it as a ghost; the fade only grows on a
+                                // cover as it goes behind its neighbour (|k| 0.45 -> 0.85). (2) Where it fades, its
+                                // edge starts fully clear and eases in over a third of its width (smoothstep),
+                                // instead of a straight band that left a visible line.
+                                val ak = kotlin.math.abs(k)
+                                val amt = ((ak - 0.45f) / 0.4f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+                                if (amt > 0.01f) {
+                                    val ss = { t: Float -> t * t * (3f - 2f * t) }
+                                    val stops = listOf(0f, 0.08f, 0.16f, 0.24f, 0.33f)
+                                    val a = { t: Float -> Color.Black.copy(alpha = 1f - amt * (1f - ss(t / 0.33f))) }
+                                    val brush = if (k > 0) Brush.horizontalGradient(*stops.map { it to a(it) }.toTypedArray(), 1f to Color.Black)
+                                        else Brush.horizontalGradient(0f to Color.Black, *stops.reversed().map { (1f - it) to a(it) }.toTypedArray())
                                     drawRect(brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                                 }
                             }
