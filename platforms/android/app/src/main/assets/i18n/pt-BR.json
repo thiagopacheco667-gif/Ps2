@@ -2829,5 +2829,10 @@
  "memcard.cardN": "Memory Card %d",
  "memcard.freeShort": "%s livres",
  "memcard.lastSave": "Último: %1$s · %2$s",
- "memcard.section.onCardPlain": "No cartão"
+ "memcard.section.onCardPlain": "No cartão",
+ "memcard.stage.totalFree": "Espaço total",
+ "memcard.stage.onBoth": "livres nos 2 cartões",
+ "memcard.stage.saves": "Saves",
+ "memcard.stage.inCards": "nos cartões",
+ "memcard.stage.last": "último · %s"
 }

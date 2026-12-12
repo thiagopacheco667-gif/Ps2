@@ -146,27 +146,45 @@ fun MemoryCardScreen(onBack: () -> Unit, game: GameInfo? = null, viewModel: Memo
             Spacer(Modifier.height(14.dp))
             if (!picked) {
                 // Inside the PS2: tap a card to open it.
-                // Under each slot: the card's name, free space and last save (real, read from the card).
+                // The panel's data, read from the real cards: space, saves, the last game saved (with its
+                // cover from the library).
                 val f1 = card1?.file; val f2 = card2?.file
-                val stageLabels by androidx.compose.runtime.produceState(listOf<List<String>>(emptyList(), emptyList()), f1?.absolutePath, f2?.absolutePath, savesRevision) {
+                val stage by androidx.compose.runtime.produceState<Pair<List<com.armsx2.ui.nexus.StageCardInfo?>, com.armsx2.ui.nexus.StageTotals?>>(
+                    listOf<com.armsx2.ui.nexus.StageCardInfo?>(null, null) to null, f1?.absolutePath, f2?.absolutePath, savesRevision,
+                ) {
                     value = withContext(Dispatchers.IO) {
-                        listOf(f1, f2).mapIndexed { i, f ->
-                            if (f == null) listOf(com.armsx2.i18n.I18n.get("memcard.cardN").format(i + 1), com.armsx2.i18n.I18n.get("memcard.emptySlot"))
-                            else runCatching {
+                        val lib: Map<String, com.armsx2.GameInfo> = runCatching {
+                            val ctx = com.armsx2.runtime.MainActivityRuntime.instance?.applicationContext ?: return@runCatching emptyMap<String, com.armsx2.GameInfo>()
+                            com.armsx2.data.library.GameLibraryRepository(ctx).loadCached().games.mapNotNull { g -> g.serial?.uppercase()?.let { it to g } }.toMap()
+                        }.getOrDefault(emptyMap())
+                        val english = com.armsx2.EnglishTitles.enabled.value
+                        var free = 0L; var anySpace = false; var count = 0
+                        val infos = listOf(f1, f2).mapIndexed { i, f ->
+                            if (f == null) return@mapIndexed null
+                            runCatching {
                                 val sp = com.armsx2.memcard.Ps2MemoryCard.space(f)
-                                val last = readCardSaves(f).firstOrNull()
-                                listOfNotNull(
-                                    com.armsx2.i18n.I18n.get("memcard.cardN").format(i + 1),
-                                    sp?.let { com.armsx2.i18n.I18n.get("memcard.freeShort").format(mb(it.freeBytes)) } ?: f.name,
-                                    last?.let { com.armsx2.i18n.I18n.get("memcard.lastSave").format(it.title.replace('\n', ' '), if (it.modified > 0) dateText(it.modified) else "") },
+                                val saves = readCardSaves(f)
+                                count += saves.size
+                                if (sp != null) { free += sp.freeBytes; anySpace = true }
+                                val last = saves.firstOrNull()
+                                val game = last?.serial?.uppercase()?.let { lib[it] }
+                                com.armsx2.ui.nexus.StageCardInfo(
+                                    title = com.armsx2.i18n.I18n.get("memcard.cardN").format(i + 1),
+                                    freeText = sp?.let { com.armsx2.i18n.I18n.get("memcard.free").format(mb(it.freeBytes), mb(it.totalBytes)) } ?: f.name,
+                                    used = sp?.let { if (it.totalBytes > 0) 1f - it.freeBytes.toFloat() / it.totalBytes else null },
+                                    lastTitle = last?.let { game?.displayTitle(english)?.takeIf { t -> t.isNotBlank() } ?: it.title.replace('\n', ' ') },
+                                    lastWhen = last?.modified?.takeIf { it > 0 }?.let { com.armsx2.i18n.I18n.get("memcard.stage.last").format(dateText(it)) },
+                                    lastGame = game,
                                 )
-                            }.getOrDefault(listOf(com.armsx2.i18n.I18n.get("memcard.cardN").format(i + 1), f.name))
+                            }.getOrNull()
                         }
+                        infos to com.armsx2.ui.nexus.StageTotals(if (anySpace) mb(free) else "—", count)
                     }
                 }
                 com.armsx2.ui.nexus.Ps2FrontStage(
                     present = listOf(card1 != null, card2 != null),
-                    labels = stageLabels,
+                    cards = stage.first,
+                    totals = stage.second,
                     onPick = { selSlot = it; picked = true },
                     modifier = Modifier.weight(1f).fillMaxWidth()
                         .controllerFocusable("memcard.stage", onConfirm = { picked = true }),
