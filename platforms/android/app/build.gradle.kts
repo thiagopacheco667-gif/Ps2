@@ -480,8 +480,8 @@ dependencies {
     implementation(libs.androidx.documentfile)
     implementation(libs.coil.compose)
     // The 3D memory cards (owner's choice, 12/12): Filament + its glTF loader, arm64 only via abiFilters.
-    implementation("com.google.android.filament:filament-android:1.80.1")
-    implementation("com.google.android.filament:gltfio-android:1.80.1")
+    implementation("com.google.android.filament:filament-android:1.70.0")
+    implementation("com.google.android.filament:gltfio-android:1.70.0")
     implementation(libs.coil.gif) // animated GIF / WebP / APNG (library background)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

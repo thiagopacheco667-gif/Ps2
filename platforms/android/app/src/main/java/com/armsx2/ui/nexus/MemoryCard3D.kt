@@ -92,7 +92,7 @@ private class CardsRenderer(context: Context, count: Int) : UiHelper.RendererCal
         view.setCamera(camera)
         view.setBlendMode(View.BlendMode.TRANSLUCENT)
         view.setAntiAliasing(View.AntiAliasing.FXAA)
-        renderer.setClearOptions(Renderer.ClearOptions().apply { clear = true; setClearColor(0.0, 0.0, 0.0, 0.0) })
+        renderer.setClearOptions(Renderer.ClearOptions().apply { clear = true }) // clears to transparent
         camera.setExposure(16f, 1f / 125f, 100f)
         // (World y grows downwards, as on screen.) A soft key light from the upper left, in front, and a cool even fill: plastic reads as
         // plastic, the gold contacts as metal.

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.drawText
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.drawscope.translate
 import com.armsx2.ui.nexus.drawRealCard
 import androidx.compose.ui.graphics.asImageBitmap
@@ -757,7 +758,7 @@ private fun CardPicker3D(cards: List<MemoryCardItem?>, selected: Int, onSelect: 
                 val present = cards.getOrNull(i) != null
                 androidx.compose.foundation.Canvas(
                     Modifier.weight(1f).fillMaxHeight().pointerInput(i) {
-                        androidx.compose.foundation.gestures.detectTapGestures(
+                        detectTapGestures(
                             onPress = { held[i] = present; tryAwaitRelease(); held[i] = false },
                             onTap = { onSelect(i) },
                         )
