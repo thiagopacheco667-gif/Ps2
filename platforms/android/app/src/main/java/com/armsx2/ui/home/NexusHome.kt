@@ -490,13 +490,12 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     // big, the next ones smaller, darker and further up behind it. Five games at most; the last card
     // is "Ver todos", which opens the library where every game is.
     val games = remember(all) { all.take(HOME_CAROUSEL_LIMIT) }
-    // Free both ways (owner's request, 12/12): the last game played in the middle, the next ones on
-    // either side, and "Ver todos" at both ends — reaching it means tapping it for the whole library.
-    val order: List<GameInfo?> = remember(games) {
-        listOf<GameInfo?>(null) + games.drop(3).reversed() + games.take(1) + games.drop(1).take(2) + listOf<GameInfo?>(null)
-    }
+    // A circle (owner's request, 12/12): the games and a single "Ver todos" ride one endless ring,
+    // both ways; the last game played starts in front, the next ones to its right, "Ver todos" to its
+    // left (between the last game and the first).
+    val order: List<GameInfo?> = remember(games) { games + listOf<GameInfo?>(null) }
     val count = order.size
-    val startAt = remember(games) { 1 + games.drop(3).size }
+    val startAt = 0
     // A few more covers behind "Ver todos", blurred and dark so they read as "more games", not which.
     val extras = remember(all) { all.drop(HOME_CAROUSEL_LIMIT).take(3) }
     val scope = rememberCoroutineScope()
@@ -504,7 +503,14 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     // A ring (owner's request, 11/12): the covers loop, so there are covers on the left from the
     // start and the line never ends — "Ver todos" sits between the last game and the first.
     // Ends at "Ver todos", the last cover (owner's request, 11/12): no loop.
-    val centre by remember { derivedStateOf { pos.value.roundToInt().coerceIn(0, count - 1) } }
+    val centre by remember(count) { derivedStateOf { Math.floorMod(pos.value.roundToInt(), count) } }
+    // Where slot [i] is from the front, the short way round the ring (in -count/2 .. count/2).
+    fun ringOffset(i: Int, at: Float): Float {
+        var k = (i - at) % count
+        if (k >= count / 2f) k -= count
+        if (k < -count / 2f) k += count
+        return k
+    }
     var lastCentre by remember { mutableStateOf(-1) }
     LaunchedEffect(centre) {
         if (lastCentre >= 0 && centre != lastCentre) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.CAROUSEL)
@@ -515,7 +521,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     // eases into place (owner: "uma transição mais suave").
     val settle = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.92f, stiffness = 90f)
     val goTo: (Int) -> Unit = { i ->
-        scope.launch { pos.animateTo(i.coerceIn(0, count - 1).toFloat(), settle) }
+        scope.launch { pos.animateTo((pos.value + ringOffset(i, pos.value)).roundToInt().toFloat(), settle) }
     }
     val tracker = remember { androidx.compose.ui.input.pointer.util.VelocityTracker() }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -531,14 +537,14 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             onDragStart = { tracker.resetTracking() },
                             onDragEnd = {
                                 val v = -tracker.calculateVelocity().x / (widthPx * 0.45f)
-                                val target = (pos.value + v * 0.18f).roundToInt().coerceIn(0, count - 1).toFloat()
+                                val target = (pos.value + v * 0.18f).roundToInt().toFloat()
                                 scope.launch { pos.animateTo(target, settle, initialVelocity = v) }
                             },
-                            onDragCancel = { scope.launch { pos.animateTo(pos.value.roundToInt().coerceIn(0, count - 1).toFloat(), settle) } },
+                            onDragCancel = { scope.launch { pos.animateTo(pos.value.roundToInt().toFloat(), settle) } },
                         ) { change, dx ->
                             change.consume()
                             tracker.addPosition(change.uptimeMillis, change.position)
-                            scope.launch { pos.snapTo((pos.value - dx / (widthPx * 0.45f)).coerceIn(-0.35f, count - 0.65f)) }
+                            scope.launch { pos.snapTo(pos.value - dx / (widthPx * 0.45f)) }
                         }
                     },
                 contentAlignment = Alignment.Center,
@@ -552,7 +558,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                 // never empty there) and three after "Ver todos" — the rest of the library, unreadable.
                 for (slot in 0 until count) {
                     val i = slot
-                    val k = slot - pos.value
+                    val k = ringOffset(slot, pos.value)
                     if (k < -3.2f || k > 3.2f) continue
                     val deco = false
                     val shape = RoundedCornerShape(14.dp)
