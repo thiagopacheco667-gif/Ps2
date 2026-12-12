@@ -729,7 +729,6 @@ object ShelfBay {
  * place — one continuous move. Under each slot: the card's name, free space and last save, with a soft
  * blue pulse showing where to tap. Tapping a card slides it out (green LED), then [onPick] opens it.
  */
-@Composable
 /** What the stage's panel shows for one card (built by the Memory Card screen from the real card). */
 class StageCardInfo(
     val title: String,
