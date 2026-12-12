@@ -168,6 +168,8 @@ private val BASE_EN: Map<String, String> = mapOf(
         "memcard.tab.saves" to "Saves",
         "memcard.tab.icons" to "Icons",
         "memcard.badge.icon" to "ICON",
+        "memcard.states.mine" to "Made with this card",
+        "memcard.states.others" to "Other save states",
         "memcard.section.onCard" to "On this card (%d)",
         "memcard.section.states" to "Emulator save states",
         "memcard.slotN" to "Slot %d",
