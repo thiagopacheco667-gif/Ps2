@@ -612,6 +612,20 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                         else Brush.horizontalGradient(0f to Color.Black, *stops.reversed().map { (1f - it) to a(it) }.toTypedArray())
                                     drawRect(brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                                 }
+                                // (3) The front cover's edge reads as depth, not as a line: a soft shadow it
+                                // "casts" on the cover behind, darkest at the side facing the centre and gone by
+                                // the middle of that cover, so the visible strip next to the front edge is darker.
+                                val sh = ((ak - 0.35f) / 0.5f).coerceIn(0f, 1f)
+                                if (sh > 0.01f) {
+                                    val c0 = Color.Black.copy(alpha = 0.55f * sh)
+                                    val band = if (k > 0) Brush.horizontalGradient(0f to c0, 0.3f to c0.copy(alpha = 0.3f * sh), 0.6f to Color.Transparent)
+                                        else Brush.horizontalGradient(0.4f to Color.Transparent, 0.7f to c0.copy(alpha = 0.3f * sh), 1f to c0)
+                                    drawRect(band, blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+                                }
+                                // And a fine light rim on the front cover, so its edge is a clean, lit border.
+                                val rim = ((0.35f - ak) / 0.35f).coerceIn(0f, 1f)
+                                if (rim > 0.01f) drawRoundRect(Color(0xFF7FB3FF).copy(alpha = 0.28f * rim), cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                             }
                             .padFocusRing(shape)
                             .clip(shape)
