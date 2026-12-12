@@ -220,7 +220,16 @@ private class CardsRenderer(context: Context, count: Int) : UiHelper.RendererCal
  * console front with the two memory cards lying in their openings, as on a real PS2. [pull] (0..1)
  * slides a card out while it is held and lights its LED; [present] hides a card whose slot is empty.
  */
-class FrontState(val present: List<Boolean>, val pull: List<Float>)
+data class FrontState(
+    val present: List<Boolean>,
+    val pull: List<Float>,
+    /** 0..1 per card: how far it has come out of its slot towards the viewer (picked, owner 12/12). */
+    val out: List<Float> = listOf(0f, 0f),
+    /** The full-screen "inside the PS2" view (true) or the strip framing (false). */
+    val stage: Boolean = false,
+    /** 0..1: the camera flying in from afar to the slots (stage only). */
+    val fly: Float = 1f,
+)
 
 /** The camera the front is seen with, shared by the renderer and the touch/LED overlay. */
 object FrontCamera {
@@ -228,7 +237,7 @@ object FrontCamera {
     private const val ELEVATION = 0.22f // radians: "mais de frente", a sliver of the lit top edge shows
     val slotX = floatArrayOf(0.004f, 0.058f)
     const val SLOT_Y = -0.006f // the openings sit in the lower tier (front v2)
-    const val CARD_OUT = 0.031f // how far a card shows out of its slot ("bastante", owner 12/12)
+    const val CARD_OUT = 0.012f // how far a card shows out of its slot ("só a ponta", owner 12/12)
 
     /** Eye and centre for a view of [aspect] (width / height): the front fills it edge to edge. */
     fun eye(aspect: Float): FloatArray {
@@ -241,9 +250,25 @@ object FrontCamera {
 
     val centre = floatArrayOf(0f, -0.002f, 0f)
 
+    /**
+     * Eye and centre of the camera. The strip frames the whole front; the stage ("inside the PS2",
+     * owner's flow 12/12) ends close on the two openings and starts far off, [fly] going 0 -> 1.
+     */
+    fun pose(aspect: Float, stage: Boolean, fly: Float): Pair<FloatArray, FloatArray> {
+        if (!stage) return eye(aspect) to centre
+        val tv = kotlin.math.tan(Math.toRadians(FOV / 2.0))
+        val near = maxOf(0.064 / (tv * aspect), 0.03 / tv).toFloat()
+        val far = near * 2.4f
+        val t = fly.coerceIn(0f, 1f)
+        val d = far + (near - far) * t
+        val el = 0.08f + 0.22f * t
+        val c = floatArrayOf(0.031f * t, -0.008f * t, 0f)
+        return floatArrayOf(c[0], c[1] + kotlin.math.sin(el) * d, kotlin.math.cos(el) * d) to c
+    }
+
     /** Where the world point (x, y, z) lands in a w x h view, in pixels from the top left. */
-    fun project(x: Float, y: Float, z: Float, w: Float, h: Float): androidx.compose.ui.geometry.Offset {
-        val e = eye(w / h)
+    fun project(x: Float, y: Float, z: Float, w: Float, h: Float, stage: Boolean = false, fly: Float = 1f): androidx.compose.ui.geometry.Offset {
+        val (e, centre) = pose(w / h, stage, fly)
         val view = FloatArray(16); val proj = FloatArray(16); val vp = FloatArray(16)
         Matrix.setLookAtM(view, 0, e[0], e[1], e[2], centre[0], centre[1], centre[2], 0f, 1f, 0f)
         Matrix.perspectiveM(proj, 0, FOV, w / h, 0.01f, 5f)
@@ -326,7 +351,7 @@ private class FrontRenderer(context: Context) : UiHelper.RendererCallback, Chore
     }
 
     fun set(next: FrontState) {
-        if (next.present == state.present && next.pull == state.pull) return
+        if (next == state) return
         state = next
         request()
     }
@@ -353,10 +378,7 @@ private class FrontRenderer(context: Context) : UiHelper.RendererCallback, Chore
         this.height = height
         view.viewport = Viewport(0, 0, width, height)
         val aspect = width.toDouble() / height.coerceAtLeast(1)
-        camera.setProjection(FrontCamera.FOV.toDouble(), aspect, 0.01, 5.0, Camera.Fov.VERTICAL)
-        val e = FrontCamera.eye(aspect.toFloat())
-        val c = FrontCamera.centre
-        camera.lookAt(e[0].toDouble(), e[1].toDouble(), e[2].toDouble(), c[0].toDouble(), c[1].toDouble(), c[2].toDouble(), 0.0, 1.0, 0.0)
+        camera.setProjection(FrontCamera.FOV.toDouble(), aspect, 0.005, 5.0, Camera.Fov.VERTICAL)
         request()
     }
 
@@ -383,18 +405,23 @@ private class FrontRenderer(context: Context) : UiHelper.RendererCallback, Chore
         if (destroyed) return
         val sc = swapChain ?: return
         if (!uiHelper.isReadyToRender || width == 0) return
+        val (e, c) = FrontCamera.pose(width.toFloat() / height.coerceAtLeast(1), state.stage, state.fly)
+        camera.lookAt(e[0].toDouble(), e[1].toDouble(), e[2].toDouble(), c[0].toDouble(), c[1].toDouble(), c[2].toDouble(), 0.0, 1.0, 0.0)
         val tm = engine.transformManager
         cards.forEachIndexed { i, a ->
             val pull = state.pull.getOrElse(i) { 0f }
+            val out = state.out.getOrElse(i) { 0f }
             // Lying in its opening, print up, connector into the console; an empty slot's card is
             // pushed all the way in, out of sight.
-            val z = if (state.present.getOrElse(i) { false }) -0.029f + FrontCamera.CARD_OUT + pull * 0.012f else -0.09f
+            val z = if (state.present.getOrElse(i) { false }) -0.029f + FrontCamera.CARD_OUT + pull * 0.006f + out * 0.05f else -0.09f
             Matrix.setIdentityM(m, 0)
-            Matrix.translateM(m, 0, FrontCamera.slotX[i], FrontCamera.SLOT_Y, z)
+            Matrix.translateM(m, 0, FrontCamera.slotX[i], FrontCamera.SLOT_Y + out * 0.012f, z)
+            // A picked card comes out towards the viewer, tilting up as it leaves the slot.
+            if (out > 0f) Matrix.rotateM(m, 0, -out * 28f, 1f, 0f, 0f)
             Matrix.rotateM(m, 0, 180f, 0f, 0f, 1f)
             Matrix.rotateM(m, 0, 90f, 1f, 0f, 0f)
             tm.setTransform(tm.getInstance(a.root), m)
-            setLed(i, pull)
+            setLed(i, maxOf(pull, out))
         }
         if (renderer.beginFrame(sc, frameTimeNanos)) {
             renderer.render(view)

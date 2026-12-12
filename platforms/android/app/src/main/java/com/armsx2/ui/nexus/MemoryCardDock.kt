@@ -15,6 +15,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -38,6 +39,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -664,34 +666,118 @@ fun Ps2FrontPicker(present: List<Boolean>, selected: Int, onSelect: (Int) -> Uni
 @Composable
 fun MemoryCardShelfSlots(slots: List<DockSlot>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Both slots in one recessed glass bay, same size and spacing (owner, 12/12: "bem organizado").
+    Row(
+        modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF02060F).copy(alpha = 0.45f))
+            .border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.16f), RoundedCornerShape(12.dp)).padding(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
         (0..1).forEach { i ->
             val present = slots.getOrNull(i)?.present == true
             var held by remember { mutableStateOf(false) }
             val lift by animateFloatAsState(if (held && present) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 300f), label = "shelf-lift$i")
             Canvas(
-                Modifier.width(44.dp).height(36.dp).pointerInput(present) {
+                Modifier.width(52.dp).height(44.dp).pointerInput(present) {
                     detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }, onTap = { onClick() })
                 },
             ) {
-                val sx = 0f; val sy = size.height - 24.dp.toPx(); val sw = size.width; val sh = 24.dp.toPx()
-                // The card first, so the slot's lower edge covers its foot.
+                val bezH = 22.dp.toPx(); val bezTop = size.height - bezH
+                val lipY = size.height - 16.dp.toPx()
+                // Glass bezel with the dark opening the card goes into.
+                drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF8CC0FF).copy(alpha = 0.16f), Color(0xFF0C1730).copy(alpha = 0.7f)), startY = bezTop, endY = size.height),
+                    topLeft = Offset(0f, bezTop), size = Size(size.width, bezH), cornerRadius = CornerRadius(8.dp.toPx()))
+                drawRoundRect(Color(0xFF8CC0FF).copy(alpha = 0.3f), topLeft = Offset(0f, bezTop), size = Size(size.width, bezH),
+                    cornerRadius = CornerRadius(8.dp.toPx()), style = Stroke(1.dp.toPx()))
+                drawRoundRect(Color(0xFF02060F), topLeft = Offset(6.dp.toPx(), size.height - 15.dp.toPx()), size = Size(size.width - 12.dp.toPx(), 7.dp.toPx()),
+                    cornerRadius = CornerRadius(2.dp.toPx()))
+                // The card, cut at the lip: only its top shows, as if it were inside the console.
                 if (present) {
-                    val cw = 26.dp.toPx(); val ch = cw * 40f / 42f
-                    translate(left = (size.width - cw) / 2f, top = sy - ch * 0.55f - lift * 6.dp.toPx()) { drawMiniPs2Card(Size(cw, ch), measurer) }
+                    val cw = 34.dp.toPx(); val ch = cw * 40f / 42f
+                    clipRect(bottom = lipY) {
+                        translate(left = (size.width - cw) / 2f, top = lipY - ch * 0.62f - lift * 6.dp.toPx()) { drawMiniPs2Card(Size(cw, ch), measurer) }
+                    }
                 }
-                drawRoundRect(Color(0xFF8CC0FF).copy(alpha = 0.55f), topLeft = Offset(sx, sy), size = Size(sw, sh),
-                    cornerRadius = CornerRadius(6.dp.toPx()), style = Stroke(1.4.dp.toPx()))
-                drawRoundRect(Color(0xFF0C1730), topLeft = Offset(sx + 1.4.dp.toPx(), sy + 1.4.dp.toPx() + sh * 0.35f),
-                    size = Size(sw - 2.8.dp.toPx(), sh * 0.65f - 2.8.dp.toPx()), cornerRadius = CornerRadius(4.dp.toPx()))
-                val n = measurer.measure("${i + 1}", TextStyle(color = Color(0xFFA9BBDA), fontSize = 10.sp, fontWeight = FontWeight.SemiBold))
-                drawText(n, topLeft = Offset((sw - n.size.width) / 2f, sy + sh - n.size.height - 2.dp.toPx()))
-                val led = Offset(sx + sw - 6.dp.toPx(), sy + sh - 7.dp.toPx())
+                // The lip over the card's foot.
+                drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFBEDCFF).copy(alpha = 0.55f), Color(0xFF3C5A8C).copy(alpha = 0.6f)), startY = lipY - 1.dp.toPx(), endY = lipY + 2.dp.toPx()),
+                    topLeft = Offset(4.dp.toPx(), lipY - 1.dp.toPx()), size = Size(size.width - 8.dp.toPx(), 3.dp.toPx()), cornerRadius = CornerRadius(1.5.dp.toPx()))
+                val n = measurer.measure("${i + 1}", TextStyle(color = Color(0xFFA9BBDA), fontSize = 8.sp, fontWeight = FontWeight.SemiBold))
+                drawText(n, topLeft = Offset(7.dp.toPx(), size.height - n.size.height - 1.dp.toPx()))
+                val led = Offset(size.width - 9.dp.toPx(), size.height - 6.dp.toPx())
                 val col = when { !present -> Color(0xFF1A2A44); lift > 0.05f -> LedGreen; else -> Color(0xFF7FB3FF) }
                 if (present) drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.6f), Color.Transparent), center = led, radius = 5.dp.toPx()), 5.dp.toPx(), led)
-                drawCircle(col, 2.5.dp.toPx(), led)
+                drawCircle(col, 2.dp.toPx(), led)
             }
         }
+    }
+}
+
+/**
+ * "Inside the PS2" (owner's flow, 12/12, editor 3kJk2B73bFSe35QgxktSLQ): the Memory Card screen opens on
+ * the PS2 front in 3D, the camera flying in from afar to the two openings (about 1.1 s). Tapping a card
+ * slides it out towards you with its LED lit green, then [onPick] opens that card's saves.
+ */
+@Composable
+fun Ps2FrontStage(present: List<Boolean>, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val fly = remember { androidx.compose.animation.core.Animatable(0f) }
+    val out = remember { listOf(androidx.compose.animation.core.Animatable(0f), androidx.compose.animation.core.Animatable(0f)) }
+    val held = remember { mutableStateListOf(false, false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var picking by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        fly.animateTo(1f, tween(1100, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
+    }
+    val p0 by animateFloatAsState(if (held[0] && present.getOrElse(0) { false }) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 320f), label = "stage-pull0")
+    val p1 by animateFloatAsState(if (held[1] && present.getOrElse(1) { false }) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 320f), label = "stage-pull1")
+    Box(modifier) {
+        Ps2Front3D(
+            FrontState(listOf(present.getOrElse(0) { false }, present.getOrElse(1) { false }), listOf(p0, p1),
+                out = listOf(out[0].value, out[1].value), stage = true, fly = fly.value),
+            Modifier.fillMaxSize(),
+        )
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(present) {
+                fun nearest(x: Float, y: Float): Int {
+                    val w = size.width.toFloat(); val h = size.height.toFloat()
+                    val pts = (0..1).map { FrontCamera.project(FrontCamera.slotX[it], FrontCamera.SLOT_Y, 0.01f, w, h, stage = true) }
+                    val d = pts.map { kotlin.math.hypot(it.x - x, (it.y - y) * 0.6f) }
+                    val i = if (d[0] <= d[1]) 0 else 1
+                    return if (d[i] < w * 0.25f && present.getOrElse(i) { false }) i else -1
+                }
+                detectTapGestures(
+                    onPress = { at ->
+                        val i = if (picking || fly.value < 0.95f) -1 else nearest(at.x, at.y)
+                        if (i >= 0) held[i] = true
+                        tryAwaitRelease()
+                        if (i >= 0) held[i] = false
+                    },
+                    onTap = { at ->
+                        val i = if (picking || fly.value < 0.95f) -1 else nearest(at.x, at.y)
+                        if (i >= 0) {
+                            picking = true
+                            scope.launch {
+                                out[i].animateTo(1f, tween(480, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                                onPick(i)
+                            }
+                        }
+                    },
+                )
+            },
+        ) {
+            (0..1).forEach { i ->
+                val on = maxOf(listOf(p0, p1)[i], out[i].value)
+                if (on < 0.02f) return@forEach
+                val l = FrontCamera.led(i)
+                val c = FrontCamera.project(l[0], l[1], l[2], size.width, size.height, stage = true, fly = fly.value)
+                drawCircle(Brush.radialGradient(listOf(LedGreen.copy(alpha = 0.45f * on), Color.Transparent), center = c, radius = 12.dp.toPx()), 12.dp.toPx(), c)
+                drawCircle(LedGreen.copy(alpha = on), 2.dp.toPx(), c)
+            }
+        }
+        // The prompt, once the camera has arrived.
+        Text(
+            com.armsx2.i18n.str("memcard.stage.hint"), fontSize = 14.sp, letterSpacing = 2.sp, color = Color(0xFFA9BBDA),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp)
+                .graphicsLayer { alpha = ((fly.value - 0.85f) / 0.15f).coerceIn(0f, 1f) * (if (picking) 0f else 1f) },
+        )
     }
 }
 

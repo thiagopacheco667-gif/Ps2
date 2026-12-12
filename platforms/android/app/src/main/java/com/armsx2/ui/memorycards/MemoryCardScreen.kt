@@ -99,6 +99,11 @@ fun MemoryCardScreen(onBack: () -> Unit, game: GameInfo? = null, viewModel: Memo
 
     // Which slot's card the screen shows the saves of (owner's design: the drawer is the selector).
     var selSlot by remember { mutableIntStateOf(0) }
+    // Owner's flow (12/12): the screen opens inside the PS2 (3D front, camera flying in); picking a
+    // card opens its saves; back returns to the PS2, and back again to where you came from.
+    val has3D = com.armsx2.ui.nexus.MemoryCard3DAvailable
+    var picked by remember { mutableStateOf(!has3D) }
+    androidx.activity.compose.BackHandler(enabled = has3D && picked) { picked = false }
     var menuOpen by remember { mutableStateOf(false) }
     var cardsOpen by remember { mutableStateOf(false) }
     // Bumped after a save is deleted, so the card is read again.
@@ -129,7 +134,7 @@ fun MemoryCardScreen(onBack: () -> Unit, game: GameInfo? = null, viewModel: Memo
         ) {
             // Back and the title on one line (owner's layout), the tools behind "⋯".
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                RoundAction("←", str("action.back"), onBack)
+                RoundAction("←", str("action.back"), { if (has3D && picked) picked = false else onBack() })
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("NEXUS2", fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold, color = McBlue)
@@ -138,25 +143,26 @@ fun MemoryCardScreen(onBack: () -> Unit, game: GameInfo? = null, viewModel: Memo
                 RoundAction("⋯", str("games.toolbar.more"), { menuOpen = true })
             }
             Spacer(Modifier.height(14.dp))
-            // The two cards as real 3D objects (owner's choice, 12/12): tap one to show its contents,
-            // hold it to lift it. No light here (the green LEDs are on the library's PS2 front).
-            // The PS2 front in 3D at the top (owner's layout, 12/12): the cards in their openings.
-            if (com.armsx2.ui.nexus.MemoryCard3DAvailable) com.armsx2.ui.nexus.Ps2FrontPicker(
-                present = listOf(card1 != null, card2 != null),
-                selected = selSlot,
-                onSelect = { selSlot = it },
-                modifier = Modifier.fillMaxWidth().height(150.dp)
-                    .controllerFocusable("memcard.dock", onConfirm = { selSlot = 1 - selSlot }),
-            ) else CardPicker3D(
+            if (!picked) {
+                // Inside the PS2: tap a card to open it.
+                com.armsx2.ui.nexus.Ps2FrontStage(
+                    present = listOf(card1 != null, card2 != null),
+                    onPick = { selSlot = it; picked = true },
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                        .controllerFocusable("memcard.stage", onConfirm = { picked = true }),
+                )
+            } else if (!has3D) CardPicker3D(
                 cards = listOf(card1, card2),
                 selected = selSlot,
                 onSelect = { selSlot = it },
                 modifier = Modifier.fillMaxWidth().height(170.dp)
                     .controllerFocusable("memcard.dock", onConfirm = { selSlot = 1 - selSlot }),
             )
-            CardUsage(selSlot, selected, revision = savesRevision, onPick = { cardsOpen = true })
-            Spacer(Modifier.height(12.dp))
-            CardSaves(selected, Modifier.weight(1f).fillMaxWidth(), revision = savesRevision, onChanged = { savesRevision++ }, onPickCard = { cardsOpen = true })
+            if (picked) {
+                CardUsage(selSlot, selected, revision = savesRevision, onPick = { cardsOpen = true })
+                Spacer(Modifier.height(12.dp))
+                CardSaves(selected, Modifier.weight(1f).fillMaxWidth(), revision = savesRevision, onChanged = { savesRevision++ }, onPickCard = { cardsOpen = true })
+            }
         }
     }
 
