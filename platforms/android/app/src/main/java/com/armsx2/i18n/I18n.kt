@@ -168,6 +168,7 @@ private val BASE_EN: Map<String, String> = mapOf(
         "memcard.tab.saves" to "Saves",
         "memcard.tab.icons" to "Icons",
         "memcard.badge.icon" to "ICON",
+        "memcard.stage.hint" to "Tap a memory card",
         "memcard.states.mine" to "Made with this card",
         "memcard.states.others" to "Other save states",
         "memcard.section.onCard" to "On this card (%d)",
