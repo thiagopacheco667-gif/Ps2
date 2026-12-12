@@ -114,6 +114,10 @@ private val GlassFill = Color(0xFF78AAFF).copy(alpha = 0.20f)
 private val GlassEdge = Color(0xFFB4D2FF).copy(alpha = 0.70f)
 private val LabelBlue = Color(0xFF8FB6F0)
 
+/** Portrait Home sizes follow the screen's width like the approved editor (drawn at 390 dp wide):
+ *  1 = the editor's size. Landscape keeps 1. */
+private val LocalHomeU = androidx.compose.runtime.compositionLocalOf { 1f }
+
 /**
  * Nexus2 Home, console style: compact header, the "Continue playing" panel, a carousel of the
  * library's covers with the centred one raised, four quick panels and the bar below. Every figure
@@ -173,6 +177,11 @@ internal fun NexusHome(
         }
         // Portrait: the whole height is used. Header and the continue panel take what they need, the
         // carousel takes everything left between them and the four panels (weight), measured.
+        // Sizes follow the width (editor 5ZhNKg97GGc8mYZED7pNsz was drawn at 390 dp): on a tall phone the
+        // carousel no longer swallows the spare height — it keeps the editor's proportion and the spare
+        // air goes above and below the cover row.
+        val u = (minOf(maxWidth, 900.dp).value / 390f).coerceIn(0.9f, 1.2f)
+        androidx.compose.runtime.CompositionLocalProvider(LocalHomeU provides u) {
         Column(
             Modifier.fillMaxSize().widthIn(max = 900.dp).align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBars),
@@ -185,13 +194,27 @@ internal fun NexusHome(
                     EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
                 }
             }
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp).entrance(2, Enter.Zoom), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).entrance(2, Enter.Zoom), contentAlignment = Alignment.Center) {
                 // Below ~160 dp a cover row stops reading as one; the panels keep the space then.
                 if (carousel.isNotEmpty() && maxHeight >= 160.dp) {
-                    CoverCarousel(carousel, forceEn, height = maxHeight.coerceAtMost(460.dp), showTitle = true, titleLines = 2) { centred = it }
+                    // The editor's stage: covers 0.318 of the width, their floor, and the name + year below.
+                    val itemW = maxWidth * 0.318f
+                    val design = itemW / 0.7f * 1.22f + 34.dp * u + 62.dp * u
+                    val labelH = 30.dp * u
+                    val room = maxHeight - labelH
+                    Column {
+                        // "SEUS JOGOS · arraste para ver mais" over the row, as in the editor.
+                        Row(Modifier.fillMaxWidth().height(labelH).padding(horizontal = 18.dp * u), verticalAlignment = Alignment.CenterVertically) {
+                            Text(str("nexus.home.yourGames").uppercase(), fontSize = (10 * u).sp, fontWeight = FontWeight.Medium, letterSpacing = (2.4 * u).sp, color = Blue, maxLines = 1)
+                            Spacer(Modifier.weight(1f))
+                            Text(str("nexus.home.swipeMore"), fontSize = (11 * u).sp, color = Color(0xFF7686A6), maxLines = 1)
+                        }
+                        CoverCarousel(carousel, forceEn, height = room.coerceAtMost(design), showTitle = true, titleLines = 2, maxItemW = itemW) { centred = it }
+                    }
                 }
             }
             if (initialized) Box(Modifier.entrance(3, Enter.Up)) { HomeBottomCards(centred ?: last, wide = false) }
+        }
         }
     }
 }
@@ -327,60 +350,61 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
     // 2nd round (owner's choice, editor 5ZhNKg97GGc8mYZED7pNsz): no box. The cover, whole and with an object's
     // shadow, at the left; at the right a small label, the name, one line of date · time, and a light
     // "Continuar" pill the size of its text with ⓘ beside it. A fine line of light separates the collection.
-    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp)) {
+    val u = LocalHomeU.current
+    Column(Modifier.fillMaxWidth().padding(start = 18.dp * u, end = 18.dp * u, top = 6.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            com.armsx2.ui.nexus.NexusCoverCard(game, Modifier.width(96.dp).aspectRatio(0.7f), radius = 6.dp, elevation = 14.dp)
-            Spacer(Modifier.width(16.dp))
+            com.armsx2.ui.nexus.NexusCoverCard(game, Modifier.width(96.dp * u).aspectRatio(0.7f), radius = 6.dp, elevation = 14.dp)
+            Spacer(Modifier.width(16.dp * u))
             Column(Modifier.weight(1f)) {
-                Text(str("nexus.home.continue").uppercase(), fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.4.sp, color = LabelBlue, maxLines = 1)
+                Text(str("nexus.home.continue").uppercase(), fontSize = (10 * u).sp, fontWeight = FontWeight.Medium, letterSpacing = (2.4 * u).sp, color = LabelBlue, maxLines = 1)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    game.displayTitle(forceEn), fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold,
+                    game.displayTitle(forceEn), fontSize = (24 * u).sp, lineHeight = (28 * u).sp, fontWeight = FontWeight.SemiBold,
                     color = colors.onBackground, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 )
                 val meta = listOfNotNull(
-                    lastSession.takeIf { it.isNotEmpty() }?.let { str("nexus.home.lastSession").replace("{date}", it) },
+                    lastSession.takeIf { it.isNotEmpty() },
                     played.takeIf { it.isNotEmpty() }?.let { str("nexus.home.timeInGame").replace("{time}", it) },
                 ).joinToString("  ·  ")
                 if (meta.isNotEmpty()) {
                     Spacer(Modifier.height(4.dp))
                     // Tapping the line opens the play history, as the time did.
-                    Text(meta, fontSize = 12.sp, lineHeight = 16.sp, color = Color(0xFFA9BBDA), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    Text(meta, fontSize = (12 * u).sp, lineHeight = (16 * u).sp, color = Color(0xFFA9BBDA), maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { UiNavigator.openFrom(AppRoute.Stats) })
                 }
                 if (running) {
                     Spacer(Modifier.height(6.dp))
                     com.armsx2.ui.nexus.NexusChip(str("nexus.home.running"))
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp * u))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val bshape = RoundedCornerShape(50)
                     Row(
-                        focus.height(40.dp).padFocusRing(bshape).clip(bshape)
+                        focus.height(40.dp * u).padFocusRing(bshape).clip(bshape)
                             .background(Color(0xFFEAF2FF))
                             .clickable {
                                 com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                                 if (running) com.armsx2.ui.WindowImpl.showLibrary.value = false else onPlay()
                             }
-                            .padding(horizontal = 20.dp),
+                            .padding(horizontal = 20.dp * u),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color(0xFF071330), modifier = Modifier.size(15.dp))
+                        Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color(0xFF071330), modifier = Modifier.size(15.dp * u))
                         Spacer(Modifier.width(8.dp))
-                        Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF071330), maxLines = 1)
+                        Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = (14 * u).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF071330), maxLines = 1)
                     }
                     Spacer(Modifier.width(8.dp))
                     Box(
-                        Modifier.size(40.dp).padFocusRing(CircleShape).clip(CircleShape).border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.22f), CircleShape)
+                        Modifier.size(40.dp * u).padFocusRing(CircleShape).clip(CircleShape).border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.22f), CircleShape)
                             .clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(painterResource(R.drawable.ic_nx_info), str("nexus.home.details"), tint = Color(0xFFA9BBDA), modifier = Modifier.size(18.dp))
+                        Icon(painterResource(R.drawable.ic_nx_info), str("nexus.home.details"), tint = Color(0xFFA9BBDA), modifier = Modifier.size(18.dp * u))
                     }
                 }
             }
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(14.dp * u))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF8CC0FF).copy(alpha = 0.16f), Color.Transparent))))
     }
 }
@@ -489,7 +513,7 @@ private fun EmptyPanel(libraryEmpty: Boolean, focus: Modifier, wide: Boolean = f
  * through the app's image cache.
  */
 @Composable
-private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1, onCentre: (GameInfo?) -> Unit = {}) {
+private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1, maxItemW: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Infinity, onCentre: (GameInfo?) -> Unit = {}) {
     // Owner's design (11/12): the covers come from behind, in depth, like a corridor — the front one
     // big, the next ones smaller, darker and further up behind it. Five games at most; the last card
     // is "Ver todos", which opens the library where every game is.
@@ -536,9 +560,10 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     }
     val tracker = remember { androidx.compose.ui.input.pointer.util.VelocityTracker() }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 44.dp else 30.dp
+        val u = LocalHomeU.current
+        val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 62.dp * u else 46.dp * u
         val rowH = height - titleH - 4.dp
-        val itemW = (rowH * 0.58f).coerceAtMost(maxWidth * 0.5f)
+        val itemW = minOf(rowH * 0.58f, maxWidth * 0.5f, maxItemW)
         val widthPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.toPx() }
         Column {
             Box(
@@ -655,12 +680,25 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                     }
                 }
             }
-            if (showTitle) Text(
-                order.getOrNull(centre)?.displayTitle(forceEn) ?: str("nexus.home.seeAll"),
-                fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFDDE3F5),
-                maxLines = titleLines, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().height(titleH - 2.dp).padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-            )
+            if (showTitle) Column(
+                Modifier.fillMaxWidth().height(titleH - 2.dp).padding(start = 16.dp, end = 16.dp, top = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // The name, and below it "PlayStation 2 · year" (year from the offline index; left out when unknown).
+                val g = order.getOrNull(centre)
+                Text(
+                    g?.displayTitle(forceEn) ?: str("nexus.home.seeAll"),
+                    fontSize = (15 * u).sp, lineHeight = (18 * u).sp, fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FF),
+                    maxLines = titleLines, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                )
+                val ctx = LocalContext.current
+                val year = remember(g?.serial) { g?.serial?.let { runCatching { com.armsx2.ui.nexus.GameGenre.yearOf(ctx, it) }.getOrNull() } }
+                Text(
+                    if (g == null) str("nexus.home.library.count").replace("{n}", all.size.toString())
+                    else listOfNotNull("PlayStation 2", year?.toString()).joinToString(" · "),
+                    fontSize = (11 * u).sp, color = Color(0xFF7686A6), maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -785,9 +823,10 @@ private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot
 private fun HomeBottomCards(last: GameInfo?, wide: Boolean) {
     // 2nd round (editor 5ZhNKg97GGc8mYZED7pNsz): one strip without boxes — disc at the left, a thin
     // vertical divider, the clock at the right.
+    val u = LocalHomeU.current
     Row(
-        Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 10.dp)
-            .height(if (wide) 72.dp else 92.dp),
+        Modifier.fillMaxWidth().padding(start = 18.dp * u, end = 18.dp * u, top = 6.dp, bottom = 10.dp)
+            .height(if (wide) 72.dp else 92.dp * u),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (last != null) {
@@ -811,7 +850,8 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
         label = "disc-angle",
     )
-    val disc = if (wide) 52.dp else 58.dp
+    val u = LocalHomeU.current
+    val disc = if (wide) 52.dp else 58.dp * u
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         // Contact shadow: a soft oval under the disc, so it sits on the floor instead of floating.
         Box(
@@ -825,12 +865,12 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
                 )
             },
         ) { com.armsx2.ui.nexus.NexusDisc(game, disc, { angle.value }) }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp * u))
         Column(Modifier.weight(1f)) {
-            Text(str("nexus.home.disc.ready").uppercase(), fontSize = 9.sp, letterSpacing = 2.6.sp, color = LabelBlue, maxLines = 1)
+            Text(str("nexus.home.disc.ready").uppercase(), fontSize = (9 * u).sp, letterSpacing = (2.6 * u).sp, color = LabelBlue, maxLines = 1)
             Spacer(Modifier.height(2.dp))
-            Text(game.displayTitle(com.armsx2.EnglishTitles.enabled.value), fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FF), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("PlayStation 2", fontSize = 10.sp, letterSpacing = 0.6.sp, color = Color(0xFF8FA3C4), maxLines = 1)
+            Text(game.displayTitle(com.armsx2.EnglishTitles.enabled.value), fontSize = (13 * u).sp, lineHeight = (16 * u).sp, fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FF), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("PlayStation 2", fontSize = (10.5f * u).sp, letterSpacing = 0.6.sp, color = Color(0xFF8FA3C4), maxLines = 1)
         }
     }
 }
@@ -839,6 +879,7 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
 @Composable
 private fun ClockCard(wide: Boolean, modifier: Modifier) {
     val context = LocalContext.current
+    val u = LocalHomeU.current
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     var battery by remember { mutableStateOf<Pair<Int, Int>?>(null) } // percent, °C
     LaunchedEffect(Unit) {
@@ -862,10 +903,10 @@ private fun ClockCard(wide: Boolean, modifier: Modifier) {
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(time, fontSize = if (wide) 28.sp else 34.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = 1.5.sp, color = Color(0xFFEAF2FF), maxLines = 1)
-        Text(date, fontSize = 9.sp, letterSpacing = 2.6.sp, color = Color(0xFFA9BEDF), maxLines = 1)
+        Text(time, fontSize = if (wide) 28.sp else (34 * u).sp, fontWeight = FontWeight.ExtraLight, letterSpacing = 1.5.sp, color = Color(0xFFEAF2FF), maxLines = 1)
+        Text(date, fontSize = (9 * u).sp, letterSpacing = (2.6 * u).sp, color = Color(0xFFA9BEDF), maxLines = 1)
         battery?.let { (pct, c) ->
-            Text("$pct%  ·  $c °C", fontSize = 11.sp, color = Color(0xFF8FA3C4), maxLines = 1, modifier = Modifier.padding(top = 3.dp))
+            Text("$pct%  ·  $c °C", fontSize = (11 * u).sp, color = Color(0xFF8FA3C4), maxLines = 1, modifier = Modifier.padding(top = 3.dp))
         }
     }
 }
