@@ -180,59 +180,179 @@ internal fun NexusHome(
             }
             return@BoxWithConstraints
         }
-        // Portrait: the whole height is used. Header and the continue panel take what they need, the
-        // carousel takes everything left between them and the four panels (weight), measured.
-        // Sizes follow the width (editor 5ZhNKg97GGc8mYZED7pNsz was drawn at 390 dp): on a tall phone the
-        // carousel no longer swallows the spare height — it keeps the editor's proportion and the spare
-        // air goes above and below the cover row.
-        val u = (minOf(maxWidth, 900.dp).value / 390f).coerceIn(0.9f, 1.2f)
-        // The carousel keeps the editor's size (u, from the width). What a tall phone has left over goes to
-        // Continuar jogando and the disc/clock strip (owner, 12/12: "muito pequenos"): their editor heights
-        // (about 172 + 115 at size 1) grow to fill the height left by the header and the cover row (340·u).
-        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-        val avail = maxHeight - statusTop - 64.dp
-        val itemW0 = minOf(maxWidth, 900.dp) * (132f / 390f)
-        val carouselH = 30.dp * u + itemW0 * STAGE_PER_W + 54.dp * u
-        val uo = ((avail - carouselH) / 300.dp).coerceIn(u, 1.3f)
-        androidx.compose.runtime.CompositionLocalProvider(LocalHomeU provides uo) {
+        // Portrait (owner's layout editor TcaNSSTGNYf9t8RotCsAcc, with the two design reviews, 12/12): drawn on
+        // a 443 × 783 dp area under the header. Sizes scale with k (the smaller of width and height ratios);
+        // the gaps are weights in the editor's proportions (24 · 26 · 18 · 24 · 30 · 41), so any spare
+        // height is shared evenly and no empty band appears.
         Column(
             Modifier.fillMaxSize().widthIn(max = 900.dp).align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBars),
         ) {
             Box(if (flyIn) Modifier else Modifier.entrance(0, Enter.Down)) { HomeHeader(viewModel) }
-            Box(Modifier.entrance(1, Enter.Left)) {
-                if (last != null) {
-                    ContinuePanel(last, forceEn, Modifier.focusRequester(firstFocus)) { viewModel.launch(last) }
-                } else if (initialized) {
-                    EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
-                }
-            }
-            androidx.compose.runtime.CompositionLocalProvider(LocalHomeU provides u) {
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).entrance(2, Enter.Zoom), contentAlignment = Alignment.Center) {
-                // Below ~160 dp a cover row stops reading as one; the panels keep the space then.
-                if (carousel.isNotEmpty() && maxHeight >= 160.dp) {
-                    // The editor's stage (1st-round proposal): covers 132 of its 390 width, a stage 250 tall,
-                    // and the name + year below.
-                    val itemW = maxWidth * (132f / 390f)
-                    val design = itemW * STAGE_PER_W + 54.dp * u
-                    val labelH = 30.dp * u
-                    val room = maxHeight - labelH
-                    Column {
-                        // "SEUS JOGOS · arraste para ver mais" over the row, as in the editor.
-                        Row(Modifier.fillMaxWidth().height(labelH).padding(horizontal = 18.dp * u), verticalAlignment = Alignment.CenterVertically) {
-                            Text(str("nexus.home.yourGames").uppercase(), fontSize = (10 * u).sp, fontWeight = FontWeight.Medium, letterSpacing = (2.4 * u).sp, color = Blue, maxLines = 1)
-                            Spacer(Modifier.weight(1f))
-                            Text(str("nexus.home.swipeMore"), fontSize = (11 * u).sp, color = Color(0xFF7686A6), maxLines = 1)
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val k = minOf(maxWidth / 443.dp, maxHeight / 785.dp).coerceIn(0.7f, 1.6f)
+                val side = 20.dp * k
+                Column(Modifier.fillMaxSize()) {
+                    Spacer(Modifier.weight(24f))
+                    Box(Modifier.entrance(1, Enter.Left)) {
+                        if (last != null) {
+                            ContinueHero(last, forceEn, k, Modifier.focusRequester(firstFocus)) { viewModel.launch(last) }
+                        } else if (initialized) {
+                            EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
                         }
-                        // Whatever height is still left grows the covers (up to 0.40 of the width), so no
-                        // empty band is left above or below the row.
-                        CoverCarousel(carousel, forceEn, height = room, showTitle = true, titleLines = 2, maxItemW = maxWidth * 0.40f) { centred = it }
                     }
+                    Spacer(Modifier.weight(26f))
+                    Box(Modifier.padding(horizontal = side).fillMaxWidth().height(1.dp)
+                        .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF8CC0FF).copy(alpha = 0.28f), Color.Transparent))))
+                    Spacer(Modifier.weight(18f))
+                    if (carousel.isNotEmpty()) {
+                        // Center cover 177 dp wide on the 443 editor; the name + "PlayStation 2 · year" under it.
+                        val itemW = 177.dp * k
+                        val tu = 1.227f * k
+                        androidx.compose.runtime.CompositionLocalProvider(LocalHomeU provides tu) {
+                            Box(Modifier.entrance(2, Enter.Zoom)) {
+                                CoverCarousel(carousel, forceEn, height = itemW * STAGE_PER_W + 38.dp * tu, showTitle = true, titleLines = 1, maxItemW = itemW) { centred = it }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.weight(24f))
+                    Box(Modifier.padding(horizontal = side).fillMaxWidth().height(1.dp).background(Color(0xFF8CC0FF).copy(alpha = 0.12f)))
+                    Spacer(Modifier.weight(30f))
+                    if (initialized) {
+                        val g = centred ?: last
+                        if (g != null) Box(Modifier.entrance(3, Enter.Up)) { StatusStrip(g, k) }
+                    }
+                    Spacer(Modifier.weight(41f))
                 }
             }
-            }
-            if (initialized) Box(Modifier.entrance(3, Enter.Up)) { HomeBottomCards(centred ?: last, wide = false) }
         }
+    }
+}
+
+/** Portrait CONTINUE PLAYING (layout editor): the cover 147 × 210 at the left, the text centred beside it —
+ *  label, name, a date · time line in link blue with "›" (opens the history; 48 dp to tap), the light
+ *  "Continuar" pill and ⓘ with a visible edge. Same actions as before. */
+@Composable
+private fun ContinueHero(game: GameInfo, forceEn: Boolean, k: Float, focus: Modifier, onPlay: () -> Unit) {
+    PlayTime.revision.value
+    val lastSession = PlayTime.formatLastPlayed(PlayTime.lastPlayedMillis(game.serial))
+    val played = PlayTime.formatPlayed(PlayTime.playedSeconds(game.serial))
+    val running = MainActivityRuntime.currentGame.value?.uri == game.uri &&
+        (MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING || MainActivityRuntime.eState.value == com.armsx2.EmuState.PAUSED)
+    val t = 1.04f * k
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp * k), verticalAlignment = Alignment.CenterVertically) {
+        com.armsx2.ui.nexus.NexusCoverCard(game, Modifier.width(147.dp * k).aspectRatio(0.7f), radius = 6.dp, elevation = 14.dp)
+        Spacer(Modifier.width(16.dp * k))
+        Column(Modifier.weight(1f)) {
+            Text(str("nexus.home.continue").uppercase(), fontSize = (13 * t).sp, fontWeight = FontWeight.Medium, letterSpacing = (3 * t).sp, color = LabelBlue, maxLines = 1, softWrap = false)
+            Spacer(Modifier.height(4.dp * t))
+            Text(game.displayTitle(forceEn), fontSize = (31 * t).sp, lineHeight = (36 * t).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFEAF2FF), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val lines = listOfNotNull(
+                lastSession.takeIf { it.isNotEmpty() },
+                played.takeIf { it.isNotEmpty() }?.let { str("nexus.home.timeInGame").replace("{time}", it) },
+            )
+            if (lines.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp * t))
+                // Opens the play history: link blue and "›" so it reads as tappable; at least 48 dp to hit.
+                Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(6.dp)).clickable { UiNavigator.openFrom(AppRoute.Stats) }, contentAlignment = Alignment.CenterStart) {
+                    Text(lines.joinToString("\n") + "  ›", fontSize = (15.6f * t).sp, lineHeight = (21 * t).sp, color = Blue, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(vertical = 3.dp))
+                }
+            }
+            if (running) {
+                Spacer(Modifier.height(4.dp))
+                com.armsx2.ui.nexus.NexusChip(str("nexus.home.running"))
+            }
+            Spacer(Modifier.height(10.dp * t))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val bshape = RoundedCornerShape(50)
+                Row(
+                    focus.height(52.dp * t).padFocusRing(bshape).clip(bshape)
+                        .background(Color(0xFFEAF2FF))
+                        .clickable {
+                            com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+                            if (running) com.armsx2.ui.WindowImpl.showLibrary.value = false else onPlay()
+                        }
+                        .padding(horizontal = 24.dp * t),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color(0xFF071330), modifier = Modifier.size(18.dp * t))
+                    Spacer(Modifier.width(8.dp))
+                    Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = (18 * t).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF071330), maxLines = 1, softWrap = false)
+                }
+                Spacer(Modifier.width(10.dp * t))
+                Box(
+                    Modifier.size(52.dp * t).padFocusRing(CircleShape).clip(CircleShape).border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.55f), CircleShape)
+                        .clickable { UiNavigator.openFrom(AppRoute.GameDetail(game)) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(painterResource(R.drawable.ic_nx_info), str("nexus.home.details"), tint = Color(0xFFA9BBDA), modifier = Modifier.size(22.dp * t))
+                }
+            }
+        }
+    }
+}
+
+/** Portrait disc + clock strip (layout editor): disc 78 at the left with "DISCO PRONTO" (grey: not tappable),
+ *  the game and "PlayStation 2"; a 73-tall divider; the thin clock, date and battery · temperature with their
+ *  right edge on the 20 dp margin. Decorative only. */
+@Composable
+private fun StatusStrip(game: GameInfo, k: Float) {
+    val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "disc")
+    val angle = spin.animateFloat(
+        0f, 360f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "disc-angle",
+    )
+    val disc = 78.dp * k
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp * k), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(disc).drawBehind {
+                val w = size.width * 0.86f
+                val h = size.height * 0.16f
+                drawOval(
+                    Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent), center = Offset(size.width / 2f, size.height + h * 0.1f), radius = w / 2f),
+                    topLeft = Offset((size.width - w) / 2f, size.height - h * 0.4f),
+                    size = androidx.compose.ui.geometry.Size(w, h),
+                )
+            },
+        ) { com.armsx2.ui.nexus.NexusDisc(game, disc, { angle.value }) }
+        Spacer(Modifier.width(14.dp * k))
+        Column(Modifier.weight(1f)) {
+            Text(str("nexus.home.disc.ready").uppercase(), fontSize = (11 * k).sp, letterSpacing = (1.3 * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFFA9BBDA), maxLines = 1, softWrap = false)
+            Text(game.displayTitle(com.armsx2.EnglishTitles.enabled.value), fontSize = (17 * k).sp, lineHeight = (21 * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FF), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            Text("PlayStation 2", fontSize = (14.3f * k).sp, color = Color(0xFF7686A6), maxLines = 1, softWrap = false)
+        }
+        Box(Modifier.padding(horizontal = 16.dp * k).width(1.dp).height(73.dp * k).background(Color(0xFF8CC0FF).copy(alpha = 0.16f)))
+        ClockBlock(k)
+    }
+}
+
+@Composable
+private fun ClockBlock(k: Float) {
+    val context = LocalContext.current
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var battery by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = System.currentTimeMillis()
+            battery = runCatching {
+                val i = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+                val level = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = i?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
+                val temp = i?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+                if (level < 0 || scale <= 0 || temp == Int.MIN_VALUE) null else (level * 100 / scale) to (temp / 10)
+            }.getOrNull()
+            kotlinx.coroutines.delay(60_000L - (System.currentTimeMillis() % 60_000L))
+        }
+    }
+    val time = remember(now) { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now)) }
+    val date = remember(now) { java.text.SimpleDateFormat("EEE · dd MMM", java.util.Locale.getDefault()).format(java.util.Date(now)).uppercase().replace(".", "") }
+    Column {
+        Text(time, fontSize = (44 * k).sp, lineHeight = (46 * k).sp, fontWeight = FontWeight.ExtraLight, letterSpacing = (1 * k).sp, color = Color(0xFFEAF2FF), maxLines = 1, softWrap = false)
+        Text(date, fontSize = (11.7f * k).sp, letterSpacing = (2.3f * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFFA9BBDA), maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 5.dp * k))
+        battery?.let { (pct, c) ->
+            Text("$pct%  ·  $c °C", fontSize = (14.3f * k).sp, color = Color(0xFF7686A6), maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
@@ -681,7 +801,8 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                 rotationY = -sgn * minOf(ak, 1f) * 26f
                                 cameraDistance = 12.5f * ePx
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, (coverHPx / 2f) / size.height)
-                                alpha = (if (ak > 2.3f) (3.3f - ak) else 1f).coerceIn(0f, 1f)
+                                // Covers two places away fade out: their slivers sat in Android's back-gesture edge.
+                                alpha = (if (ak > 1.5f) (2f - ak) * 2f else 1f).coerceIn(0f, 1f)
                             },
                     ) {
                         // Contact shadow: 84 % wide, 14 tall, its bottom 8 under the cover (editor .cs).
@@ -741,7 +862,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                 Text(
                     if (g == null) str("nexus.home.library.count").replace("{n}", all.size.toString())
                     else listOfNotNull("PlayStation 2", year?.toString()).joinToString(" · "),
-                    fontSize = (11 * u).sp, color = Color(0xFF7686A6), maxLines = 1,
+                    fontSize = (12.3f * u).sp, color = Color(0xFFA9BBDA), maxLines = 1,
                 )
             }
         }
@@ -781,7 +902,7 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
 }
 
 /** The carousel stage's height per cover width: 8 + cover (1/0.7) + 34 of reflection, in editor units of 132. */
-private const val STAGE_PER_W = (8f + 34f) / 132f + 1f / 0.7f
+private const val STAGE_PER_W = (8f + 20f) / 132f + 1f / 0.7f
 
 /** How many games the Home's carousel shows before "Ver todos" (owner's choice, 11/12). */
 private const val HOME_CAROUSEL_LIMIT = 5
