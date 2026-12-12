@@ -602,3 +602,109 @@ private fun Ps2FrontDock3D(slots: List<DockSlot>, modifier: Modifier, onClick: (
         }
     }
 }
+
+/**
+ * The top of the Memory Card screen (owner's layout, 12/12, editor GMEJAw14EH8gaXCxoTXT2K): the PS2
+ * front in 3D with the two cards in their openings. A tap on a card shows that card's contents (a
+ * thin blue line under its port marks it — never a light); holding it slides it out and lights only
+ * its LED in green until it is let go.
+ */
+@Composable
+fun Ps2FrontPicker(present: List<Boolean>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+    val held = remember { mutableStateListOf(false, false) }
+    val p0 by animateFloatAsState(if (held[0] && present.getOrElse(0) { false }) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 320f), label = "pick-pull0")
+    val p1 by animateFloatAsState(if (held[1] && present.getOrElse(1) { false }) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 320f), label = "pick-pull1")
+    Box(modifier.drawBehind {
+        // A soft blue glow behind the console (contrast against the night blue) and its shadow.
+        drawRect(Brush.radialGradient(listOf(Color(0xFF7FB3FF).copy(alpha = 0.14f), Color.Transparent),
+            center = Offset(size.width / 2f, size.height * 0.45f), radius = size.width * 0.55f))
+    }) {
+        Ps2Front3D(FrontState(listOf(present.getOrElse(0) { false }, present.getOrElse(1) { false }), listOf(p0, p1)), Modifier.fillMaxSize())
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(present) {
+                detectTapGestures(
+                    onPress = { at ->
+                        val w = size.width.toFloat(); val h = size.height.toFloat()
+                        val xs = (0..1).map { FrontCamera.project(FrontCamera.slotX[it], FrontCamera.SLOT_Y, 0.01f, w, h).x }
+                        val i = xs.indices.minByOrNull { kotlin.math.abs(xs[it] - at.x) } ?: -1
+                        val hit = i >= 0 && kotlin.math.abs(xs[i] - at.x) < w * 0.2f
+                        if (hit) held[i] = true
+                        tryAwaitRelease()
+                        if (hit) held[i] = false
+                    },
+                    onTap = { at ->
+                        val w = size.width.toFloat(); val h = size.height.toFloat()
+                        val xs = (0..1).map { FrontCamera.project(FrontCamera.slotX[it], FrontCamera.SLOT_Y, 0.01f, w, h).x }
+                        xs.indices.minByOrNull { kotlin.math.abs(xs[it] - at.x) }?.let(onSelect)
+                    },
+                )
+            },
+        ) {
+            listOf(p0, p1).forEachIndexed { i, on ->
+                if (on < 0.02f) return@forEachIndexed
+                val l = FrontCamera.led(i)
+                val c = FrontCamera.project(l[0], l[1], l[2], size.width, size.height)
+                drawCircle(Brush.radialGradient(listOf(LedGreen.copy(alpha = 0.45f * on), Color.Transparent), center = c, radius = 9.dp.toPx()), 9.dp.toPx(), c)
+                drawCircle(LedGreen.copy(alpha = on), 1.5.dp.toPx(), c)
+            }
+            val u = FrontCamera.underPort(selected.coerceIn(0, 1))
+            val c = FrontCamera.project(u[0], u[1], u[2], size.width, size.height)
+            drawLine(Color(0xFF8CC0FF).copy(alpha = 0.85f), Offset(c.x - 16.dp.toPx(), c.y + 6.dp.toPx()), Offset(c.x + 16.dp.toPx(), c.y + 6.dp.toPx()),
+                2.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
+/**
+ * The library's slim memory card "shelf" (owner's layout, 12/12): the two slots at the end of the
+ * collection's title, each a fine outline with its number, a small original-style PS2 card standing
+ * in it and a little light — blue while a card is in, green while it is held (the card rises). A tap
+ * opens the Memory Card screen.
+ */
+@Composable
+fun MemoryCardShelfSlots(slots: List<DockSlot>, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        (0..1).forEach { i ->
+            val present = slots.getOrNull(i)?.present == true
+            var held by remember { mutableStateOf(false) }
+            val lift by animateFloatAsState(if (held && present) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 300f), label = "shelf-lift$i")
+            Canvas(
+                Modifier.width(44.dp).height(36.dp).pointerInput(present) {
+                    detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }, onTap = { onClick() })
+                },
+            ) {
+                val sx = 0f; val sy = size.height - 24.dp.toPx(); val sw = size.width; val sh = 24.dp.toPx()
+                // The card first, so the slot's lower edge covers its foot.
+                if (present) {
+                    val cw = 26.dp.toPx(); val ch = cw * 40f / 42f
+                    translate(left = (size.width - cw) / 2f, top = sy - ch * 0.55f - lift * 6.dp.toPx()) { drawMiniPs2Card(Size(cw, ch), measurer) }
+                }
+                drawRoundRect(Color(0xFF8CC0FF).copy(alpha = 0.55f), topLeft = Offset(sx, sy), size = Size(sw, sh),
+                    cornerRadius = CornerRadius(6.dp.toPx()), style = Stroke(1.4.dp.toPx()))
+                drawRoundRect(Color(0xFF0C1730), topLeft = Offset(sx + 1.4.dp.toPx(), sy + 1.4.dp.toPx() + sh * 0.35f),
+                    size = Size(sw - 2.8.dp.toPx(), sh * 0.65f - 2.8.dp.toPx()), cornerRadius = CornerRadius(4.dp.toPx()))
+                val n = measurer.measure("${i + 1}", TextStyle(color = Color(0xFFA9BBDA), fontSize = 10.sp, fontWeight = FontWeight.SemiBold))
+                drawText(n, topLeft = Offset((sw - n.size.width) / 2f, sy + sh - n.size.height - 2.dp.toPx()))
+                val led = Offset(sx + sw - 6.dp.toPx(), sy + sh - 7.dp.toPx())
+                val col = when { !present -> Color(0xFF1A2A44); lift > 0.05f -> LedGreen; else -> Color(0xFF7FB3FF) }
+                if (present) drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.6f), Color.Transparent), center = led, radius = 5.dp.toPx()), 5.dp.toPx(), led)
+                drawCircle(col, 2.5.dp.toPx(), led)
+            }
+        }
+    }
+}
+
+/** A small PS2 memory card in the original's look: black body, chamfered corner, ridges, the label. */
+private fun DrawScope.drawMiniPs2Card(s: Size, measurer: TextMeasurer) {
+    val x = { v: Float -> v / 42f * s.width }; val y = { v: Float -> v / 40f * s.height }
+    val body = Path().apply { moveTo(x(1f), y(1f)); lineTo(x(35f), y(1f)); lineTo(x(41f), y(7f)); lineTo(x(41f), y(40f)); lineTo(x(1f), y(40f)); close() }
+    drawPath(body, Color(0xFF17181C))
+    drawPath(body, Color(0xFF3A3C44), style = Stroke(1f))
+    drawLine(Color.White.copy(alpha = 0.18f), Offset(x(2f), y(2f)), Offset(x(34.5f), y(2f)), 1f)
+    for (i in 0 until 4) drawRoundRect(Color(0xFF2C2E35), topLeft = Offset(x(9f), y(4f + i * 2.6f)), size = Size(x(24f), y(1.1f)), cornerRadius = CornerRadius(1f))
+    drawRoundRect(Color(0xFF0F1013), topLeft = Offset(x(6f), y(16f)), size = Size(x(30f), y(24f)), cornerRadius = CornerRadius(2f))
+    val t = measurer.measure("PS2", TextStyle(color = Color(0xFFD8DAE0), fontSize = (s.height * 0.2f / density).sp,
+        fontWeight = FontWeight.ExtraBold, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
+    drawText(t, topLeft = Offset((s.width - t.size.width) / 2f, y(18f)))
+}

@@ -140,7 +140,14 @@ fun MemoryCardScreen(onBack: () -> Unit, game: GameInfo? = null, viewModel: Memo
             Spacer(Modifier.height(14.dp))
             // The two cards as real 3D objects (owner's choice, 12/12): tap one to show its contents,
             // hold it to lift it. No light here (the green LEDs are on the library's PS2 front).
-            CardPicker3D(
+            // The PS2 front in 3D at the top (owner's layout, 12/12): the cards in their openings.
+            if (com.armsx2.ui.nexus.MemoryCard3DAvailable) com.armsx2.ui.nexus.Ps2FrontPicker(
+                present = listOf(card1 != null, card2 != null),
+                selected = selSlot,
+                onSelect = { selSlot = it },
+                modifier = Modifier.fillMaxWidth().height(150.dp)
+                    .controllerFocusable("memcard.dock", onConfirm = { selSlot = 1 - selSlot }),
+            ) else CardPicker3D(
                 cards = listOf(card1, card2),
                 selected = selSlot,
                 onSelect = { selSlot = it },

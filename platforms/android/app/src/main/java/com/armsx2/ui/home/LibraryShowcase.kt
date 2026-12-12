@@ -128,8 +128,6 @@ internal fun LibraryShowcase(
                     Hero(game, filter, onTag, onOpen, wide = true, Modifier.fillMaxSize())
                 }
                 Column(Modifier.weight(0.45f).fillMaxHeight().padding(top = 10.dp, end = 12.dp, bottom = 8.dp + navBottom)) {
-                    ShowcaseDock(Modifier.fillMaxWidth().height(78.dp))
-                    Spacer(Modifier.height(14.dp))
                     Collection(games, shown, sel, filter, { filter = null }, onSelect, onOpen, onDetails, tools, Modifier.weight(1f).fillMaxWidth())
                 }
             }
@@ -139,9 +137,9 @@ internal fun LibraryShowcase(
             val heroH = (maxHeight * (372f / 844f)).coerceIn(280.dp, 440.dp)
             Column(Modifier.fillMaxSize()) {
                 Hero(game, filter, onTag, onOpen, wide = false, Modifier.fillMaxWidth().height(heroH))
-                Spacer(Modifier.height(8.dp))
-                ShowcaseDock(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(96.dp))
-                Spacer(Modifier.height(12.dp))
+                // The PS2 front moved to the Memory Card screen (owner's layout, 12/12); here only the
+                // slim shelf at the collection's title, so the featured game runs straight into it.
+                Spacer(Modifier.height(10.dp))
                 Collection(
                     games, shown, sel, filter, { filter = null }, onSelect, onOpen, onDetails, tools,
                     Modifier.weight(1f).heightIn(min = 180.dp).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
@@ -240,9 +238,18 @@ private fun Collection(
     Column(
         modifier
     ) {
-        // The collection's title with a small blue marker (owner's PS2-classic design, 12/12).
+        // The collection's title on a slim shelf (owner's layout, 12/12): marker, title, count, and the
+        // two memory card slots at its end.
+        val context = LocalContext.current
+        val dock by androidx.compose.runtime.produceState<DockInfo?>(null) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { readDock(context) }.getOrNull() }
+        }
         Row(
-            Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp).padding(top = 4.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF7FB3FF).copy(alpha = 0.10f), Color(0xFF0C1730).copy(alpha = 0.55f))))
+                .border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+                .padding(start = 12.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF7FB3FF)))
@@ -261,8 +268,13 @@ private fun Collection(
                 str("nexus.showcase.count").format(shown.size.toString().padStart(2, '0')).uppercase(),
                 fontSize = 10.sp, letterSpacing = 2.sp, color = Ink2, maxLines = 1,
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
+            com.armsx2.ui.nexus.MemoryCardShelfSlots(
+                slots = dock?.slots ?: listOf(com.armsx2.ui.nexus.DockSlot(false), com.armsx2.ui.nexus.DockSlot(false)),
+                onClick = { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.MemoryCardManager()) },
+            )
         }
+        Spacer(Modifier.height(8.dp))
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val gap = 10.dp
             val minCover = 92.dp

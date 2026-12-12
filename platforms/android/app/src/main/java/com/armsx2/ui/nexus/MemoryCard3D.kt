@@ -225,21 +225,21 @@ class FrontState(val present: List<Boolean>, val pull: List<Float>)
 /** The camera the front is seen with, shared by the renderer and the touch/LED overlay. */
 object FrontCamera {
     const val FOV = 24f
-    private const val ELEVATION = 0.2f // radians: almost front-on, a sliver of the lit top edge shows
+    private const val ELEVATION = 0.22f // radians: "mais de frente", a sliver of the lit top edge shows
     val slotX = floatArrayOf(0.004f, 0.058f)
-    const val SLOT_Y = -0.002f
-    const val CARD_OUT = 0.024f // how far a card shows out of its slot ("médio")
+    const val SLOT_Y = -0.006f // the openings sit in the lower tier (front v2)
+    const val CARD_OUT = 0.031f // how far a card shows out of its slot ("bastante", owner 12/12)
 
     /** Eye and centre for a view of [aspect] (width / height): the front fills it edge to edge. */
     fun eye(aspect: Float): FloatArray {
-        // The whole console front in view, never cut (owner, 12/12): about 210 mm of width (it is
-        // 170) and at least 60 mm of height, so it sits on the page as an object with room round it.
+        // The whole console front in view, never cut (owner, 12/12): about 200 mm of width (it is
+        // 170) and at least 68 mm of height (it is 51), so it sits on the page with room round it.
         val tv = kotlin.math.tan(Math.toRadians(FOV / 2.0))
-        val dist = maxOf(0.105 / (tv * aspect), 0.03 / tv).toFloat()
+        val dist = maxOf(0.1 / (tv * aspect), 0.034 / tv).toFloat()
         return floatArrayOf(0f, centre[1] + kotlin.math.sin(ELEVATION) * dist, kotlin.math.cos(ELEVATION) * dist)
     }
 
-    val centre = floatArrayOf(0f, -0.004f, 0f)
+    val centre = floatArrayOf(0f, -0.002f, 0f)
 
     /** Where the world point (x, y, z) lands in a w x h view, in pixels from the top left. */
     fun project(x: Float, y: Float, z: Float, w: Float, h: Float): androidx.compose.ui.geometry.Offset {
@@ -253,8 +253,11 @@ object FrontCamera {
         return androidx.compose.ui.geometry.Offset((out[0] / out[3] + 1f) / 2f * w, (1f - out[1] / out[3]) / 2f * h)
     }
 
-    /** The LED of slot [i] (above its opening, at the right). */
-    fun led(i: Int) = floatArrayOf(slotX[i] + 0.021f, 0.0079f, 0.0004f)
+    /** The LED of slot [i] (in the bezel ring, at the right of its opening). */
+    fun led(i: Int) = floatArrayOf(slotX[i] + 0.024f, SLOT_Y, 0.0016f)
+
+    /** Under slot [i]'s controller port: where the "this card is the one shown" line goes. */
+    fun underPort(i: Int) = floatArrayOf(slotX[i], -0.0265f, 0.001f)
 }
 
 @Composable
@@ -304,7 +307,7 @@ private class FrontRenderer(context: Context) : UiHelper.RendererCallback, Chore
         // A cool blue light from above and behind: it outlines the top edge and the ribs in the
         // app's blue, so the black console belongs to the screen instead of sitting on it.
         LightManager.Builder(LightManager.Type.DIRECTIONAL)
-            .color(0.55f, 0.75f, 1f).intensity(70_000f).direction(-0.2f, -0.9f, 0.4f).castShadows(false)
+            .color(0.55f, 0.75f, 1f).intensity(130_000f).direction(-0.2f, -0.9f, 0.4f).castShadows(false)
             .build(engine, rim)
         scene.addEntity(rim)
         indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(0.78f, 0.84f, 1f)).intensity(24_000f).build(engine)
