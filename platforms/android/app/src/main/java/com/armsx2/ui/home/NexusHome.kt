@@ -34,10 +34,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
@@ -184,7 +186,13 @@ internal fun NexusHome(
         // carousel no longer swallows the spare height — it keeps the editor's proportion and the spare
         // air goes above and below the cover row.
         val u = (minOf(maxWidth, 900.dp).value / 390f).coerceIn(0.9f, 1.2f)
-        androidx.compose.runtime.CompositionLocalProvider(LocalHomeU provides u) {
+        // The carousel keeps the editor's size (u, from the width). What a tall phone has left over goes to
+        // Continuar jogando and the disc/clock strip (owner, 12/12: "muito pequenos"): their editor heights
+        // (about 172 + 115 at size 1) grow to fill the height left by the header and the cover row (340·u).
+        val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val avail = maxHeight - statusTop - 64.dp
+        val uo = ((avail - 340.dp * u) / 287.dp * 0.95f).coerceIn(u, 1.45f)
+        androidx.compose.runtime.CompositionLocalProvider(LocalHomeU provides uo) {
         Column(
             Modifier.fillMaxSize().widthIn(max = 900.dp).align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBars),
@@ -197,6 +205,7 @@ internal fun NexusHome(
                     EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
                 }
             }
+            androidx.compose.runtime.CompositionLocalProvider(LocalHomeU provides u) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).entrance(2, Enter.Zoom), contentAlignment = Alignment.Center) {
                 // Below ~160 dp a cover row stops reading as one; the panels keep the space then.
                 if (carousel.isNotEmpty() && maxHeight >= 160.dp) {
@@ -216,6 +225,7 @@ internal fun NexusHome(
                         CoverCarousel(carousel, forceEn, height = room.coerceAtMost(design), showTitle = true, titleLines = 2, maxItemW = itemW) { centred = it }
                     }
                 }
+            }
             }
             if (initialized) Box(Modifier.entrance(3, Enter.Up)) { HomeBottomCards(centred ?: last, wide = false) }
         }
@@ -890,7 +900,8 @@ private fun HomeBottomCards(last: GameInfo?, wide: Boolean) {
     Column(Modifier.fillMaxWidth().padding(start = 18.dp * u, end = 18.dp * u, top = 10.dp * u, bottom = 14.dp * u)) {
         if (!wide) Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF8CC0FF).copy(alpha = 0.12f)))
         Row(
-            Modifier.fillMaxWidth().padding(vertical = if (wide) 0.dp else 14.dp * u).height(if (wide) 72.dp else 62.dp * u),
+            Modifier.fillMaxWidth().padding(vertical = if (wide) 0.dp else 14.dp * u)
+                .then(if (wide) Modifier.height(72.dp) else Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min).heightIn(min = 62.dp * u)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (last != null) {
