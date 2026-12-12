@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -729,7 +730,27 @@ object ShelfBay {
  * blue pulse showing where to tap. Tapping a card slides it out (green LED), then [onPick] opens it.
  */
 @Composable
-fun Ps2FrontStage(present: List<Boolean>, labels: List<List<String>>, onPick: (Int) -> Unit, modifier: Modifier = Modifier) {
+/** What the stage's panel shows for one card (built by the Memory Card screen from the real card). */
+class StageCardInfo(
+    val title: String,
+    val freeText: String,
+    val used: Float?,
+    val lastTitle: String?,
+    val lastWhen: String?,
+    val lastGame: com.armsx2.GameInfo?,
+)
+
+/** The two numbers at the top of the stage: free space on both cards and how many saves there are. */
+class StageTotals(val free: String, val saves: Int)
+
+@Composable
+fun Ps2FrontStage(
+    present: List<Boolean>,
+    cards: List<StageCardInfo?>,
+    totals: StageTotals?,
+    onPick: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val now = remember { System.currentTimeMillis() }
     val from = remember { ShelfBay.rect.takeIf { now - ShelfBay.tappedAt < 3000 }.also { ShelfBay.tappedAt = 0L } }
     val grow = remember { androidx.compose.animation.core.Animatable(if (from != null) 0f else 1f) }
@@ -739,6 +760,16 @@ fun Ps2FrontStage(present: List<Boolean>, labels: List<List<String>>, onPick: (I
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var picking by remember { mutableStateOf(false) }
     var origin by remember { mutableStateOf(Offset.Zero) }
+    var boxSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val pick: (Int) -> Unit = { i ->
+        if (!picking && grow.value >= 1f && present.getOrElse(i) { false }) {
+            picking = true
+            scope.launch {
+                out[i].animateTo(1f, tween(480, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                onPick(i)
+            }
+        }
+    }
     val measurer = rememberTextMeasurer()
     androidx.compose.runtime.LaunchedEffect(Unit) {
         grow.animateTo(1f, tween(450, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)))
@@ -751,7 +782,7 @@ fun Ps2FrontStage(present: List<Boolean>, labels: List<List<String>>, onPick: (I
     val night = Color(0xFF050B1C)
     Box(
         modifier
-            .onGloballyPositioned { origin = it.positionInWindow() }
+            .onGloballyPositioned { origin = it.positionInWindow(); boxSize = it.size }
             .drawBehind {
                 // A soft blue "floor" under the console.
                 val f = FrontCamera.project(0f, -0.028f, 0.01f, size.width, size.height, stage = true)
@@ -789,13 +820,7 @@ fun Ps2FrontStage(present: List<Boolean>, labels: List<List<String>>, onPick: (I
                     },
                     onTap = { at ->
                         val i = if (picking || grow.value < 1f) -1 else nearest(at.x, at.y)
-                        if (i >= 0) {
-                            picking = true
-                            scope.launch {
-                                out[i].animateTo(1f, tween(480, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                                onPick(i)
-                            }
-                        }
+                        if (i >= 0) pick(i)
                     },
                 )
             },
@@ -825,25 +850,17 @@ fun Ps2FrontStage(present: List<Boolean>, labels: List<List<String>>, onPick: (I
             val shown = labelsIn.value * (if (picking) 0f else 1f)
             (0..1).forEach { i ->
                 val q = FrontCamera.project(FrontCamera.slotX[i], FrontCamera.SLOT_Y, 0.01f, w, h, stage = true)
-                // The soft pulse that says "tap here".
-                if (shown > 0.01f && present.getOrElse(i) { false }) {
-                    scale(1f, 0.45f, pivot = q) {
-                        drawCircle(Brush.radialGradient(listOf(Color(0xFF7FB3FF).copy(alpha = 0.35f * pulse * shown), Color.Transparent), center = q, radius = 60.dp.toPx()), 60.dp.toPx(), q)
-                    }
-                }
-                // The card's name, free space and last save, under its slot.
-                val lines = labels.getOrNull(i).orEmpty()
-                if (shown > 0.01f && lines.isNotEmpty()) {
-                    val u = FrontCamera.project(FrontCamera.slotX[i], -0.03f, 0.002f, w, h, stage = true)
-                    var y = u.y + 8.dp.toPx()
-                    lines.forEachIndexed { n, line ->
-                        val tl = measurer.measure(line, TextStyle(color = (if (n == 0) Color(0xFFEAF2FF) else Color(0xFFA9BBDA)).copy(alpha = shown),
-                            fontSize = if (n == 0) 13.sp else 11.sp, fontWeight = if (n == 0) FontWeight.Medium else FontWeight.Normal),
-                            constraints = androidx.compose.ui.unit.Constraints(maxWidth = (w * 0.42f).toInt()), maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                        drawText(tl, topLeft = Offset(u.x - tl.size.width / 2f, y))
-                        y += tl.size.height
-                    }
+                // A thin elbow line from the slot down to its panel (owner's layout, 12/12; no glow).
+                if (shown > 0.01f && cards.getOrNull(i) != null) {
+                    val base = FrontCamera.project(0f, -0.03f, 0.002f, w, h, stage = true).y + 44.dp.toPx()
+                    val colW = (w - 10.dp.toPx()) / 2f
+                    val cx = if (i == 0) colW / 2f else w - colW / 2f
+                    val y0 = q.y + 10.dp.toPx(); val ym = base - 16.dp.toPx()
+                    val line = Color(0xFF8CC0FF).copy(alpha = 0.6f * shown)
+                    drawCircle(Color(0xFF8CC0FF).copy(alpha = shown), 2.5.dp.toPx(), Offset(q.x, y0))
+                    drawLine(line, Offset(q.x, y0), Offset(q.x, ym), 1.dp.toPx())
+                    drawLine(line, Offset(q.x, ym), Offset(cx, ym), 1.dp.toPx())
+                    drawLine(line, Offset(cx, ym), Offset(cx, base), 1.dp.toPx())
                 }
                 val on = maxOf(listOf(p0, p1)[i], out[i].value)
                 if (on > 0.02f) {
@@ -852,6 +869,73 @@ fun Ps2FrontStage(present: List<Boolean>, labels: List<List<String>>, onPick: (I
                     drawCircle(Brush.radialGradient(listOf(LedGreen.copy(alpha = 0.45f * on), Color.Transparent), center = c, radius = 12.dp.toPx()), 12.dp.toPx(), c)
                     drawCircle(LedGreen.copy(alpha = on), 2.dp.toPx(), c)
                 }
+            }
+        }
+        // The panel (owner's choice, editor TXjsye594my9ZtcwSWw5kF, design A): the totals on top, and under
+        // the console one glass panel per card, joined to its slot. A panel opens its card, like the card.
+        val alphaIn = labelsIn.value * (if (picking) 0f else 1f)
+        if (totals != null) Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp).graphicsLayer { alpha = alphaIn },
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            StageStat(com.armsx2.i18n.str("memcard.stage.totalFree"), totals.free, com.armsx2.i18n.str("memcard.stage.onBoth"), Modifier.weight(1f))
+            StageStat(com.armsx2.i18n.str("memcard.stage.saves"), totals.saves.toString(), com.armsx2.i18n.str("memcard.stage.inCards"), Modifier.weight(1f))
+        }
+        if (boxSize.height > 0) {
+            val baseY = FrontCamera.project(0f, -0.03f, 0.002f, boxSize.width.toFloat(), boxSize.height.toFloat(), stage = true).y +
+                with(androidx.compose.ui.platform.LocalDensity.current) { 44.dp.toPx() }
+            Row(
+                Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(0, baseY.toInt()) }.graphicsLayer { alpha = alphaIn },
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                (0..1).forEach { i ->
+                    val c = cards.getOrNull(i)
+                    if (c == null) Spacer(Modifier.weight(1f)) else StagePanel(i, c, Modifier.weight(1f)) { pick(i) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StageStat(label: String, value: String, sub: String, modifier: Modifier) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFF7FB3FF).copy(alpha = 0.12f), Color(0xFF0C1730).copy(alpha = 0.6f))))
+            .border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.24f), RoundedCornerShape(16.dp)).padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Text(label.uppercase(), fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8CC0FF), maxLines = 1)
+        Text(value, fontSize = 24.sp, fontWeight = FontWeight.ExtraLight, color = Color(0xFFEAF2FF), maxLines = 1)
+        Text(sub, fontSize = 11.sp, color = Color(0xFFA9BBDA), maxLines = 1)
+    }
+}
+
+@Composable
+private fun StagePanel(i: Int, c: StageCardInfo, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier.clip(shape)
+            .background(Brush.verticalGradient(listOf(Color(0xFF7FB3FF).copy(alpha = 0.12f), Color(0xFF0C1730).copy(alpha = 0.6f))))
+            .border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.24f), shape)
+            .clickable { onClick() }.padding(12.dp),
+    ) {
+        Text(com.armsx2.i18n.str("memcard.slotN").format(i + 1).uppercase(), fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8CC0FF))
+        Text(c.title, fontSize = 15.sp, fontWeight = FontWeight.Light, letterSpacing = 0.5.sp, color = Color(0xFFEAF2FF), maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+        Box(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.08f))) {
+            c.used?.let { u -> Box(Modifier.fillMaxWidth(u.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50)).background(Color(0xFF7FB3FF))) }
+        }
+        Text(c.freeText, fontSize = 11.sp, color = Color(0xFFA9BBDA), maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+        if (c.lastTitle != null) Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(30.dp).height(42.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF050B1C)), contentAlignment = Alignment.Center) {
+                if (c.lastGame != null) com.armsx2.ui.common.GameCoverArt(c.lastGame, Modifier.fillMaxSize(), whole = true)
+                else Text("PS2", fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFFA9BBDA))
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(c.lastTitle, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FF), maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                if (c.lastWhen != null) Text(c.lastWhen, fontSize = 11.sp, color = Color(0xFFA9BBDA), maxLines = 1)
             }
         }
     }
