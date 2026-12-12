@@ -2806,5 +2806,19 @@
  "memcard.badge.icon": "ÍCONE",
  "nexus.showcase.featured": "Jogo em destaque",
  "nexus.showcase.capEach": "%s cada",
- "nexus.showcase.manage": "Gerenciar"
+ "nexus.showcase.manage": "Gerenciar",
+ "memcard.slotN": "Slot %d",
+ "memcard.free": "%s livres de %s",
+ "memcard.save.noIcon": "Sem ícone",
+ "memcard.save.damaged": "Danificado ou incompatível",
+ "memcard.save.delete.title": "Excluir este save?",
+ "memcard.save.delete.body": "\"%1$s\" será apagado do %2$s. O outro cartão não é tocado. Antes, uma cópia deste cartão vai para os backups.",
+ "memcard.save.delete.running": "Feche o jogo antes de excluir um save: o console mantém a própria cópia do cartão enquanto roda.",
+ "memcard.save.delete.noBackup": "Não deu para fazer a cópia de backup, então nada foi excluído.",
+ "memcard.save.delete.failed": "Não deu para excluir o save. O cartão voltou como estava.",
+ "memcard.save.deleted": "Save excluído.",
+ "memcard.icons.empty.title": "Sem ícones neste cartão",
+ "memcard.icons.empty.body": "Os saves daqui não trazem ícone. Eles continuam na aba Saves (%d).",
+ "memcard.states.link": "Save states do emulador",
+ "memcard.states.linkHint": "Ficam fora do cartão: são os salvamentos instantâneos do Nexus2"
 }
