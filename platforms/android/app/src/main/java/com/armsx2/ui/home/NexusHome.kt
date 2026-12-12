@@ -709,7 +709,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     // Settling is a soft spring carrying the finger's speed, so a swipe glides round the orbit and
     // eases into place (owner: "uma transição mais suave").
     // The editor's settle (vel += 0.03·gap; vel ×= 0.82 per frame): a soft spring with a small sway.
-    val settle = androidx.compose.animation.core.spring<Float>(dampingRatio = 0.55f, stiffness = 110f)
+    val settle = androidx.compose.animation.core.spring<Float>(dampingRatio = 1f, stiffness = 170f) // "Deslize firme" (owner, editor AWCzifXR8owtcCJpJYUiwV): stops exactly, no sway
     val goTo: (Int) -> Unit = { i ->
         // The nearest turn that shows slot i and stays between the two stops.
         val t = listOf(i, i - count, i + count).filter { it in -maxLeft..maxRight }.minByOrNull { kotlin.math.abs(it - pos.value) } ?: 0
@@ -733,7 +733,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
         val stageH = itemW * STAGE_PER_W
         val coverH = itemW / 0.7f
         val topOff = e * 8f
-        val reflH = coverH * 0.46f
+        val reflH = coverH * 0.34f
         val dens = androidx.compose.ui.platform.LocalDensity.current
         val widthPx = with(dens) { maxWidth.toPx() }
         val ePx = with(dens) { e.toPx() }
@@ -742,16 +742,17 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
         val topOffPx = with(dens) { topOff.toPx() }
         Column {
             Box(
-                Modifier.fillMaxWidth().height(stageH).clipToBounds()
-                    // The floor: a faint blue glow spreading from 68 % of the stage's height (editor .floor).
+                // Not clipped: the reflection fades out on its own (a clip cut it in a hard line, owner 12/12).
+                Modifier.fillMaxWidth().height(stageH)
+                    // "Chão de vidro" (owner's choice): a soft blue glow on the floor from the covers' base.
                     .drawBehind {
-                        val cy = size.height * 0.68f
-                        val rx = size.width * 1.2f * 0.6f
-                        val ry = size.height * 0.4f * 0.5f
+                        val cy = topOffPx + coverHPx
+                        val rx = size.width * 1.2f * 0.55f
+                        val ry = 60f * ePx
                         withTransform({ scale(1f, ry / rx, pivot = Offset(size.width / 2f, cy)) }) {
                             drawCircle(
                                 Brush.radialGradient(
-                                    0f to Color(0xFF7FB3FF).copy(alpha = 0.10f), 0.7f to Color.Transparent,
+                                    0f to Color(0xFF7FB3FF).copy(alpha = 0.13f), 0.7f to Color.Transparent,
                                     center = Offset(size.width / 2f, cy), radius = rx,
                                 ),
                                 radius = rx, center = Offset(size.width / 2f, cy),
@@ -763,7 +764,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             onDragStart = { tracker.resetTracking() },
                             onDragEnd = {
                                 val v = -tracker.calculateVelocity().x / (widthPx * 0.45f)
-                                val target = (pos.value + v * 0.18f).roundToInt().coerceIn(-maxLeft, maxRight).toFloat()
+                                val target = (pos.value + v * 0.12f).roundToInt().coerceIn(-maxLeft, maxRight).toFloat()
                                 scope.launch { pos.animateTo(target, settle) }
                             },
                             onDragCancel = { scope.launch { pos.animateTo(pos.value.roundToInt().coerceIn(-maxLeft, maxRight).toFloat(), settle) } },
@@ -813,19 +814,20 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                         center = center, radius = size.width / 2f), size = size)
                                 },
                         )
-                        // Reflection: 4 under the cover, 46 % of its height, 18 %, fading away from the base.
+                        // "Chão de vidro" reflection: 2 under the cover, 34 % of its height, 13 %, squashed to 85 %
+                        // and fading to nothing by 85 % of its height — no hard edge anywhere.
                         Box(
-                            Modifier.align(Alignment.TopCenter).offset(y = coverH + e * 4f).fillMaxWidth().height(reflH)
+                            Modifier.align(Alignment.TopCenter).offset(y = coverH + e * 2f).fillMaxWidth().height(reflH)
                                 .clip(shape)
-                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.18f }
+                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.13f }
                                 .drawWithContent {
                                     drawContent()
-                                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.65f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.85f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                                 },
                         ) {
-                            // The whole face mirrored about its middle: its base meets the floor under the cover.
+                            // The face mirrored at its base and squashed to 85 %: its bottom edge meets the floor.
                             Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(coverH)
-                                .graphicsLayer { scaleY = -1f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f) }) {
+                                .graphicsLayer { scaleY = -0.85f; translationY = coverHPx * 0.85f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) }) {
                                 CarouselFace(order[i], all, e)
                             }
                         }
