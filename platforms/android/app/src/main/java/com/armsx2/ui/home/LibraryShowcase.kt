@@ -134,13 +134,14 @@ internal fun LibraryShowcase(
                 }
             }
         } else {
-            // On the owner's 390×844 phone: art and text 452 dp, the drawer 78, the collection the rest.
-            val heroH = (maxHeight * (452f / 844f)).coerceIn(300.dp, 520.dp)
+            // On the owner's 390×844 phone: art and text 372 dp (the collection sits higher, owner 12/12;
+            // it was 452), the drawer, the collection the rest.
+            val heroH = (maxHeight * (372f / 844f)).coerceIn(280.dp, 440.dp)
             Column(Modifier.fillMaxSize()) {
                 Hero(game, filter, onTag, onOpen, wide = false, Modifier.fillMaxWidth().height(heroH))
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 ShowcaseDock(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(86.dp))
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
                 Collection(
                     games, shown, sel, filter, { filter = null }, onSelect, onOpen, onDetails, tools,
                     Modifier.weight(1f).heightIn(min = 180.dp).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
