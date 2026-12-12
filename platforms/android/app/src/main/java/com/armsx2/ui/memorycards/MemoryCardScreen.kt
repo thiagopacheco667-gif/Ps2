@@ -581,7 +581,7 @@ private fun CardSaves(card: MemoryCardItem?, modifier: Modifier, revision: Int, 
                 toDelete = null
                 val target = file ?: return@ConfirmOverlay
                 if (vmRunning()) {
-                    android.widget.Toast.makeText(context, str("memcard.save.delete.running"), android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(context, com.armsx2.i18n.I18n.get("memcard.save.delete.running"), android.widget.Toast.LENGTH_LONG).show()
                     return@ConfirmOverlay
                 }
                 busy = true
@@ -591,11 +591,11 @@ private fun CardSaves(card: MemoryCardItem?, modifier: Modifier, revision: Int, 
                     val msg = withContext(Dispatchers.IO) {
                         val snap = runCatching {
                             com.armsx2.MemoryCardBackup.snapshot(context, target, com.armsx2.MemoryCardBackup.Reason.MANUAL, game = null)
-                        }.getOrNull() ?: return@withContext str("memcard.save.delete.noBackup")
-                        if (com.armsx2.memcard.Ps2MemoryCard.deleteSave(target, sv.folder)) str("memcard.save.deleted")
+                        }.getOrNull() ?: return@withContext com.armsx2.i18n.I18n.get("memcard.save.delete.noBackup")
+                        if (com.armsx2.memcard.Ps2MemoryCard.deleteSave(target, sv.folder)) com.armsx2.i18n.I18n.get("memcard.save.deleted")
                         else {
                             runCatching { com.armsx2.MemoryCardBackup.restore(context, snap) }
-                            str("memcard.save.delete.failed")
+                            com.armsx2.i18n.I18n.get("memcard.save.delete.failed")
                         }
                     }
                     busy = false
