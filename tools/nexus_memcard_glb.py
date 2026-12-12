@@ -174,6 +174,9 @@ def label_png():
                                ("(8MB)", small, 370, (150, 154, 164))):
         w = d.textlength(text, font=font)
         d.text(((S - w) / 2, y), text, font=font, fill=col)
+    # The print reads with its top towards the connector, as on the real card (inserted, it reads
+    # the right way up from the front of the console).
+    img = img.rotate(180)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return buf.getvalue()
