@@ -193,7 +193,7 @@ internal fun NexusHome(
         val avail = maxHeight - statusTop - 64.dp
         val itemW0 = minOf(maxWidth, 900.dp) * (132f / 390f)
         val carouselH = 30.dp * u + itemW0 * STAGE_PER_W + 54.dp * u
-        val uo = ((avail - carouselH) / 300.dp).coerceIn(u, 1.5f)
+        val uo = ((avail - carouselH) / 300.dp).coerceIn(u, 1.3f)
         androidx.compose.runtime.CompositionLocalProvider(LocalHomeU provides uo) {
         Column(
             Modifier.fillMaxSize().widthIn(max = 900.dp).align(Alignment.TopCenter)
@@ -224,7 +224,9 @@ internal fun NexusHome(
                             Spacer(Modifier.weight(1f))
                             Text(str("nexus.home.swipeMore"), fontSize = (11 * u).sp, color = Color(0xFF7686A6), maxLines = 1)
                         }
-                        CoverCarousel(carousel, forceEn, height = room.coerceAtMost(design), showTitle = true, titleLines = 2, maxItemW = itemW) { centred = it }
+                        // Whatever height is still left grows the covers (up to 0.40 of the width), so no
+                        // empty band is left above or below the row.
+                        CoverCarousel(carousel, forceEn, height = room, showTitle = true, titleLines = 2, maxItemW = maxWidth * 0.40f) { centred = it }
                     }
                 }
             }
@@ -425,7 +427,7 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
                     ) {
                         Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color(0xFF071330), modifier = Modifier.size(15.dp * u))
                         Spacer(Modifier.width(8.dp))
-                        Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = (14 * u).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF071330), maxLines = 1)
+                        Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = (14 * u).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF071330), maxLines = 1, softWrap = false)
                     }
                     Spacer(Modifier.width(8.dp))
                     Box(
