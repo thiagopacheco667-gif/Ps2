@@ -225,19 +225,22 @@ class FrontState(val present: List<Boolean>, val pull: List<Float>)
 /** The camera the front is seen with, shared by the renderer and the touch/LED overlay. */
 object FrontCamera {
     const val FOV = 24f
-    private const val ELEVATION = 0.25f // radians: "mais de frente"
+    private const val ELEVATION = 0.12f // radians: front-on, so no strip of the console's top shows
     val slotX = floatArrayOf(0.004f, 0.058f)
     const val SLOT_Y = -0.002f
     const val CARD_OUT = 0.024f // how far a card shows out of its slot ("médio")
 
     /** Eye and centre for a view of [aspect] (width / height): the front fills it edge to edge. */
     fun eye(aspect: Float): FloatArray {
-        val hf = kotlin.math.atan(kotlin.math.tan(Math.toRadians(FOV / 2.0)) * aspect)
-        val dist = (0.075 / kotlin.math.tan(hf) + 0.02).toFloat()
-        return floatArrayOf(0.012f, kotlin.math.sin(ELEVATION) * dist, kotlin.math.cos(ELEVATION) * dist)
+        // Close enough that the front covers the whole strip, edge to edge and top to bottom (no
+        // dark border round it, owner 12/12): at most 42 mm of its 44 mm height and 162 mm of its
+        // 170 mm width in view.
+        val tv = kotlin.math.tan(Math.toRadians(FOV / 2.0))
+        val dist = minOf(0.021 / tv, 0.081 / (tv * aspect)).toFloat()
+        return floatArrayOf(0.006f, 0.001f + kotlin.math.sin(ELEVATION) * dist, kotlin.math.cos(ELEVATION) * dist)
     }
 
-    val centre = floatArrayOf(0.012f, 0f, 0.006f)
+    val centre = floatArrayOf(0.006f, 0.001f, 0f)
 
     /** Where the world point (x, y, z) lands in a w x h view, in pixels from the top left. */
     fun project(x: Float, y: Float, z: Float, w: Float, h: Float): androidx.compose.ui.geometry.Offset {

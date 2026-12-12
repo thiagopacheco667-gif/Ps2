@@ -568,7 +568,7 @@ private fun CardSaves(card: MemoryCardItem?, modifier: Modifier, revision: Int, 
     var open by remember { mutableStateOf<CardSave?>(null) }
     var toDelete by remember { mutableStateOf<CardSave?>(null) }
     var busy by remember { mutableStateOf(false) }
-    open?.let { sv -> if (file != null) SaveIconModal(file, sv) { open = null } }
+    open?.let { sv -> if (file != null) SaveIconModal(file, sv, onDelete = { open = null; toDelete = sv }) { open = null } }
     toDelete?.let { sv ->
         com.armsx2.ui.common.ConfirmOverlay(
             title = str("memcard.save.delete.title"),
@@ -614,10 +614,12 @@ private fun CardSaves(card: MemoryCardItem?, modifier: Modifier, revision: Int, 
             when {
                 file == null -> McEmpty(str("memcard.emptySlot.body"), str("memcard.allCards"), onPickCard)
                 list == null || busy -> McEmpty(str("memcard.viewer.loading"), null, null)
-                tab == 0 -> SavesTab(file, list, onOpen = { sv -> if (sv.status == SaveStatus.OK) open = sv }, onDelete = { toDelete = it })
+                // Owner's layout (11/12, confirmed 12/12): Saves = the save states, with their pictures;
+                // Ícones = the saves on this card, as their icons (tap one for its details and delete).
+                tab == 0 -> StatesTab(file)
                 else -> {
-                    val icons = list.filter { it.status == SaveStatus.OK }
-                    if (icons.isEmpty()) IconsEmpty(list.size)
+                    val icons = list
+                    if (icons.isEmpty()) IconsEmpty(0)
                     else androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                         columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(3),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -625,11 +627,77 @@ private fun CardSaves(card: MemoryCardItem?, modifier: Modifier, revision: Int, 
                         contentPadding = PaddingValues(bottom = 12.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        items(icons.size, key = { "icon:" + icons[it].folder }) { i -> IconTile(file, icons[i]) { open = icons[i] } }
+                        items(icons.size, key = { "icon:" + icons[it].folder }) { i ->
+                            val sv = icons[i]
+                            if (sv.status == SaveStatus.OK) IconTile(file, sv) { open = sv } else PlainIconTile(sv) { open = sv }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * The Saves tab: the emulator's save states, big, with the game's picture — first those made with
+ * this card in the slot, then the others.
+ */
+@Composable
+private fun StatesTab(file: java.io.File) {
+    val states by androidx.compose.runtime.produceState<Pair<List<java.io.File>, List<java.io.File>>?>(null, file.name) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val ctx = com.armsx2.runtime.MainActivityRuntime.instance?.applicationContext ?: return@runCatching emptyList<java.io.File>() to emptyList()
+                val all = com.armsx2.ui.saves.SaveCatalog.scan(ctx).filter { !it.isBackup }.sortedByDescending { it.modified }.map { it.file }
+                val mine = all.filter { com.armsx2.ui.saves.SaveStateCards.cardOf(it.absolutePath).equals(file.name, true) }
+                mine to (all - mine.toSet())
+            }.getOrDefault(emptyList<java.io.File>() to emptyList())
+        }
+    }
+    val st = states
+    if (st == null) { McEmpty(str("memcard.viewer.loading"), null, null); return }
+    val manage = { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.SaveManager()) }
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(bottom = 16.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        val span: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan =
+            { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
+        if (st.first.isNotEmpty()) {
+            item(key = "h-mine", span = span) { McSection(str("memcard.states.mine")) }
+            items(st.first.size, key = { "m:" + st.first[it].absolutePath }) { i -> StateTile(st.first[i], Modifier.fillMaxWidth()) }
+        }
+        if (st.second.isNotEmpty()) {
+            item(key = "h-other", span = span) { McSection(if (st.first.isEmpty()) str("memcard.section.states") else str("memcard.states.others")) }
+            items(st.second.size, key = { "o:" + st.second[it].absolutePath }) { i -> StateTile(st.second[i], Modifier.fillMaxWidth()) }
+        }
+        if (st.first.isEmpty() && st.second.isEmpty()) item(key = "none", span = span) {
+            Text(str("nexus.saves.statesEmpty"), color = McInk2, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+        }
+        item(key = "manage", span = span) {
+            Text(str("nexus.saves.manageStates") + "  ›", color = McBlue, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, McBlue.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
+                    .controllerFocusable("memcard.states.manage", RoundedCornerShape(14.dp), onConfirm = manage)
+                    .clickable { manage() }.padding(horizontal = 14.dp, vertical = 12.dp))
+        }
+    }
+}
+
+/** A save of the card without a usable icon, in the Ícones grid: a plain mark and its name. */
+@Composable
+private fun PlainIconTile(save: CardSave, onOpen: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Column(
+        Modifier.aspectRatio(1f).clip(shape).background(androidx.compose.ui.graphics.Color(0xFF0C1730)).border(1.dp, McBlue.copy(alpha = 0.2f), shape)
+            .controllerFocusable("memcard.icon.${save.folder}", shape, onConfirm = onOpen).clickable { onOpen() }.padding(8.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(if (save.status == SaveStatus.DAMAGED) "!" else "▢", fontSize = 22.sp, color = if (save.status == SaveStatus.DAMAGED) SaveBad else McInk2)
+        Text(save.title.replace('\n', ' '), fontSize = 10.sp, color = McInk2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -728,7 +796,7 @@ private fun SaveRow(card: java.io.File, save: CardSave, onOpen: () -> Unit, onDe
 }
 
 @Composable
-private fun StateTile(file: java.io.File) {
+private fun StateTile(file: java.io.File, modifier: Modifier = Modifier.width(170.dp)) {
     val serial = remember(file) { com.armsx2.ui.saves.SaveFileName.parse(file.name)?.serial }
     val openIt = { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.SaveManager(focusSerial = serial)) }
     val image by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, file.absolutePath) {
@@ -740,7 +808,7 @@ private fun StateTile(file: java.io.File) {
         }
     }
     val shape = RoundedCornerShape(14.dp)
-    Column(Modifier.width(170.dp).clip(shape).background(androidx.compose.ui.graphics.Color(0xFF0C1730)).border(1.dp, McBlue.copy(alpha = 0.25f), shape)
+    Column(modifier.clip(shape).background(androidx.compose.ui.graphics.Color(0xFF0C1730)).border(1.dp, McBlue.copy(alpha = 0.25f), shape)
         .controllerFocusable("memcard.state.${file.name}", shape, onConfirm = openIt).clickable { openIt() }) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(106.dp).background(McNight)) {
             image?.let {
@@ -1018,7 +1086,7 @@ private fun IconTile(card: java.io.File, save: CardSave, onOpen: () -> Unit) {
  * the real 3D icon from the card, the save's title, its card and when it was saved.
  */
 @Composable
-private fun SaveIconModal(card: java.io.File, save: CardSave, onDismiss: () -> Unit) {
+private fun SaveIconModal(card: java.io.File, save: CardSave, onDelete: () -> Unit, onDismiss: () -> Unit) {
     val icon by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, card.absolutePath, save.folder) {
         value = withContext(Dispatchers.Default) {
             runCatching {
@@ -1057,8 +1125,14 @@ private fun SaveIconModal(card: java.io.File, save: CardSave, onDismiss: () -> U
             Text(save.title.replace('\n', ' '), color = McInk, fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp))
             Text(listOfNotNull(card.name, save.modified.takeIf { it > 0 }?.let { str("memcard.savedAt").format(dateText(it)) }).joinToString(" · "),
-                color = McInk2, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp, bottom = 10.dp))
+                color = McInk2, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp))
+            // The save's details: game code, size, and anything wrong with it.
+            Text(listOfNotNull(save.serial ?: save.folder, sizeText(save.size), when (save.status) {
+                SaveStatus.NO_ICON -> str("memcard.save.noIcon"); SaveStatus.DAMAGED -> str("memcard.save.damaged"); SaveStatus.OK -> null
+            }).joinToString(" · "), color = McInk2, fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp, bottom = 10.dp))
             McMenuRow("memcard.save.close", "✕", str("action.ok"), onDismiss)
+            McMenuRow("memcard.save.delete", "🗑", str("action.delete"), onDelete)
         }
     }
 }

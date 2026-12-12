@@ -2822,5 +2822,7 @@
  "memcard.states.link": "Save states do emulador",
  "memcard.states.linkHint": "Ficam fora do cartão: são os salvamentos instantâneos do Nexus2",
  "memcard.section.onCard": "No cartão (%d)",
- "memcard.section.states": "Save states do emulador"
+ "memcard.section.states": "Save states do emulador",
+ "memcard.states.mine": "Feitos com este cartão",
+ "memcard.states.others": "Outros save states"
 }
