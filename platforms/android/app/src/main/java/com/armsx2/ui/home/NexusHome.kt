@@ -567,10 +567,13 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                     val i = slot
                     val k = ringOffset(slot, pos.value)
                     if (k < -3.2f || k > 3.2f) continue
-                    val deco = false
+                    // Covers past "Ver todos" (round the back of the circle, beyond where it stops) go
+                    // blurred and dark (owner, 12/12): they read as "more games", not which.
+                    val at = pos.value + k
+                    val beyond = (maxOf(at - maxRight, -maxLeft - at, 0f)).coerceAtMost(1f)
                     val shape = RoundedCornerShape(14.dp)
                     val isAll = order[i] == null
-                    val isExtra = deco
+                    val isExtra = false
                     val theta = k * 0.62f
                     val front = (kotlin.math.cos(theta) + 1f) / 2f
                     val far = kotlin.math.abs(k)
@@ -639,10 +642,10 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                 Text(str("nexus.home.library.count").replace("{n}", all.size.toString()), fontSize = 11.sp, color = Color(0xFFA9BBDA))
                             }
                         } else {
-                            GameCoverArt(order[i]!!, Modifier.fillMaxSize(), whole = true)
+                            GameCoverArt(order[i]!!, if (beyond > 0.01f) Modifier.fillMaxSize().blur((14f * beyond).dp) else Modifier.fillMaxSize(), whole = true)
                         }
-                        // The ones further round the orbit sink into the dark.
-                        val dim = ((1f - front) * 0.75f + if (isExtra) 0.3f else 0f).coerceAtMost(0.8f)
+                        // The ones further round the orbit sink into the dark; those past "Ver todos" more.
+                        val dim = ((1f - front) * 0.75f + 0.35f * beyond).coerceAtMost(0.85f)
                         if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = dim)))
                     }
                 }
