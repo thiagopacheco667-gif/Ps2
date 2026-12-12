@@ -62,6 +62,18 @@ jobs:
           key: ccache-arm64-${{ github.run_id }}
           restore-keys: ccache-arm64-
 
+      - name: Resolve Gradle plugins (retries on download hiccups)
+        # Nexus2: the foojay toolchain plugin download from the Gradle plugin portal fails now and
+        # then ("Plugin ... was not found"), which failed the whole build in under a minute. Resolve
+        # the plugins first, up to three tries; once cached, the real build below doesn't fetch them.
+        run: |
+          for i in 1 2 3; do
+            ./gradlew help -q && exit 0
+            echo "Gradle plugin resolution failed (try $i of 3); retrying in 20 s"
+            sleep 20
+          done
+          exit 1
+
       - name: Build release APK
         # Nexus2: versionCode rises with every build (above upstream's 1088), so each APK is a
         # newer version of the previous one and installs as an update.
