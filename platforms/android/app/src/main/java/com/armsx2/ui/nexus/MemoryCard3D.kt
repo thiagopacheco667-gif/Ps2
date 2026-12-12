@@ -225,22 +225,21 @@ class FrontState(val present: List<Boolean>, val pull: List<Float>)
 /** The camera the front is seen with, shared by the renderer and the touch/LED overlay. */
 object FrontCamera {
     const val FOV = 24f
-    private const val ELEVATION = 0.12f // radians: front-on, so no strip of the console's top shows
+    private const val ELEVATION = 0.2f // radians: almost front-on, a sliver of the lit top edge shows
     val slotX = floatArrayOf(0.004f, 0.058f)
     const val SLOT_Y = -0.002f
     const val CARD_OUT = 0.024f // how far a card shows out of its slot ("médio")
 
     /** Eye and centre for a view of [aspect] (width / height): the front fills it edge to edge. */
     fun eye(aspect: Float): FloatArray {
-        // Close enough that the front covers the whole strip, edge to edge and top to bottom (no
-        // dark border round it, owner 12/12): at most 42 mm of its 44 mm height and 162 mm of its
-        // 170 mm width in view.
+        // The whole console front in view, never cut (owner, 12/12): about 210 mm of width (it is
+        // 170) and at least 60 mm of height, so it sits on the page as an object with room round it.
         val tv = kotlin.math.tan(Math.toRadians(FOV / 2.0))
-        val dist = minOf(0.021 / tv, 0.081 / (tv * aspect)).toFloat()
-        return floatArrayOf(0.006f, 0.001f + kotlin.math.sin(ELEVATION) * dist, kotlin.math.cos(ELEVATION) * dist)
+        val dist = maxOf(0.105 / (tv * aspect), 0.03 / tv).toFloat()
+        return floatArrayOf(0f, centre[1] + kotlin.math.sin(ELEVATION) * dist, kotlin.math.cos(ELEVATION) * dist)
     }
 
-    val centre = floatArrayOf(0.006f, 0.001f, 0f)
+    val centre = floatArrayOf(0f, -0.004f, 0f)
 
     /** Where the world point (x, y, z) lands in a w x h view, in pixels from the top left. */
     fun project(x: Float, y: Float, z: Float, w: Float, h: Float): androidx.compose.ui.geometry.Offset {
@@ -280,6 +279,7 @@ private class FrontRenderer(context: Context) : UiHelper.RendererCallback, Chore
     private val assetLoader = AssetLoader(engine, materials, EntityManager.get())
     private val resourceLoader = ResourceLoader(engine)
     private val sun = EntityManager.get().create()
+    private val rim = EntityManager.get().create()
     private val indirect: IndirectLight
     private val front: FilamentAsset?
     private val cards: List<FilamentAsset>
@@ -298,9 +298,15 @@ private class FrontRenderer(context: Context) : UiHelper.RendererCallback, Chore
         renderer.setClearOptions(Renderer.ClearOptions().apply { clear = true })
         camera.setExposure(16f, 1f / 125f, 100f)
         LightManager.Builder(LightManager.Type.DIRECTIONAL)
-            .color(1f, 0.98f, 0.95f).intensity(105_000f).direction(0.3f, -0.8f, -0.6f).castShadows(false)
+            .color(1f, 0.98f, 0.95f).intensity(95_000f).direction(0.3f, -0.8f, -0.6f).castShadows(false)
             .build(engine, sun)
         scene.addEntity(sun)
+        // A cool blue light from above and behind: it outlines the top edge and the ribs in the
+        // app's blue, so the black console belongs to the screen instead of sitting on it.
+        LightManager.Builder(LightManager.Type.DIRECTIONAL)
+            .color(0.55f, 0.75f, 1f).intensity(70_000f).direction(-0.2f, -0.9f, 0.4f).castShadows(false)
+            .build(engine, rim)
+        scene.addEntity(rim)
         indirect = IndirectLight.Builder().irradiance(1, floatArrayOf(0.78f, 0.84f, 1f)).intensity(24_000f).build(engine)
         scene.setIndirectLight(indirect)
         front = assetLoader.createAsset(Card3D.frontModel(context))?.also { a ->
@@ -404,6 +410,7 @@ private class FrontRenderer(context: Context) : UiHelper.RendererCallback, Chore
         materials.destroyMaterials()
         materials.destroy()
         engine.destroyEntity(sun)
+        engine.destroyEntity(rim)
         engine.destroyIndirectLight(indirect)
         swapChain?.let { engine.destroySwapChain(it) }
         engine.destroyRenderer(renderer)

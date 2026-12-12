@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextMeasurer
@@ -565,7 +566,14 @@ private fun Ps2FrontDock3D(slots: List<DockSlot>, modifier: Modifier, onClick: (
     val present = listOf(slots.getOrNull(0)?.present == true, slots.getOrNull(1)?.present == true)
     val p0 by animateFloatAsState(if (held[0] && present[0]) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 320f), label = "pull0")
     val p1 by animateFloatAsState(if (held[1] && present[1]) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 320f), label = "pull1")
-    Box(modifier.clip(RoundedCornerShape(10.dp))) {
+    // No frame or panel round it: the console stands on the page, with a soft shadow under it.
+    Box(modifier.drawBehind {
+        val c = Offset(size.width / 2f, size.height * 0.86f)
+        val r = size.width * 0.46f
+        scale(1f, 0.16f, pivot = c) {
+            drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent), center = c, radius = r), r, c)
+        }
+    }) {
         Ps2Front3D(FrontState(present, listOf(p0, p1)), Modifier.fillMaxSize())
         Canvas(
             Modifier.fillMaxSize().pointerInput(present) {
