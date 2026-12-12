@@ -2834,5 +2834,6 @@
  "memcard.stage.onBoth": "livres nos 2 cartões",
  "memcard.stage.saves": "Saves",
  "memcard.stage.inCards": "nos cartões",
- "memcard.stage.last": "último · %s"
+ "memcard.stage.last": "último · %s",
+ "nexus.home.collectionBand": "BIBLIOTECA"
 }
