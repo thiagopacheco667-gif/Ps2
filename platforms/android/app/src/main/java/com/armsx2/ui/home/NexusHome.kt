@@ -567,8 +567,8 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                     val i = slot
                     val k = ringOffset(slot, pos.value)
                     if (k < -3.2f || k > 3.2f) continue
-                    // Covers past "Ver todos" (round the back of the circle, beyond where it stops) go
-                    // blurred and dark (owner, 12/12): they read as "more games", not which.
+                    // Covers past "Ver todos" (round the back of the circle, beyond where it stops): a light,
+                    // natural blur and a touch darker (owner, 12/12), pushed a little further out.
                     val at = pos.value + k
                     val beyond = (maxOf(at - maxRight, -maxLeft - at, 0f)).coerceAtMost(1f)
                     val shape = RoundedCornerShape(14.dp)
@@ -580,7 +580,8 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                     Box(
                         Modifier.zIndex(front * 10f).width(itemW).aspectRatio(0.7f)
                             .graphicsLayer {
-                                translationX = kotlin.math.sin(theta) * widthPx * 0.40f
+                                // Past "Ver todos" a little further out to the side (owner, 12/12): they peek in less.
+                                translationX = kotlin.math.sin(theta) * widthPx * 0.40f + beyond * widthPx * 0.16f * kotlin.math.sign(k)
                                 // The front cover a little above the side ones (owner, 12/12): the sides sit lower.
                                 translationY = (1f - kotlin.math.cos(theta)) * size.height * 0.10f
                                 val sc = 0.52f + 0.48f * front * front
@@ -613,39 +614,47 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             },
                     ) {
                         if (isAll) {
+                            // "Ver todos" (owner's choice in the editor, 12/12: fanned covers): its own solid
+                            // night-blue face with a fine edge, a fan of four of the library's covers and the
+                            // real count. No transparency, so the covers behind no longer show through.
                             Column(
                                 Modifier.fillMaxSize()
-                                    .background(Brush.linearGradient(listOf(Blue.copy(alpha = 0.25f), Color(0xFF0C1730).copy(alpha = 0.92f))))
-                                    .border(1.5.dp, Blue.copy(alpha = 0.6f), shape),
+                                    .background(Brush.linearGradient(listOf(Color(0xFF132A57), Color(0xFF0C1730), Color(0xFF081127)),
+                                        start = androidx.compose.ui.geometry.Offset(0f, 0f), end = androidx.compose.ui.geometry.Offset.Infinite))
+                                    .border(1.dp, Blue.copy(alpha = 0.38f), shape),
                                 verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                // A shelf of game cases: the library.
-                                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth(0.62f).aspectRatio(1.3f)) {
-                                    val cols = listOf(Color(0xFF3D6FD1), Color(0xFF8CC0FF), Color(0xFF2B4E9A), Color(0xFF5C86D6), Color(0xFF7FB3FF), Color(0xFF4566A8))
-                                    val w = size.width / 7.5f
-                                    cols.forEachIndexed { n, c ->
-                                        val h = size.height * (0.62f + (n % 3) * 0.10f)
-                                        val x = w * 0.4f + n * w * 1.15f
-                                        val tilt = if (n == 5) 10f else 0f
-                                        rotate(tilt, pivot = androidx.compose.ui.geometry.Offset(x + w, size.height * 0.9f)) {
-                                            drawRoundRect(c, topLeft = androidx.compose.ui.geometry.Offset(x, size.height * 0.9f - h), size = androidx.compose.ui.geometry.Size(w, h),
-                                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.18f))
-                                            drawRect(Color.White.copy(alpha = 0.35f), topLeft = androidx.compose.ui.geometry.Offset(x + w * 0.2f, size.height * 0.9f - h * 0.85f),
-                                                size = androidx.compose.ui.geometry.Size(w * 0.6f, h * 0.08f))
+                                BoxWithConstraints(Modifier.fillMaxWidth(0.66f).aspectRatio(1f), contentAlignment = Alignment.Center) {
+                                    val cw = maxWidth * 0.56f
+                                    val fan = all.take(4)
+                                    listOf(-16f, -6f, 4f, 14f).forEachIndexed { n, deg ->
+                                        val g = fan.getOrNull(n)
+                                        Box(
+                                            Modifier.width(cw).aspectRatio(0.7f)
+                                                .graphicsLayer {
+                                                    rotationZ = deg
+                                                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1.2f)
+                                                    shadowElevation = 6f * density
+                                                    this.shape = RoundedCornerShape(5.dp)
+                                                    clip = true
+                                                }
+                                                .background(listOf(Color(0xFF2B4E9A), Color(0xFF3D6FD1), Color(0xFF4566A8), Color(0xFF5C86D6))[n])
+                                                .border(1.dp, Color.Black.copy(alpha = 0.5f), RoundedCornerShape(5.dp)),
+                                        ) {
+                                            if (g != null) GameCoverArt(g, Modifier.fillMaxSize(), whole = true)
+                                            else Box(Modifier.fillMaxWidth().fillMaxHeight(0.12f).background(Color(0xFF0B0B0D)))
                                         }
                                     }
-                                    drawRoundRect(Color(0xFFA9BBDA), topLeft = androidx.compose.ui.geometry.Offset(0f, size.height * 0.9f), size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.06f),
-                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f))
                                 }
-                                Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(4.dp))
                                 Text(str("nexus.home.seeAll"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FF))
                                 Text(str("nexus.home.library.count").replace("{n}", all.size.toString()), fontSize = 11.sp, color = Color(0xFFA9BBDA))
                             }
                         } else {
-                            GameCoverArt(order[i]!!, if (beyond > 0.01f) Modifier.fillMaxSize().blur((14f * beyond).dp) else Modifier.fillMaxSize(), whole = true)
+                            GameCoverArt(order[i]!!, if (beyond > 0.01f) Modifier.fillMaxSize().blur((3f * beyond).dp) else Modifier.fillMaxSize(), whole = true)
                         }
                         // The ones further round the orbit sink into the dark; those past "Ver todos" more.
-                        val dim = ((1f - front) * 0.75f + 0.35f * beyond).coerceAtMost(0.85f)
+                        val dim = ((1f - front) * 0.75f + 0.12f * beyond).coerceAtMost(0.85f)
                         if (dim > 0f) Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = dim)))
                     }
                 }
