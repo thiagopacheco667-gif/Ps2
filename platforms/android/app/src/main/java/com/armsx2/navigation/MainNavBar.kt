@@ -1,10 +1,15 @@
 package com.armsx2.navigation
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,11 +35,35 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotateRad
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +73,17 @@ import androidx.compose.ui.unit.sp
 import com.armsx2.R
 import com.armsx2.i18n.str
 import com.armsx2.ui.common.padFocusRing
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Nexus2: bridge for the controller's L1/R1 to switch bar sections. Non-null only while the bar
@@ -55,16 +95,29 @@ object MainTabsNav {
     var cycle: ((Int) -> Unit)? = null
 }
 
-private data class TabSpec(val tab: MainTab, val labelKey: String, @DrawableRes val icon: Int)
+private data class TabSpec(
+    val tab: MainTab, val labelKey: String,
+    @DrawableRes val icon: Int, @DrawableRes val solid: Int,
+    /** "Família azul" (owner's choice): each tab its own hue within the blue family. */
+    val color: Color,
+    val motion: Motion,
+)
+
+/** The short gesture each icon makes when it is chosen (owner's choice "microanimação de cada ícone"). */
+private enum class Motion { Hop, Pop, Wiggle, Slide }
 
 private val Tabs = listOf(
-    TabSpec(MainTab.Home, "nexus.nav.home", R.drawable.ic_nx_home),
-    TabSpec(MainTab.Library, "nexus.nav.games", R.drawable.ic_nx_games),
+    TabSpec(MainTab.Home, "nexus.nav.home", R.drawable.ic_nx_home, R.drawable.ic_nx_home_solid, Color(0xFF8CC0FF), Motion.Hop),
+    TabSpec(MainTab.Library, "nexus.nav.games", R.drawable.ic_nx_games, R.drawable.ic_nx_games_solid, Color(0xFF5FD0FF), Motion.Pop),
     // Memória left the bar (owner's choice, 11/12): the Memory Card screen (from the library's
     // drawer) now holds the saves, the save states and the backup.
-    TabSpec(MainTab.Achievements, "nexus.nav.achievements", R.drawable.ic_trophy),
-    TabSpec(MainTab.Settings, "nexus.nav.system", R.drawable.ic_nx_settings),
+    // Trophy and System redrawn in the same 2-unit stroke as the others (was a filled trophy).
+    TabSpec(MainTab.Achievements, "nexus.nav.achievements", R.drawable.ic_nx_trophy, R.drawable.ic_nx_trophy_solid, Color(0xFFC9DCFF), Motion.Wiggle),
+    TabSpec(MainTab.Settings, "nexus.nav.system", R.drawable.ic_nx_system, R.drawable.ic_nx_system_solid, Color(0xFFA99BFF), Motion.Slide),
 )
+
+private val Ink = Color(0xFFEAF2FF)
+private val Idle = Color(0xFF8A9BBD)
 
 /** Between the screen background and the card surface (#0E1220 in the Nexus2 dark theme), so the
  *  bar reads as its own layer without a border; follows whichever theme is active. */
@@ -84,27 +137,164 @@ private fun RegisterTabCycle(current: MainTab) {
     }
 }
 
+/**
+ * The selection animation (owner's choice "gota voando", clock/bar editor JphUEhiigajRJ2K59AeJXx, after a
+ * frame-by-frame review of the reference video): the old icon's fill drains upward (120 ms); a drop flies
+ * in an arc to the new tab with a tail of beads, stretching with its speed; on impact the icon fills with
+ * its colour from where the drop entered (160 ms), four beads splash, a square halftone glows behind it and
+ * settles dim (it stays as the selected mark), a ring of light runs through a dot grid above the bar, the
+ * bar leans a little to that side, the icon makes its gesture and the phone ticks. ~1 s, only on a change;
+ * nothing runs at rest. Animator duration scale 0 (reduce motion) → it simply switches.
+ */
+private class BarFx {
+    val iconRoot = Array(Tabs.size) { Offset.Zero } // icon centres, root coordinates
+    var barRoot = Offset.Zero                       // the bar's top-left, root coordinates
+    fun cx(i: Int) = iconRoot[i].x - barRoot.x
+    fun cy(i: Int) = iconRoot[i].y - barRoot.y
+    var shown by mutableIntStateOf(-1)     // the tab whose icon is filled
+    var drainIdx by mutableIntStateOf(-1)
+    val drain = Animatable(0f)
+    val reveal = Animatable(1f)
+    val halo = Animatable(1f)
+    val flight = Animatable(0f)
+    var flying by mutableIntStateOf(0)
+    var p0x = 0f; var p0y = 0f; var p1x = 0f; var p1y = 0f; var p2x = 0f; var p2y = 0f
+    var flightColor = Color.White
+    var clock by mutableLongStateOf(0L)
+    var impactAt = -1L
+    var impactX = 0f; var impactY = 0f; var impactColor = Color.White
+    val splash = Array(4) { FloatArray(3) } // vx, vy, r
+    val tilt = Animatable(0f)
+    val gesture = Array(Tabs.size) { Animatable(0f) }
+}
+
+private fun bez(t: Float, a: Float, b: Float, c: Float): Float { val u = 1 - t; return u * u * a + 2 * u * t * b + t * t * c }
+
 /** Portrait: fixed bar at the bottom, above the system navigation bar. */
 @Composable
 fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Boolean = false) {
     RegisterTabCycle(current)
-    val colors = MaterialTheme.colorScheme
+    val fx = remember { BarFx() }
+    val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val idx = Tabs.indexOfFirst { it.tab == current }.coerceAtLeast(0)
+    LaunchedEffect(idx) {
+        val from = fx.shown
+        if (from < 0 || from == idx) { fx.shown = idx; return@LaunchedEffect }
+        val still = runCatching {
+            android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        }.getOrDefault(false)
+        if (still) { fx.shown = idx; return@LaunchedEffect }
+        coroutineScope {
+            // A frame clock for the beads, splash and ripple, only while this runs.
+            val ticker = launch { while (true) withFrameMillis { fx.clock = it } }
+            // 1. The old fill drains upward.
+            fx.drainIdx = from; fx.shown = -1
+            fx.drain.snapTo(0f)
+            launch { fx.drain.animateTo(1f, tween(120, easing = CubicBezierEasing(0.32f, 0f, 0.67f, 0f))) }
+            delay(110)
+            // 2. The drop flies in an arc from the old icon's top to the new icon.
+            with(density) {
+                fx.p0x = fx.cx(from); fx.p0y = fx.cy(from) - 13.dp.toPx()
+                fx.p2x = fx.cx(idx); fx.p2y = fx.cy(idx) - 4.dp.toPx()
+                fx.p1x = (fx.p0x + fx.p2x) / 2f; fx.p1y = -64.dp.toPx()
+            }
+            fx.flightColor = Tabs[idx].color
+            fx.flight.snapTo(0f); fx.flying = 1
+            fx.flight.animateTo(1f, tween(300 + 45 * kotlin.math.abs(idx - from), easing = LinearEasing))
+            fx.flying = 0
+            // 3. Impact.
+            fx.shown = idx; fx.drainIdx = -1
+            fx.impactAt = fx.clock; fx.impactX = fx.p2x; fx.impactY = fx.p2y; fx.impactColor = Tabs[idx].color
+            for (b in fx.splash) { b[0] = (Math.random().toFloat() * 2 - 1) * 40f; b[1] = -(90f + Math.random().toFloat() * 60f); b[2] = 1f + Math.random().toFloat() }
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            fx.reveal.snapTo(0f); fx.halo.snapTo(0f); fx.gesture[idx].snapTo(0f)
+            launch { fx.reveal.animateTo(1f, tween(160, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f))) }
+            launch { fx.halo.animateTo(1f, tween(780)) }
+            launch { fx.gesture[idx].animateTo(1f, tween(460)) }
+            val dir = if (fx.p2x > fx.p0x) 1f else -1f
+            launch { fx.tilt.animateTo(1.2f * dir, tween(140)); fx.tilt.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 380f)) }
+            delay(700)
+            ticker.cancel()
+            fx.impactAt = -1L
+        }
+    }
     Row(
         modifier
             .fillMaxWidth()
+            .graphicsLayer { rotationZ = fx.tilt.value; translationY = kotlin.math.abs(fx.tilt.value) * 1.25f * density.density }
+            .drawWithContent {
+                drawContent()
+                drawBarFx(fx)
+            }
+            .onGloballyPositioned { fx.barRoot = it.positionInRoot() }
             .background(barColor())
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
             .padding(horizontal = if (compact) 24.dp else 8.dp, vertical = if (compact) 3.dp else 8.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
         Tabs.forEachIndexed { i, spec ->
-            if (i > 0) {
-                Box(
-                    Modifier.align(Alignment.CenterVertically).width(1.dp).height(26.dp)
-                        .background(colors.outlineVariant.copy(alpha = 0.35f)),
-                )
+            TabItem(
+                spec, selected = spec.tab == current, modifier = Modifier.weight(1f), compact = compact, fx = fx, index = i,
+                onIconPlaced = { c -> fx.iconRoot[i] = c },
+            )
+        }
+    }
+}
+
+/** The flying drop, the splash and the ripple of light above the bar (drawn in bar coordinates). */
+private fun DrawScope.drawBarFx(fx: BarFx) {
+    val dp = density
+    // Ripple: a ring through a dot grid in a 200 dp band above the bar.
+    if (fx.impactAt >= 0) {
+        val a = (fx.clock - fx.impactAt) / 650f
+        if (a in 0f..1f) {
+            val r = 420 * dp * (1 - (1 - a).pow(3))
+            val band = 200 * dp
+            val step = 10 * dp
+            var y = -band
+            while (y < 0f) {
+                var x = step / 2f
+                val fadeTop = ((y + band) / (80 * dp)).coerceIn(0f, 1f)
+                while (x < size.width) {
+                    val d = hypot(x - fx.impactX, y - fx.impactY)
+                    val k = (d - r) / (28 * dp)
+                    val alpha = 0.45f * exp(-k * k) * sqrt(1 - a) * fadeTop
+                    if (alpha > 0.02f) drawCircle(fx.impactColor.copy(alpha = alpha), 1.2f * dp, Offset(x, y))
+                    x += step
+                }
+                y += step
             }
-            TabItem(spec, selected = spec.tab == current, modifier = Modifier.weight(1f), compact = compact)
+        }
+        // Splash beads.
+        val st = (fx.clock - fx.impactAt) / 1000f
+        if (st in 0f..0.32f) for (b in fx.splash) {
+            val x = fx.impactX + b[0] * dp * st
+            val yy = fx.impactY - 6 * dp + b[1] * dp * st + 0.5f * 900f * dp * st * st
+            drawCircle(fx.impactColor.copy(alpha = 1 - st / 0.32f), b[2] * dp, Offset(x, yy))
+        }
+    }
+    // The drop and its tail.
+    if (fx.flying == 1) {
+        val t = fx.flight.value
+        fun at(tt: Float) = Offset(bez(tt, fx.p0x, fx.p1x, fx.p2x), bez(tt, fx.p0y, fx.p1y, fx.p2y))
+        for (k in 6 downTo 1) {
+            val tt = t - 0.04f * k
+            if (tt < 0f) continue
+            drawCircle(fx.flightColor.copy(alpha = (1 - 0.14f * k).coerceAtLeast(0f)), 4 * dp * (1 - 0.13f * k), at(tt))
+        }
+        val h = at(t); val h2 = at(max(0f, t - 0.02f))
+        val vx = h.x - h2.x; val vy = h.y - h2.y
+        val v = hypot(vx, vy)
+        val stretch = 1 + 1.6f * (v / (12 * dp)).coerceIn(0f, 1f)
+        translate(h.x, h.y) {
+            rotateRad(atan2(vy, vx), Offset.Zero) {
+                scale(stretch, 1f / sqrt(stretch), Offset.Zero) {
+                    drawCircle(fx.flightColor.copy(alpha = 0.35f), 6.5f * dp, Offset.Zero)
+                    drawCircle(fx.flightColor, 4 * dp, Offset.Zero)
+                }
+            }
         }
     }
 }
@@ -113,7 +303,6 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
 @Composable
 fun MainSideRail(current: MainTab, modifier: Modifier = Modifier) {
     RegisterTabCycle(current)
-    val colors = MaterialTheme.colorScheme
     Column(
         modifier
             .fillMaxHeight()
@@ -130,20 +319,29 @@ fun MainSideRail(current: MainTab, modifier: Modifier = Modifier) {
     }
 }
 
+/** Seeded, uneven square halftone (the reference's dot patch): 15 × 15 dots on a 60 dp square. */
+private val HALFTONE: List<FloatArray> = run {
+    var sd = 9301L * 3 + 49297L
+    fun rnd(): Float { sd = sd * 16807L % 2147483647L; return sd / 2147483647f }
+    buildList {
+        for (y in 0 until 15) for (x in 0 until 15) {
+            val f = 1f - max(kotlin.math.abs(x - 7) / 7.5f, kotlin.math.abs(y - 7) / 7.5f)
+            if (f < 0.04f) continue
+            val r = (0.4f + 1.1f * f) * (1 + (rnd() - 0.5f) * 0.7f)
+            add(floatArrayOf(x * 4f + 2f - 30f, y * 4f + 2f - 30f, r, 0.25f + 0.75f * f))
+        }
+    }
+}
+
 @Composable
-private fun TabItem(spec: TabSpec, selected: Boolean, modifier: Modifier = Modifier, compact: Boolean = false) {
-    val colors = MaterialTheme.colorScheme
-    val pill by animateColorAsState(
-        if (selected) colors.primaryContainer else Color.Transparent,
-        animationSpec = tween(200),
-        label = "tab-pill",
-    )
-    val content by animateColorAsState(
-        if (selected) colors.onBackground else colors.onSurfaceVariant,
-        animationSpec = tween(200),
-        label = "tab-content",
-    )
+private fun TabItem(
+    spec: TabSpec, selected: Boolean, modifier: Modifier = Modifier, compact: Boolean = false,
+    fx: BarFx? = null, index: Int = 0, onIconPlaced: (Offset) -> Unit = {},
+) {
     val shape = RoundedCornerShape(16.dp)
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(if (pressed) 0.88f else 1f, spring(dampingRatio = 0.6f, stiffness = 800f), label = "press")
     Column(
         modifier
             .heightIn(min = if (compact) 46.dp else 56.dp)
@@ -152,36 +350,69 @@ private fun TabItem(spec: TabSpec, selected: Boolean, modifier: Modifier = Modif
             .selectable(
                 selected = selected,
                 role = Role.Tab,
+                interactionSource = press,
+                indication = null,
                 onClick = { if (!selected) UiNavigator.selectTab(spec.tab) },
             )
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        val glow by animateFloatAsState(if (selected) 1f else 0f, animationSpec = tween(220), label = "tab-glow")
-        // "PS2 clássico": a thin light line over the selected section instead of a filled pill.
+        Spacer(Modifier.height(if (compact) 3.dp else 7.dp))
         Box(
-            Modifier.width(26.dp).height(2.dp).clip(RoundedCornerShape(1.dp))
-                .background(Color(0xFF8CC0FF).copy(alpha = glow)),
-        )
-        Spacer(Modifier.height(if (compact) 3.dp else 5.dp))
-        Box(
-            Modifier.size(width = 56.dp, height = if (compact) 22.dp else 26.dp),
+            Modifier.size(width = 56.dp, height = if (compact) 24.dp else 28.dp)
+                .onGloballyPositioned { c -> onIconPlaced(c.positionInRoot() + Offset(c.size.width / 2f, c.size.height / 2f)) }
+                // The halftone behind the selected icon: grows and glows on impact, then stays dim.
+                .drawBehind {
+                    if (fx != null && fx.shown == index) {
+                        val p = fx.halo.value
+                        val (a, s) = if (p < 0.23f) (0.9f * p / 0.23f) to (0.6f + 0.4f * p / 0.23f)
+                        else { val q = (p - 0.23f) / 0.77f; (0.9f - 0.62f * q) to (1f - 0.37f * q) }
+                        val u = density * s
+                        for (d in HALFTONE) drawCircle(spec.color.copy(alpha = d[3] * a), d[2] * u, Offset(center.x + d[0] * u, center.y + d[1] * u))
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                painterResource(spec.icon),
-                contentDescription = null,
-                tint = if (selected) Color.White else content,
-                modifier = Modifier.size(22.dp),
-            )
+            val g = fx?.gesture?.get(index)
+            Box(
+                Modifier.size(24.dp).graphicsLayer {
+                    scaleX = pressScale; scaleY = pressScale
+                    val p = g?.value ?: 0f
+                    if (p in 0.001f..0.999f) when (spec.motion) {
+                        Motion.Hop -> translationY = -4f * density * sin(PI.toFloat() * p)
+                        Motion.Pop -> { val k = 1f - 0.3f * sin(PI.toFloat() * p); scaleX *= k; scaleY *= k }
+                        Motion.Wiggle -> { rotationZ = 10f * sin(2f * PI.toFloat() * p) * (1f - p); transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.85f) }
+                        Motion.Slide -> translationX = 3f * density * sin(2f * PI.toFloat() * p) * (1f - p)
+                    }
+                },
+            ) {
+                Icon(painterResource(spec.icon), contentDescription = null, tint = if (selected) Ink else Idle, modifier = Modifier.size(24.dp))
+                if (fx != null) {
+                    // The solid fill: revealed from the top-centre on impact; on the old tab, drained upward.
+                    val showFill = fx.shown == index || fx.drainIdx == index
+                    if (showFill) Icon(
+                        painterResource(spec.solid), contentDescription = null, tint = spec.color,
+                        modifier = Modifier.size(24.dp).drawWithContent {
+                            if (fx.drainIdx == index) {
+                                clipRect(bottom = size.height * (1f - fx.drain.value)) { this@drawWithContent.drawContent() }
+                            } else {
+                                val r = fx.reveal.value * hypot(size.width, size.height) * 1.1f
+                                clipPath(Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(size.width / 2f, 0f), r)) }) { this@drawWithContent.drawContent() }
+                            }
+                        },
+                    )
+                } else if (selected) {
+                    Icon(painterResource(spec.solid), contentDescription = null, tint = spec.color.copy(alpha = 0.9f), modifier = Modifier.size(24.dp))
+                }
+            }
         }
         Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
         Text(
             str(spec.labelKey),
-            color = content,
+            color = if (selected) Ink else Idle,
             fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

@@ -288,12 +288,21 @@ private fun ContinueHero(game: GameInfo, forceEn: Boolean, k: Float, focus: Modi
  *  right edge on the 20 dp margin. Decorative only. */
 @Composable
 private fun StatusStrip(game: GameInfo, k: Float) {
-    val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "disc")
-    val angle = spin.animateFloat(
-        0f, 360f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(9000, easing = androidx.compose.animation.core.LinearEasing)),
-        label = "disc-angle",
-    )
+    // The disc turns one lap in 9 s; while a game runs it brakes to a stop (owner's choice "desacelera e para
+    // ao abrir um jogo") and spins back up on return. Angle and speed are read in the draw phase only.
+    val spin = remember { FloatArray(2).also { it[1] = 40f } } // angle, speed (°/s)
+    val angleState = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        var last = 0L
+        while (true) androidx.compose.runtime.withFrameMillis { t ->
+            val dt = if (last == 0L) 0f else ((t - last) / 1000f).coerceAtMost(0.05f)
+            last = t
+            val target = if (MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING) 0f else 40f
+            spin[1] = if (target < spin[1]) maxOf(target, spin[1] - 45f * dt) else minOf(target, spin[1] + 30f * dt)
+            spin[0] = (spin[0] + spin[1] * dt) % 360f
+            angleState.floatValue = spin[0]
+        }
+    }
     val disc = 78.dp * k
     Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp * k), verticalAlignment = Alignment.CenterVertically) {
         Box(
@@ -306,15 +315,64 @@ private fun StatusStrip(game: GameInfo, k: Float) {
                     size = androidx.compose.ui.geometry.Size(w, h),
                 )
             },
-        ) { com.armsx2.ui.nexus.NexusDisc(game, disc, { angle.value }) }
+        ) {
+            com.armsx2.ui.nexus.NexusDisc(game, disc, { angleState.floatValue })
+            // A CD's rainbow (owner's choice "brilho de arco-íris"): fixed light — it stays still while the disc turns.
+            androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                val r = size.minDimension / 2f
+                val inner = r * 0.36f
+                drawCircle(
+                    Brush.sweepGradient(
+                        0f to Color.Transparent, 0.08f to Color.Transparent,
+                        0.12f to Color(0xFFFF50A0).copy(alpha = 0.30f), 0.16f to Color(0xFFFFE65A).copy(alpha = 0.30f),
+                        0.20f to Color(0xFF50FFB4).copy(alpha = 0.26f), 0.24f to Color(0xFF50A0FF).copy(alpha = 0.30f),
+                        0.30f to Color.Transparent, 0.58f to Color.Transparent,
+                        0.62f to Color(0xFFFF50A0).copy(alpha = 0.24f), 0.66f to Color(0xFFFFE65A).copy(alpha = 0.24f),
+                        0.70f to Color(0xFF50FFB4).copy(alpha = 0.20f), 0.74f to Color(0xFF50A0FF).copy(alpha = 0.24f),
+                        0.80f to Color.Transparent, 1f to Color.Transparent,
+                        center = center,
+                    ),
+                    radius = (r * 0.98f + inner) / 2f, center = center,
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(r * 0.98f - inner),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.Screen,
+                )
+            }
+        }
         Spacer(Modifier.width(14.dp * k))
         Column(Modifier.weight(1f)) {
             Text(str("nexus.home.disc.ready").uppercase(), fontSize = (11 * k).sp, letterSpacing = (1.3 * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFFA9BBDA), maxLines = 1, softWrap = false)
             Text(game.displayTitle(com.armsx2.EnglishTitles.enabled.value), fontSize = (17 * k).sp, lineHeight = (21 * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FF), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
             Text("PlayStation 2", fontSize = (14.3f * k).sp, color = Color(0xFF7686A6), maxLines = 1, softWrap = false)
         }
-        Box(Modifier.padding(horizontal = 16.dp * k).width(1.dp).height(73.dp * k).background(Color(0xFF8CC0FF).copy(alpha = 0.16f)))
-        ClockBlock(k)
+        Box(Modifier.padding(horizontal = 14.dp * k).width(1.dp).height(64.dp * k).background(Color(0xFF8CC0FF).copy(alpha = 0.16f)))
+        // The authored dial (clock editor JphUEhiigajRJ2K59AeJXx), battery · temperature beside it.
+        BatteryBlock(k)
+        Spacer(Modifier.width(10.dp * k))
+        com.armsx2.ui.nexus.NexusDial(112.dp * k)
+    }
+}
+
+@Composable
+private fun BatteryBlock(k: Float) {
+    val context = LocalContext.current
+    var battery by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            battery = runCatching {
+                val i = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
+                val level = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = i?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
+                val temp = i?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
+                if (level < 0 || scale <= 0 || temp == Int.MIN_VALUE) null else (level * 100 / scale) to (temp / 10)
+            }.getOrNull()
+            kotlinx.coroutines.delay(60_000L)
+        }
+    }
+    Column(horizontalAlignment = Alignment.End) {
+        battery?.let { (pct, c) ->
+            Text("$pct%", fontSize = (14.3f * k).sp, color = Color(0xFF7686A6), maxLines = 1, softWrap = false)
+            Text("$c °C", fontSize = (14.3f * k).sp, color = Color(0xFF7686A6), maxLines = 1, softWrap = false)
+        }
     }
 }
 
