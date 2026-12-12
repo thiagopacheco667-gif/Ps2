@@ -191,7 +191,9 @@ internal fun NexusHome(
         // (about 172 + 115 at size 1) grow to fill the height left by the header and the cover row (340·u).
         val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val avail = maxHeight - statusTop - 64.dp
-        val uo = ((avail - 340.dp * u) / 287.dp * 0.95f).coerceIn(u, 1.45f)
+        val itemW0 = minOf(maxWidth, 900.dp) * (132f / 390f)
+        val carouselH = 30.dp * u + itemW0 * STAGE_PER_W + 54.dp * u
+        val uo = ((avail - carouselH) / 300.dp).coerceIn(u, 1.5f)
         androidx.compose.runtime.CompositionLocalProvider(LocalHomeU provides uo) {
         Column(
             Modifier.fillMaxSize().widthIn(max = 900.dp).align(Alignment.TopCenter)
@@ -212,7 +214,7 @@ internal fun NexusHome(
                     // The editor's stage (1st-round proposal): covers 132 of its 390 width, a stage 250 tall,
                     // and the name + year below.
                     val itemW = maxWidth * (132f / 390f)
-                    val design = itemW * (250f / 132f) + 60.dp * u
+                    val design = itemW * STAGE_PER_W + 54.dp * u
                     val labelH = 30.dp * u
                     val room = maxHeight - labelH
                     Column {
@@ -397,7 +399,7 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
                 val meta = listOfNotNull(
                     lastSession.takeIf { it.isNotEmpty() },
                     played.takeIf { it.isNotEmpty() }?.let { str("nexus.home.timeInGame").replace("{time}", it) },
-                ).joinToString("  ·  ")
+                ).joinToString("\n")
                 if (meta.isNotEmpty()) {
                     Spacer(Modifier.height(4.dp))
                     // Tapping the line opens the play history, as the time did.
@@ -600,13 +602,15 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     // contact shadow; a faint glow of floor. The name and "PlayStation 2 · year" under the row.
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val u = LocalHomeU.current
-        val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 60.dp * u else 44.dp * u
+        val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 54.dp * u else 38.dp * u
         val stageMax = height - titleH
-        val itemW = minOf(stageMax * (132f / 250f), maxWidth * 0.5f, maxItemW)
+        // Tight stage (owner, 12/12: too much space above and below the row): 8 above the cover, the
+        // cover, and 34 of reflection under it — STAGE_PER_W of the cover's width in all.
+        val itemW = minOf(stageMax / STAGE_PER_W, maxWidth * 0.5f, maxItemW)
         val e = itemW / 132f            // one editor px
-        val stageH = e * 250f
+        val stageH = itemW * STAGE_PER_W
         val coverH = itemW / 0.7f
-        val topOff = e * 18f
+        val topOff = e * 8f
         val reflH = coverH * 0.46f
         val dens = androidx.compose.ui.platform.LocalDensity.current
         val widthPx = with(dens) { maxWidth.toPx() }
@@ -720,7 +724,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                 }
             }
             if (showTitle) Column(
-                Modifier.fillMaxWidth().height(titleH).offset(y = -e * 6f).padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().height(titleH).padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // The name, and "PlayStation 2 · year" (year from the offline index; left out when unknown).
@@ -773,6 +777,9 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
         }
     }
 }
+
+/** The carousel stage's height per cover width: 8 + cover (1/0.7) + 34 of reflection, in editor units of 132. */
+private const val STAGE_PER_W = (8f + 34f) / 132f + 1f / 0.7f
 
 /** How many games the Home's carousel shows before "Ver todos" (owner's choice, 11/12). */
 private const val HOME_CAROUSEL_LIMIT = 5
@@ -905,7 +912,7 @@ private fun HomeBottomCards(last: GameInfo?, wide: Boolean) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (last != null) {
-                DiscCard(last, wide, Modifier.weight(1f).fillMaxHeight().padding(start = 4.dp * u))
+                DiscCard(last, wide, Modifier.weight(1.2f).fillMaxHeight().padding(start = 4.dp * u))
                 Box(
                     Modifier.width(1.dp).height(56.dp * u)
                         .background(Color(0xFF8CC0FF).copy(alpha = 0.16f))
@@ -927,7 +934,7 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
         label = "disc-angle",
     )
     val u = LocalHomeU.current
-    val disc = if (wide) 52.dp else 58.dp * u
+    val disc = if (wide) 52.dp else 58.dp * minOf(u, 1.25f)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         // Contact shadow: a soft oval under the disc, so it sits on the floor instead of floating.
         Box(
@@ -943,10 +950,10 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
         ) { com.armsx2.ui.nexus.NexusDisc(game, disc, { angle.value }) }
         Spacer(Modifier.width(12.dp * u))
         Column(Modifier.weight(1f)) {
-            Text(str("nexus.home.disc.ready").uppercase(), fontSize = (9 * u).sp, letterSpacing = (1.8 * u).sp, fontWeight = FontWeight.Medium, color = Blue, maxLines = 2)
+            Text(str("nexus.home.disc.ready").uppercase(), fontSize = (9 * u).sp, letterSpacing = (1.2 * u).sp, fontWeight = FontWeight.Medium, color = Blue, maxLines = 1, softWrap = false)
             Spacer(Modifier.height(2.dp))
             Text(game.displayTitle(com.armsx2.EnglishTitles.enabled.value), fontSize = (13 * u).sp, lineHeight = (16 * u).sp, fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FF), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("PlayStation 2", fontSize = (11 * u).sp, color = Color(0xFF7686A6), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+            Text("PlayStation 2", fontSize = (11 * u).sp, color = Color(0xFF7686A6), maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
