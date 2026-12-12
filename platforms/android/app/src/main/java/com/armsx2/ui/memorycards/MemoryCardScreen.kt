@@ -709,15 +709,8 @@ private fun StatesTab(file: java.io.File, saves: List<CardSave>, onOpen: (CardSa
     ) {
         val span: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan =
             { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }
-        // First what is on this card, as games; then the emulator's save states, apart.
-        item(key = "h-card", span = span) { McSection(str("memcard.section.onCardPlain")) }
-        if (saves.isEmpty()) item(key = "card-none", span = span) {
-            Text(str("memcard.noSaves"), color = McInk2, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp))
-        }
-        items(saves.size, key = { "c:" + saves[it].folder }, span = { span() }) { i ->
-            val sv = saves[i]
-            CardSaveRow(file, sv, sv.serial?.uppercase()?.let { library[it] }) { onOpen(sv) }
-        }
+        // Owner, 12/12: "Saves" are the save states (with their picture); the card's own saves live in
+        // the Ícones tab. Listing the card's saves here first pushed the save states out of sight.
         if (st.first.isNotEmpty()) {
             item(key = "h-mine", span = span) { McSection(str("memcard.states.mine")) }
             items(st.first.size, key = { "m:" + st.first[it].absolutePath }) { i -> StateTile(st.first[i], Modifier.fillMaxWidth()) }

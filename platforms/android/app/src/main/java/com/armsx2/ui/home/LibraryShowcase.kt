@@ -254,8 +254,15 @@ private fun Collection(
         ) {
             Box(Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF7FB3FF)))
             Spacer(Modifier.width(8.dp))
-            Text(str("nexus.showcase.collection"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Ink, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // Title on its own line and the count under it, so neither is ever cut by the slots (owner, 12/12).
+            Column(Modifier.weight(1f)) {
+                Text(str("nexus.showcase.collection"), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Ink, maxLines = 1,
+                    softWrap = false, overflow = TextOverflow.Visible)
+                Text(
+                    str("nexus.showcase.count").format(shown.size.toString().padStart(2, '0')).uppercase(),
+                    fontSize = 10.sp, letterSpacing = 2.sp, color = Ink2, maxLines = 1,
+                )
+            }
             if (filter != null) {
                 Text(
                     "${filterLabel(filter)}  ×",
@@ -264,10 +271,6 @@ private fun Collection(
                 )
                 Spacer(Modifier.width(8.dp))
             }
-            Text(
-                str("nexus.showcase.count").format(shown.size.toString().padStart(2, '0')).uppercase(),
-                fontSize = 10.sp, letterSpacing = 2.sp, color = Ink2, maxLines = 1,
-            )
             Spacer(Modifier.width(10.dp))
             com.armsx2.ui.nexus.MemoryCardShelfSlots(
                 slots = dock?.slots ?: listOf(com.armsx2.ui.nexus.DockSlot(false), com.armsx2.ui.nexus.DockSlot(false)),
