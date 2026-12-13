@@ -222,7 +222,7 @@ internal fun NexusHome(
                         if (carousel.isEmpty()) EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
                         else ConsoleSlab(
                             inserted, isLast = inserted != null && inserted.uri == last?.uri, forceEn = forceEn, k = k,
-                            focus = Modifier.focusRequester(firstFocus), onPlay = { viewModel.launch(it) },
+                            focus = Modifier.focusRequester(firstFocus), onPlay = { viewModel.launch(it) }, library = carousel,
                         )
                     }
                     Spacer(Modifier.height(26.dp * k))
@@ -900,7 +900,8 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             Modifier.align(Alignment.TopCenter).fillMaxWidth().height(coverH)
                                 .padFocusRing(shape)
                                 .clip(shape)
-                                .border(1.dp, Color.White.copy(alpha = 0.06f), shape)
+                                // No hairline on the blurred "beyond Ver todos" cases: it stayed sharp and read as a light line.
+                                .then(if (beyond > 0.01f) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.06f), shape))
                                 .clickable {
                                     if (i != centre) goTo(i)
                                     else if (isAll) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.selectTab(com.armsx2.navigation.MainTab.Library) }

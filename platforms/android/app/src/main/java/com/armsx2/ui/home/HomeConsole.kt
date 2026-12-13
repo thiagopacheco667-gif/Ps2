@@ -136,7 +136,18 @@ internal fun ShelfLamp(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
     // the clock only in the draw phase; it all stops with the Home.
     val time = androidx.compose.animation.core.rememberInfiniteTransition(label = "lamp")
     val breath = time.animateFloat(0.82f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(3500, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "breath")
-    val drift = time.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing)), label = "drift")
+    // Free-running clock (seconds) for the rays and the dust; read only while drawing, so it only redraws.
+    val clock = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val start = androidx.compose.runtime.withFrameMillis { it }
+        while (true) androidx.compose.runtime.withFrameMillis { clock.floatValue = (it - start) / 1000f }
+    }
+    // Dust (editor v14): 16 soft bokeh near the lens, 54 fine motes that twinkle. Seeded, so nothing jumps.
+    val dust = remember {
+        var seed = 7L
+        fun rnd(): Float { seed = seed * 16807L % 2147483647L; return seed / 2147483647f }
+        List(70) { i -> val big = i < 16; floatArrayOf(rnd() * 2f - 1f, rnd(), 0.02f + rnd() * 0.05f, rnd() * 6.283f, 1.5f + rnd() * 2.5f, if (big) 2f + rnd() * 4.5f else 0.5f + rnd() * 1.1f, if (big) 1f else 0f) }
+    }
     Box(modifier) {
         Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = breath.value }.blur(26.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)) {
             val cx = size.width / 2f
@@ -163,25 +174,39 @@ internal fun ShelfLamp(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
         Canvas(Modifier.fillMaxSize()) {
             val cx = size.width / 2f
             val bottom = beamTo.toPx().coerceAtMost(size.height)
-            // Dust motes inside the beam (seeded, so they never jump).
-            var seed = 7L
-            fun rnd(): Float { seed = seed * 16807L % 2147483647L; return seed / 2147483647f }
-            val d = drift.value
-            repeat(22) {
-                // Each mote falls slowly with its own phase and sways a little; fades in and out at the ends.
-                val phase = rnd()
-                val t = (phase + d) % 1f
-                val y = 14.dp.toPx() * k + t * (bottom - 30.dp.toPx() * k)
-                val half = 30.dp.toPx() * k + t * 130.dp.toPx() * k
-                val x = cx + (rnd() * 2f - 1f) * half * 0.8f + kotlin.math.sin((t + phase) * 6.283f) * 5.dp.toPx() * k
-                val fade = kotlin.math.sin(t * 3.1416f)
-                drawCircle(Color.White.copy(alpha = (0.10f + 0.25f * rnd()) * fade * breath.value), (0.6f + rnd() * 1.1f).dp.toPx(), Offset(x, y))
+            val T = clock.floatValue
+            val b = breath.value
+            val u = k * density
+            // God rays: five thin streaks inside the beam, swaying slowly.
+            for (r in 0 until 5) {
+                val sw = kotlin.math.sin(T * 0.25f + r * 1.7f) * 0.18f
+                val top = cx + (r - 2) * 6f * u
+                val bot = cx + (r - 2 + sw) * 42f * u
+                val a = (0.10f + 0.05f * kotlin.math.sin(T * 0.5f + r)) * b
+                val ray = Path().apply { moveTo(top - 2f * u, 0f); lineTo(top + 2f * u, 0f); lineTo(bot + 9f * u, bottom); lineTo(bot - 9f * u, bottom); close() }
+                drawPath(ray, Brush.verticalGradient(listOf(Color(0xFFDCEBFF).copy(alpha = a), Color(0xFFA0C8FF).copy(alpha = 0f)), startY = 0f, endY = bottom), blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
+            }
+            // Dust drifting down through the beam and swaying; faded at both ends and outside the beam.
+            for (p in dust) {
+                val big = p[6] > 0f
+                val y = (p[1] + T * p[2]) % 1f
+                val half = (34f + y * 150f) * u
+                val x = cx + p[0] * half * 0.85f + kotlin.math.sin(T * 0.6f + p[3]) * 6f * u * (if (big) 1.4f else 1f)
+                val yy = 8f * u + y * (bottom - 20f * u)
+                val fade = kotlin.math.sin(y * 3.1416f)
+                val inBeam = (1f - kotlin.math.abs(p[0]) * 0.9f).coerceAtLeast(0f)
+                val a = (if (big) 0.10f else 0.55f * (0.55f + 0.45f * kotlin.math.sin(T * p[4] + p[3]))) * fade * inBeam * b
+                if (a < 0.01f) continue
+                if (big) {
+                    val rr = p[5] * 2.2f * u
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFFE1EEFF).copy(alpha = a), Color(0x00E1EEFF)), center = Offset(x, yy), radius = rr), rr, Offset(x, yy), blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
+                } else drawCircle(Color.White.copy(alpha = a), p[5] * u, Offset(x, yy), blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
             }
             // The fixture: a slim dark housing with a soft lit lens.
             val fw = 84.dp.toPx() * k
             drawRoundRect(Color(0xFF0F1D3D), Offset(cx - fw / 2f, 0f), Size(fw, 7.dp.toPx() * k), CornerRadius(7.dp.toPx() * k))
-            drawRoundRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFEAF2FF).copy(alpha = 0.9f), Color.Transparent), startX = cx - fw / 2f, endX = cx + fw / 2f),
-                Offset(cx - fw / 2f + 10.dp.toPx() * k, 5.dp.toPx() * k), Size(fw - 20.dp.toPx() * k, 2.5f.dp.toPx() * k), CornerRadius(2.dp.toPx()))
+            drawRoundRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFEAF2FF).copy(alpha = 0.35f), Color.Transparent), startX = cx - fw / 2f, endX = cx + fw / 2f),
+                Offset(cx - fw / 2f + 14.dp.toPx() * k, 5.5f.dp.toPx() * k), Size(fw - 28.dp.toPx() * k, 1.5f.dp.toPx() * k), CornerRadius(1.dp.toPx()))
         }
     }
 }
@@ -190,7 +215,7 @@ internal fun ShelfLamp(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
 @Composable
 internal fun ConsoleSlab(
     game: GameInfo?, isLast: Boolean, forceEn: Boolean, k: Float, focus: Modifier,
-    onPlay: (GameInfo) -> Unit, modifier: Modifier = Modifier,
+    onPlay: (GameInfo) -> Unit, library: List<GameInfo> = emptyList(), modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(22.dp * k)
@@ -206,8 +231,24 @@ internal fun ConsoleSlab(
             .padding(16.dp * k),
     ) {
         // A fixed height (owner, 13/12): the panel no longer grows with a two-line name and pushes the shelf around.
-        Row(Modifier.fillMaxWidth().height(232.dp * k)) {
+        Row(Modifier.fillMaxWidth().height(256.dp * k)) {
             // Left: the disc in its tray, the two memory card slots under it; on "Ver todos" there is no disc.
+            // "Ver todos" (owner's choice "Pilha de capas", editor v14): three library cases fanned out, slots below.
+            if (game == null) Box(Modifier.width(124.dp * k).fillMaxHeight()) {
+                val pile = library.take(3)
+                val fan = listOf(Triple(1, -14f, -26f), Triple(2, 14f, 26f), Triple(0, 0f, 0f))
+                for ((idx, rot, dx) in fan) {
+                    val g = pile.getOrNull(idx) ?: continue
+                    Box(
+                        Modifier.align(Alignment.TopCenter).padding(top = 22.dp * k).offset(x = dx.dp * k)
+                            .graphicsLayer { rotationZ = rot }
+                            .width(66.dp * k).height(94.dp * k)
+                            .shadow(8.dp, RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp))
+                            .border(1.dp, Blue.copy(alpha = 0.18f), RoundedCornerShape(4.dp)),
+                    ) { GameCoverArt(g, Modifier.fillMaxSize(), whole = false) }
+                }
+                Box(Modifier.align(Alignment.BottomCenter)) { MemoryBay(k) }
+            } else
             Column(Modifier.width(124.dp * k).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 androidx.compose.animation.AnimatedVisibility(
                     visible = game != null,
@@ -219,7 +260,7 @@ internal fun ConsoleSlab(
                         Spacer(Modifier.height(14.dp * k))
                     }
                 }
-                MemoryBay(k)
+                if (game != null) MemoryBay(k)
             }
             Spacer(Modifier.width(16.dp * k))
             // Right: visor, the inserted game, the action at the bottom.
@@ -231,12 +272,21 @@ internal fun ConsoleSlab(
                     fontSize = (10 * k).sp, letterSpacing = (1 * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFF7FB3FF), maxLines = 1,
                 )
                 Text(
-                    game?.displayTitle(forceEn) ?: str("nexus.home.seeAll"),
+                    game?.displayTitle(forceEn) ?: str("nexus.home.library.count").replace("{n}", library.size.toString()),
                     fontSize = (21 * k).sp, lineHeight = (25 * k).sp, fontWeight = FontWeight.SemiBold, color = Ink,
                     maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp * k),
                 )
-                val meta by produceState("", game?.serial, PlayTime.revision.value) {
-                    value = if (game == null) "" else withContext(Dispatchers.IO) {
+                val meta by produceState("", game?.serial, library.size, PlayTime.revision.value) {
+                    value = if (game == null) withContext(Dispatchers.IO) {
+                        // Real data: total time played and how many genres the library has.
+                        val serials = library.mapNotNull { it.serial }.distinct()
+                        val total = serials.sumOf { PlayTime.playedSeconds(it) }
+                        val genres = serials.mapNotNull { runCatching { com.armsx2.ui.nexus.GameGenre.of(context, it) }.getOrNull() }.distinct().size
+                        listOfNotNull(
+                            if (total > 0) com.armsx2.i18n.I18n.get("nexus.home.played").replace("{time}", PlayTime.formatPlayed(total)) else null,
+                            if (genres > 0) com.armsx2.i18n.I18n.get("nexus.home.genres").replace("{n}", genres.toString()) else null,
+                        ).joinToString(" · ")
+                    } else withContext(Dispatchers.IO) {
                         val year = runCatching { com.armsx2.ui.nexus.GameGenre.yearOf(context, game.serial) }.getOrNull()
                         val fam = runCatching { com.armsx2.ui.nexus.GameGenre.of(context, game.serial) }.getOrNull()
                         val played = PlayTime.playedSeconds(game.serial)
@@ -276,19 +326,6 @@ internal fun ConsoleSlab(
                             },
                             fontSize = (18 * k).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF071330), maxLines = 1, softWrap = false,
                         )
-                    }
-                    Spacer(Modifier.width(10.dp * k))
-                    // Details: a glass ⋯ button (owner's choice), with the pad's Y shown as a small badge.
-                    Box(
-                        Modifier.size(52.dp * k).padFocusRing(CircleShape).clip(CircleShape)
-                            .background(Brush.radialGradient(listOf(Ink.copy(alpha = 0.18f), Blue.copy(alpha = 0.06f)), center = Offset(18f * k * 2, 15f * k * 2)))
-                            .border(1.dp, Blue.copy(alpha = 0.35f), CircleShape)
-                            .clickable { if (game != null) UiNavigator.openFrom(AppRoute.GameDetail(game)) else UiNavigator.selectTab(MainTab.Library) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp * k)) {
-                            repeat(3) { Box(Modifier.size(4.5f.dp * k).clip(CircleShape).background(Ink)) }
-                        }
                     }
                 }
             }
