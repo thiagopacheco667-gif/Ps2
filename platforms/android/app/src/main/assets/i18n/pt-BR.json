@@ -2837,5 +2837,9 @@
  "memcard.stage.last": "último · %s",
  "nexus.home.collectionBand": "BIBLIOTECA",
  "nexus.home.yourGames": "Seus jogos",
- "nexus.home.swipeMore": "arraste para ver mais"
+ "nexus.home.swipeMore": "arraste para ver mais",
+ "nexus.home.shelf": "Sua estante",
+ "nexus.home.onShelf": "Na estante",
+ "nexus.home.playNow": "Jogar",
+ "nexus.home.notPlayed": "Não jogado"
 }
