@@ -205,9 +205,6 @@ internal fun NexusHome(
                         val itemW = 192.dp * k
                         val e = itemW / 132f
                         val floor = 58.dp * k                       // room under the centre case for its reflection
-                        val coverBottom = maxHeight - floor
-                        ShelfLamp(k, beamTo = coverBottom, modifier = Modifier.fillMaxSize().padding(top = 10.dp * k),
-                            pulseKey = if (centreKnown) centred?.uri else null, coverH = itemW / 0.7f)
                         if (carousel.isNotEmpty()) {
                             val room = (maxHeight - floor + e * 20f - 16.dp * k).coerceAtLeast(120.dp)
                             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = floor - e * 20f).entrance(2, Enter.Zoom)) {
