@@ -210,7 +210,8 @@ internal fun NexusHome(
                         if (carousel.isNotEmpty()) {
                             val room = (maxHeight - floor + e * 20f - 16.dp * k).coerceAtLeast(120.dp)
                             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = floor - e * 20f).entrance(2, Enter.Zoom)) {
-                                CoverCarousel(carousel, forceEn, height = minOf(room, itemW * STAGE_PER_W), showTitle = false, maxItemW = itemW) {
+                                // A clear gap between the covers (owner, 13/12): the side cases stand apart from the centre one.
+                                CoverCarousel(carousel, forceEn, height = minOf(room, itemW * STAGE_PER_W), showTitle = false, maxItemW = itemW, near = 0.42f, step = 0.16f) {
                                     centred = it; centreKnown = true
                                 }
                             }
@@ -723,7 +724,7 @@ private fun EmptyPanel(libraryEmpty: Boolean, focus: Modifier, wide: Boolean = f
  * through the app's image cache.
  */
 @Composable
-private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1, maxItemW: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Infinity, onCentre: (GameInfo?) -> Unit = {}) {
+private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1, maxItemW: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Infinity, near: Float = 0.33f, step: Float = 0.1485f, onCentre: (GameInfo?) -> Unit = {}) {
     // Owner's design (11/12): the covers come from behind, in depth, like a corridor — the front one
     // big, the next ones smaller, darker and further up behind it. Five games at most; the last card
     // is "Ver todos", which opens the library where every game is.
@@ -849,7 +850,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                 // CSS: translate3d(tx, 14·min(k,1), −60k) rotateY(−26°·k) scale(s), seen through
                                 // perspective 900 from the stage's centre: z shrinks and pulls toward the centre.
                                 val f = 900f / (900f + 60f * ak)
-                                val tx = sgn * (minOf(ak, 1f) * widthPx * 0.33f + maxOf(0f, ak - 1f) * widthPx * 0.1485f)
+                                val tx = sgn * (minOf(ak, 1f) * widthPx * near + maxOf(0f, ak - 1f) * widthPx * step)
                                 val ty = minOf(ak, 1f) * 14f * ePx
                                 val cy = topOffPx + coverHPx / 2f
                                 val pcy = stageHPx / 2f

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
@@ -126,33 +128,51 @@ internal fun ShelfPlaque(games: List<GameInfo>, k: Float, modifier: Modifier = M
  */
 @Composable
 internal fun ShelfLamp(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val cx = size.width / 2f
-        val top = 0f
-        val bottom = beamTo.toPx().coerceAtMost(size.height)
-        val fixW = 96.dp.toPx() * k
-        // Beam: a trapezoid, bright at the lamp, fading into the floor.
-        val beam = Path().apply {
-            moveTo(cx - fixW * 0.42f, top + 10.dp.toPx() * k)
-            lineTo(cx + fixW * 0.42f, top + 10.dp.toPx() * k)
-            lineTo(cx + 180.dp.toPx() * k * 0.92f, bottom)
-            lineTo(cx - 180.dp.toPx() * k * 0.92f, bottom)
-            close()
+    // A soft, atmospheric light (owner, 13/12: the flat cone looked too simple): the beam and its glow are
+    // blurred into haze, a few motes of dust float in it, the pool on the floor is wide and soft. Static —
+    // drawn once, no animation.
+    Box(modifier) {
+        Canvas(Modifier.fillMaxSize().blur(26.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)) {
+            val cx = size.width / 2f
+            val src = 6.dp.toPx() * k
+            val bottom = beamTo.toPx().coerceAtMost(size.height)
+            val beam = Path().apply {
+                moveTo(cx - 34.dp.toPx() * k, src); lineTo(cx + 34.dp.toPx() * k, src)
+                lineTo(cx + 170.dp.toPx() * k, bottom); lineTo(cx - 170.dp.toPx() * k, bottom); close()
+            }
+            drawPath(beam, Brush.verticalGradient(
+                0f to Color(0xFFD6E8FF).copy(alpha = 0.30f), 0.45f to Color(0xFFA8CCFF).copy(alpha = 0.13f), 1f to Color(0xFF8CC0FF).copy(alpha = 0.04f),
+                startY = src, endY = bottom,
+            ))
+            // A wider, fainter haze around the beam.
+            drawOval(Brush.radialGradient(listOf(Color(0xFF9CC4FF).copy(alpha = 0.10f), Color.Transparent), center = Offset(cx, (src + bottom) / 2f), radius = 220.dp.toPx() * k),
+                topLeft = Offset(cx - 220.dp.toPx() * k, src), size = Size(440.dp.toPx() * k, bottom - src))
+            // The glow at the source.
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFE6F1FF).copy(alpha = 0.55f), Color.Transparent), center = Offset(cx, src), radius = 60.dp.toPx() * k), 60.dp.toPx() * k, Offset(cx, src))
+            // Pool of light on the glass floor.
+            val pw = 360.dp.toPx() * k; val ph = 80.dp.toPx() * k
+            drawOval(Brush.radialGradient(listOf(Color(0xFFB4D4FF).copy(alpha = 0.26f), Color.Transparent), center = Offset(cx, bottom), radius = pw / 2f),
+                topLeft = Offset(cx - pw / 2f, bottom - ph / 2f), size = Size(pw, ph))
         }
-        drawPath(beam, Brush.verticalGradient(
-            0f to Color(0xFFC8E1FF).copy(alpha = 0.26f), 0.55f to Blue.copy(alpha = 0.10f), 1f to Color.Transparent,
-            startY = top, endY = bottom,
-        ))
-        // Soft halo around the light source.
-        drawCircle(Brush.radialGradient(listOf(Color(0xFFBEDCFF).copy(alpha = 0.35f), Color.Transparent), center = Offset(cx, top + 10.dp.toPx() * k), radius = 70.dp.toPx() * k), radius = 70.dp.toPx() * k, center = Offset(cx, top + 10.dp.toPx() * k))
-        // The fixture and its lit bar.
-        drawRoundRect(Color(0xFF14244A), Offset(cx - fixW / 2f, top), Size(fixW, 8.dp.toPx() * k), CornerRadius(8.dp.toPx() * k))
-        drawRoundRect(Blue.copy(alpha = 0.22f), Offset(cx - fixW / 2f, top), Size(fixW, 8.dp.toPx() * k), CornerRadius(8.dp.toPx() * k), style = Stroke(1.dp.toPx()))
-        drawRoundRect(Ink, Offset(cx - fixW / 2f + 14.dp.toPx() * k, top + 7.dp.toPx() * k), Size(fixW - 28.dp.toPx() * k, 3.dp.toPx() * k), CornerRadius(2.dp.toPx()))
-        // Pool of light where the beam lands.
-        val pw = 320.dp.toPx() * k; val ph = 70.dp.toPx() * k
-        drawOval(Brush.radialGradient(listOf(Color(0xFFA0C8FF).copy(alpha = 0.22f), Blue.copy(alpha = 0.05f), Color.Transparent), center = Offset(cx, bottom), radius = pw / 2f),
-            topLeft = Offset(cx - pw / 2f, bottom - ph / 2f), size = Size(pw, ph))
+        Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val bottom = beamTo.toPx().coerceAtMost(size.height)
+            // Dust motes inside the beam (seeded, so they never jump).
+            var seed = 7L
+            fun rnd(): Float { seed = seed * 16807L % 2147483647L; return seed / 2147483647f }
+            repeat(22) {
+                val t = rnd()
+                val y = 14.dp.toPx() * k + t * (bottom - 30.dp.toPx() * k)
+                val half = 30.dp.toPx() * k + t * 130.dp.toPx() * k
+                val x = cx + (rnd() * 2f - 1f) * half * 0.8f
+                drawCircle(Color.White.copy(alpha = 0.10f + 0.25f * rnd() * (1f - t)), (0.6f + rnd() * 1.1f).dp.toPx(), Offset(x, y))
+            }
+            // The fixture: a slim dark housing with a soft lit lens.
+            val fw = 84.dp.toPx() * k
+            drawRoundRect(Color(0xFF0F1D3D), Offset(cx - fw / 2f, 0f), Size(fw, 7.dp.toPx() * k), CornerRadius(7.dp.toPx() * k))
+            drawRoundRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFEAF2FF).copy(alpha = 0.9f), Color.Transparent), startX = cx - fw / 2f, endX = cx + fw / 2f),
+                Offset(cx - fw / 2f + 10.dp.toPx() * k, 5.dp.toPx() * k), Size(fw - 20.dp.toPx() * k, 2.5f.dp.toPx() * k), CornerRadius(2.dp.toPx()))
+        }
     }
 }
 
@@ -175,9 +195,9 @@ internal fun ConsoleSlab(
             .border(1.dp, Blue.copy(alpha = 0.18f), shape)
             .padding(16.dp * k),
     ) {
-        Row(Modifier.fillMaxWidth().height(206.dp * k)) {
+        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max)) {
             // Left: the disc in its tray, the two memory card slots under it.
-            Column(Modifier.width(124.dp * k).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.width(124.dp * k), horizontalAlignment = Alignment.CenterHorizontally) {
                 DiscTray(game, 116.dp * k)
                 Spacer(Modifier.height(14.dp * k))
                 MemoryBay(k)
@@ -209,7 +229,7 @@ internal fun ConsoleSlab(
                     }
                 }
                 if (meta.isNotEmpty()) Text(meta, fontSize = (13 * k).sp, color = Ink.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp * k))
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.weight(1f).heightIn(min = 14.dp * k))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     val pill = RoundedCornerShape(50)
                     Row(
@@ -309,11 +329,9 @@ private fun MemoryBay(k: Float) {
 @Composable
 private fun SlotTile(n: Int, present: Boolean, k: Float) {
     val scope = rememberCoroutineScope()
-    val lift = remember { Animatable(-16f) }
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(present) {
-        if (present && !shown) { shown = true; delay(400); lift.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 380f)) }
-    }
+    // The card simply sits in its slot (owner, 13/12: no settling animation on opening). Only when tapped it
+    // rises out of the slot, and the Memory Card screen opens.
+    val lift = remember { Animatable(0f) }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         val shape = RoundedCornerShape(8.dp * k)
         Box(
@@ -322,9 +340,10 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
                     com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                     scope.launch {
                         // The card rises out of its slot, then the Memory Card screen opens.
-                        if (present) lift.animateTo(-22f, tween(220))
+                        if (present) lift.animateTo(-14f, spring(dampingRatio = 0.8f, stiffness = 500f))
+                        delay(60)
                         UiNavigator.openFrom(AppRoute.MemoryCardManager())
-                        delay(300); lift.snapTo(0f)
+                        delay(400); lift.snapTo(0f)
                     }
                 }
                 .drawBehind {
@@ -337,7 +356,7 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
             if (present) {
                 Box(
                     Modifier.offset(x = 12.dp * k, y = (-8).dp * k).width(34.dp * k).height(33.dp * k)
-                        .graphicsLayer { translationY = lift.value * density; alpha = ((lift.value + 16f) / 16f).coerceIn(0f, 1f) },
+                        .graphicsLayer { translationY = lift.value * density },
                 ) { MiniCard(Modifier.fillMaxSize()) }
             }
         }
