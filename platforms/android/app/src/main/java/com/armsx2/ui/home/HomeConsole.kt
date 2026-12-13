@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -177,8 +176,7 @@ internal fun ShelfLamp(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
  * The air under the lamp (owner's choice in editor v18, 13/12: "Névoa viva" with the high-level dust). Drawn OVER
  * the cases, like the editor: (1) fog — soft clouds drifting inside the beam; (2) the air itself — a fine haze
  * texture sliding slowly, fading near the floor; (3) a few real flakes and fibres, irregular, turning, lit only
- * inside the beam, with a faint streak along their motion; (4) two big out-of-focus specks near the camera with a
- * brighter rim and a hint of colour fringe. No glints. Sizes are the editor's (443 wide) × k; it only redraws
+ * inside the beam, with a faint streak along their motion. No glints, no lens specks, no hard edges (owner, 13/12). Sizes are the editor's (443 wide) × k; it only redraws
  * (the clock is read in the draw phase) and stops with the Home.
  */
 @Composable
@@ -212,7 +210,7 @@ internal fun ShelfAir(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
         val breath = 0.91f + 0.09f * kotlin.math.sin(T * 0.9f)
         val beam = Path().apply { moveTo(cx - 34f * u, top); lineTo(cx + 34f * u, top); lineTo(cx + 171f * u, top + H); lineTo(cx - 171f * u, top + H); close() }
         val plus = androidx.compose.ui.graphics.BlendMode.Plus
-        clipPath(beam) {
+        run { // no hard clip: the beam's sides are feathered below (owner: no straight lines in the light)
             // (1) fog clouds
             for (f in fog) {
                 val y = top + f[1] * H
@@ -245,6 +243,14 @@ internal fun ShelfAir(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
         // The haze fades out towards the floor (and a little at the lamp).
         drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.2f), 0.35f to Color.Transparent, 1f to Color.Black, startY = top, endY = top + H),
             blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+        // Soft beam sides: fade out everything beyond each slanted edge over ~26 (editor units).
+        for (sd in intArrayOf(-1, 1)) {
+            val len = kotlin.math.hypot(137f * u, H)
+            val nx = sd * H / len; val ny = -137f * u / len
+            val mx = cx + sd * (34f + 171f) / 2f * u; val my = top + H / 2f; val fw = 26f * u
+            drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.Black), start = Offset(mx - nx * fw, my - ny * fw), end = Offset(mx + nx * fw, my + ny * fw)),
+                blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+        }
         // (3) flakes and fibres
         for (p in flakes) {
             val vx = nz(T * 0.13f + p[1] * 2f, p[3]) * 0.035f
@@ -274,21 +280,8 @@ internal fun ShelfAir(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
                     dstSize = androidx.compose.ui.unit.IntSize(sz.toInt().coerceAtLeast(1), sz.toInt().coerceAtLeast(1)), alpha = a, blendMode = plus)
             }
         }
-        // (4) two big out-of-focus specks near the camera
-        for (b in NearSpecks) {
-            val bx = b[0]; val by = b[1]; val bs = b[2]; val bp = b[3]
-            val t = (by + T * 0.006f) % 1f
-            val x = cx + (bx + nz(T * 0.08f, bp) * 0.15f) * halfAt(t)
-            val y = top + t * H
-            val lit = kotlin.math.sin(t * 3.1416f) * (1f - kotlin.math.abs(bx) * 0.6f)
-            val d = bs * 2f * u
-            if (lit > 0.01f) drawImage(sprites.bokeh, dstOffset = androidx.compose.ui.unit.IntOffset((x - d / 2f).toInt(), (y - d / 2f).toInt()),
-                dstSize = androidx.compose.ui.unit.IntSize(d.toInt(), d.toInt()), alpha = (0.55f * lit).coerceIn(0f, 1f), blendMode = plus)
-        }
     }
 }
-
-private val NearSpecks = listOf(floatArrayOf(-0.35f, 0.25f, 22f, 3f), floatArrayOf(0.55f, 0.6f, 30f, 8f))
 
 /** The air's textures, made once in memory (no files): haze noise, five flakes, two fibres, one lens speck. */
 private class AirSprites(
