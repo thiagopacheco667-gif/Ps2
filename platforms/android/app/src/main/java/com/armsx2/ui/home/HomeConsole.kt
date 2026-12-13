@@ -190,7 +190,7 @@ internal fun ShelfAir(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
     // Flakes: [x, y, size, phase, spin, rot, kind(1 = fibre), sprite]; x in -1..1 across the beam, y 0..1 down it.
     val flakes = remember {
         val r = kotlin.random.Random(41)
-        List(26) { i -> floatArrayOf(r.nextFloat() * 2f - 1f, r.nextFloat(), if (i < 4) 0.4f + r.nextFloat() * 0.2f else 0.2f + r.nextFloat() * 0.25f,
+        List(26) { i -> floatArrayOf(r.nextFloat() * 2f - 1f, r.nextFloat(), if (i < 4) 0.24f + r.nextFloat() * 0.12f else 0.1f + r.nextFloat() * 0.12f,
             r.nextFloat() * 99f, 0.15f + r.nextFloat() * 0.4f, r.nextFloat() * 6.28f, if (i < 4) 1f else 0f, (i % 5).toFloat()) }
     }
     val fog = remember {
@@ -216,7 +216,7 @@ internal fun ShelfAir(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
                 val y = top + f[1] * H
                 val x = cx + (f[0] * 0.6f + nz(T * f[4] * 20f, f[5]) * 0.45f) * halfAt(f[1])
                 val rx = f[2] * (0.6f + f[1] * 0.6f) * u
-                val a = (0.05f + 0.03f * kotlin.math.sin(T * 0.4f + f[5])) * breath
+                val a = (0.03f + 0.018f * kotlin.math.sin(T * 0.4f + f[5])) * breath
                 withTransform({ scale(1f, f[3] * u / rx, pivot = Offset(x, y)) }) {
                     drawCircle(Brush.radialGradient(listOf(Color(0xFFC8E1FF).copy(alpha = a), Color(0x00C8E1FF)), center = Offset(x, y), radius = rx), rx, Offset(x, y), blendMode = plus)
                 }
@@ -233,7 +233,7 @@ internal fun ShelfAir(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
                     var yy = top - oy
                     while (yy < top + H) {
                         drawImage(hz, dstOffset = androidx.compose.ui.unit.IntOffset(xx.toInt(), yy.toInt()), dstSize = androidx.compose.ui.unit.IntSize(w.toInt() + 1, h.toInt() + 1),
-                            alpha = (if (l == 1) 0.10f else 0.13f) * breath, blendMode = plus)
+                            alpha = (if (l == 1) 0.07f else 0.09f) * breath, blendMode = plus)
                         yy += h
                     }
                     xx += w
