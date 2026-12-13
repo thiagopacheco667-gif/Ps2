@@ -2841,5 +2841,6 @@
  "nexus.home.shelf": "Sua estante",
  "nexus.home.onShelf": "Na estante",
  "nexus.home.playNow": "Jogar",
- "nexus.home.notPlayed": "Não jogado"
+ "nexus.home.notPlayed": "Não jogado",
+ "nexus.home.genres": "{n} gêneros"
 }

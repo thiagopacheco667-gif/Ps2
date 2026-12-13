@@ -168,6 +168,7 @@ private val BASE_EN: Map<String, String> = mapOf(
         "memcard.tab.saves" to "Saves",
         "memcard.tab.icons" to "Icons",
         "memcard.badge.icon" to "ICON",
+        "nexus.home.genres" to "{n} genres",
     "nexus.home.shelf" to "Your shelf",
     "nexus.home.onShelf" to "On the shelf",
     "nexus.home.playNow" to "Play",
