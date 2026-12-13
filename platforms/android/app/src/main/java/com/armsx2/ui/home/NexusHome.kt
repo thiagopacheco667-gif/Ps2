@@ -145,11 +145,18 @@ internal fun NexusHome(
     }
     // The game in the middle of the cover row: the disc below shows it.
     var centred by remember { mutableStateOf<GameInfo?>(null) }
+    var centreKnown by remember { mutableStateOf(false) }
+    // The backdrop follows the inserted game once the shelf has settled (not while it turns).
+    val inserted = if (centreKnown) centred else last
+    var backdrop by remember { mutableStateOf(last) }
+    LaunchedEffect(inserted?.uri, last?.uri) { kotlinx.coroutines.delay(450); backdrop = inserted ?: last }
     // Opening right after the boot logo: the header is where the logo lands, so it stays put.
     val flyIn = remember { com.armsx2.ui.nexus.NexusBoot.active.value }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Navy)) {
-        HomeBackdrop(last, Modifier.fillMaxSize())
+        androidx.compose.animation.Crossfade(backdrop, animationSpec = androidx.compose.animation.core.tween(450), label = "backdrop") { g ->
+            HomeBackdrop(g, Modifier.fillMaxSize())
+        }
         // Landscape (the app's default): the reference layout — continue panel left, covers right,
         // the four panels in one row. Sizes come from the height actually available, so it fits a
         // phone on its side without scrolling.
@@ -171,7 +178,7 @@ internal fun NexusHome(
                         }
                     }
                     BoxWithConstraints(Modifier.weight(0.58f).fillMaxHeight().entrance(2, Enter.Zoom), contentAlignment = Alignment.Center) {
-                        if (carousel.isNotEmpty()) CoverCarousel(carousel, forceEn, height = maxHeight, showTitle = true) { centred = it }
+                        if (carousel.isNotEmpty()) CoverCarousel(carousel, forceEn, height = maxHeight, showTitle = true) { centred = it; centreKnown = true }
                     }
                 }
                 androidx.compose.runtime.CompositionLocalProvider(LocalWideHome provides true) {
@@ -180,49 +187,44 @@ internal fun NexusHome(
             }
             return@BoxWithConstraints
         }
-        // Portrait (owner's layout editor TcaNSSTGNYf9t8RotCsAcc, with the two design reviews, 12/12): drawn on
-        // a 443 × 783 dp area under the header. Sizes scale with k (the smaller of width and height ratios);
-        // the gaps are weights in the editor's proportions (24 · 26 · 18 · 24 · 30 · 41), so any spare
-        // height is shared evenly and no empty band appears.
+        // Portrait: "Estante + Console" (owner's approval in editor XyVsJeS9Q2GgoRSsQJvzpV, 13/12). Under the
+        // header: the shelf plaque, the lamp lighting the centre case, the shelf (centre case 192 dp on the
+        // 443 dp editor phone, its reflection on the glass floor), and the console front. The case in the
+        // middle of the shelf is the inserted game: the backdrop, the disc, the name and the button follow it.
         Column(
             Modifier.fillMaxSize().widthIn(max = 900.dp).align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBars),
         ) {
-            Box(if (flyIn) Modifier else Modifier.entrance(0, Enter.Down)) { HomeHeader(viewModel) }
+            Box(if (flyIn) Modifier else Modifier.entrance(0, Enter.Down)) { HomeHeader(viewModel, minimal = true) }
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                val k = minOf(maxWidth / 443.dp, maxHeight / 785.dp).coerceIn(0.7f, 1.6f)
-                val side = 20.dp * k
+                val k = minOf(maxWidth / 443.dp, maxHeight / 802.dp).coerceIn(0.7f, 1.6f)
                 Column(Modifier.fillMaxSize()) {
-                    Spacer(Modifier.weight(24f))
-                    Box(Modifier.entrance(1, Enter.Left)) {
-                        if (last != null) {
-                            ContinueHero(last, forceEn, k, Modifier.focusRequester(firstFocus)) { viewModel.launch(last) }
-                        } else if (initialized) {
-                            EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
-                        }
-                    }
-                    Spacer(Modifier.weight(26f))
-                    Box(Modifier.padding(horizontal = side).fillMaxWidth().height(1.dp)
-                        .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF8CC0FF).copy(alpha = 0.28f), Color.Transparent))))
-                    Spacer(Modifier.weight(18f))
-                    if (carousel.isNotEmpty()) {
-                        // Center cover 177 dp wide on the 443 editor; the name + "PlayStation 2 · year" under it.
-                        val itemW = 177.dp * k
-                        val tu = 1.227f * k
-                        androidx.compose.runtime.CompositionLocalProvider(LocalHomeU provides tu) {
-                            Box(Modifier.entrance(2, Enter.Zoom)) {
-                                CoverCarousel(carousel, forceEn, height = itemW * STAGE_PER_W + 38.dp * tu, showTitle = true, titleLines = 1, maxItemW = itemW) { centred = it }
+                    Spacer(Modifier.height(22.dp * k))
+                    Box(Modifier.entrance(1, Enter.Down)) { ShelfPlaque(carousel, k) }
+                    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                        val itemW = 192.dp * k
+                        val e = itemW / 132f
+                        val floor = 58.dp * k                       // room under the centre case for its reflection
+                        val coverBottom = maxHeight - floor
+                        ShelfLamp(k, beamTo = coverBottom, modifier = Modifier.fillMaxSize().padding(top = 10.dp * k))
+                        if (carousel.isNotEmpty()) {
+                            val room = (maxHeight - floor + e * 20f - 16.dp * k).coerceAtLeast(120.dp)
+                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = floor - e * 20f).entrance(2, Enter.Zoom)) {
+                                CoverCarousel(carousel, forceEn, height = minOf(room, itemW * STAGE_PER_W), showTitle = false, maxItemW = itemW) {
+                                    centred = it; centreKnown = true
+                                }
                             }
                         }
                     }
-                    Spacer(Modifier.weight(24f))
-                    Box(Modifier.padding(horizontal = side).fillMaxWidth().height(1.dp).background(Color(0xFF8CC0FF).copy(alpha = 0.12f)))
-                    Spacer(Modifier.weight(30f))
-                    if (initialized) {
-                        val g = centred ?: last
-                        if (g != null) Box(Modifier.entrance(3, Enter.Up)) { StatusStrip(g, k) }
+                    if (initialized) Box(Modifier.entrance(3, Enter.Up)) {
+                        val inserted = if (centreKnown) centred else last
+                        if (carousel.isEmpty()) EmptyPanel(libraryEmpty = shown.isEmpty(), Modifier.focusRequester(firstFocus))
+                        else ConsoleSlab(
+                            inserted, isLast = inserted != null && inserted.uri == last?.uri, forceEn = forceEn, k = k,
+                            focus = Modifier.focusRequester(firstFocus), onPlay = { viewModel.launch(it) },
+                        )
                     }
-                    Spacer(Modifier.weight(41f))
+                    Spacer(Modifier.height(26.dp * k))
                 }
             }
         }
@@ -451,7 +453,7 @@ private fun HomeBackdrop(last: GameInfo?, modifier: Modifier) {
 
 /** Logo + NEXUS2 on the left; search, controllers, achievements, clock and battery on the right. */
 @Composable
-private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false) {
+private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false, minimal: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val placeholder = str("nexus.home.search")
     Row(
@@ -489,8 +491,12 @@ private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false) {
                 UiNavigator.selectTab(MainTab.Library)
                 LibraryKeyboard.open(viewModel.state.value.query, viewModel::setQuery, placeholder)
             }
-            HeaderIcon(R.drawable.ic_nx_pad, str("nexus.home.h.controls")) { UiNavigator.openFrom(AppRoute.ControllerManager) }
-            HeaderIcon(R.drawable.ic_trophy, str("nexus.home.h.achievements")) { UiNavigator.selectTab(MainTab.Achievements) }
+            // Portrait "Estante + Console": only search here — the trophy repeated the Conquistas tab and the
+            // controllers screen stays in Ferramentas and the side menu.
+            if (!minimal) {
+                HeaderIcon(R.drawable.ic_nx_pad, str("nexus.home.h.controls")) { UiNavigator.openFrom(AppRoute.ControllerManager) }
+                HeaderIcon(R.drawable.ic_trophy, str("nexus.home.h.achievements")) { UiNavigator.selectTab(MainTab.Achievements) }
+            }
             if (compact) {
                 Spacer(Modifier.width(4.dp))
                 com.armsx2.ui.common.LibraryStatusCluster(compact = true)
