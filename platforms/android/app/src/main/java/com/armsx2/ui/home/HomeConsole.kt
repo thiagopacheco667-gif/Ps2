@@ -1,6 +1,7 @@
 package com.armsx2.ui.home
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -131,8 +132,13 @@ internal fun ShelfLamp(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
     // A soft, atmospheric light (owner, 13/12: the flat cone looked too simple): the beam and its glow are
     // blurred into haze, a few motes of dust float in it, the pool on the floor is wide and soft. Static —
     // drawn once, no animation.
+    // Alive (owner, 13/12): the light breathes slowly (7 s) and the dust drifts down through the beam. Both read
+    // the clock only in the draw phase; it all stops with the Home.
+    val time = androidx.compose.animation.core.rememberInfiniteTransition(label = "lamp")
+    val breath = time.animateFloat(0.82f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(3500, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "breath")
+    val drift = time.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing)), label = "drift")
     Box(modifier) {
-        Canvas(Modifier.fillMaxSize().blur(26.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = breath.value }.blur(26.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)) {
             val cx = size.width / 2f
             val src = 6.dp.toPx() * k
             val bottom = beamTo.toPx().coerceAtMost(size.height)
@@ -160,12 +166,16 @@ internal fun ShelfLamp(k: Float, beamTo: Dp, modifier: Modifier = Modifier) {
             // Dust motes inside the beam (seeded, so they never jump).
             var seed = 7L
             fun rnd(): Float { seed = seed * 16807L % 2147483647L; return seed / 2147483647f }
+            val d = drift.value
             repeat(22) {
-                val t = rnd()
+                // Each mote falls slowly with its own phase and sways a little; fades in and out at the ends.
+                val phase = rnd()
+                val t = (phase + d) % 1f
                 val y = 14.dp.toPx() * k + t * (bottom - 30.dp.toPx() * k)
                 val half = 30.dp.toPx() * k + t * 130.dp.toPx() * k
-                val x = cx + (rnd() * 2f - 1f) * half * 0.8f
-                drawCircle(Color.White.copy(alpha = 0.10f + 0.25f * rnd() * (1f - t)), (0.6f + rnd() * 1.1f).dp.toPx(), Offset(x, y))
+                val x = cx + (rnd() * 2f - 1f) * half * 0.8f + kotlin.math.sin((t + phase) * 6.283f) * 5.dp.toPx() * k
+                val fade = kotlin.math.sin(t * 3.1416f)
+                drawCircle(Color.White.copy(alpha = (0.10f + 0.25f * rnd()) * fade * breath.value), (0.6f + rnd() * 1.1f).dp.toPx(), Offset(x, y))
             }
             // The fixture: a slim dark housing with a soft lit lens.
             val fw = 84.dp.toPx() * k
@@ -195,11 +205,20 @@ internal fun ConsoleSlab(
             .border(1.dp, Blue.copy(alpha = 0.18f), shape)
             .padding(16.dp * k),
     ) {
-        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max)) {
-            // Left: the disc in its tray, the two memory card slots under it.
-            Column(Modifier.width(124.dp * k), horizontalAlignment = Alignment.CenterHorizontally) {
-                DiscTray(game, 116.dp * k)
-                Spacer(Modifier.height(14.dp * k))
+        // A fixed height (owner, 13/12): the panel no longer grows with a two-line name and pushes the shelf around.
+        Row(Modifier.fillMaxWidth().height(232.dp * k)) {
+            // Left: the disc in its tray, the two memory card slots under it; on "Ver todos" there is no disc.
+            Column(Modifier.width(124.dp * k).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = game != null,
+                    enter = androidx.compose.animation.fadeIn(tween(200)) + androidx.compose.animation.scaleIn(tween(250), initialScale = 0.85f),
+                    exit = androidx.compose.animation.fadeOut(tween(150)) + androidx.compose.animation.scaleOut(tween(200), targetScale = 0.85f),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        DiscTray(game, 116.dp * k)
+                        Spacer(Modifier.height(14.dp * k))
+                    }
+                }
                 MemoryBay(k)
             }
             Spacer(Modifier.width(16.dp * k))
@@ -214,7 +233,7 @@ internal fun ConsoleSlab(
                 Text(
                     game?.displayTitle(forceEn) ?: str("nexus.home.seeAll"),
                     fontSize = (21 * k).sp, lineHeight = (25 * k).sp, fontWeight = FontWeight.SemiBold, color = Ink,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp * k),
+                    maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp * k),
                 )
                 val meta by produceState("", game?.serial, PlayTime.revision.value) {
                     value = if (game == null) "" else withContext(Dispatchers.IO) {
