@@ -865,12 +865,18 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                 alpha = (if (ak > 1.5f) (2f - ak) * 2f else 1f).coerceIn(0f, 1f)
                             },
                     ) {
-                        // Contact shadow: 84 % wide, 14 tall, its bottom 8 under the cover (editor .cs).
+                        // Contact shadow (owner, 13/12: the old oval didn't read as a shadow): a soft dark band hugging the
+                        // case's base, a little wider than the case, densest at its foot — a box resting on glass.
                         Box(
-                            Modifier.align(Alignment.TopCenter).offset(y = coverH - e * 6f).fillMaxWidth(0.84f).height(e * 14f)
+                            Modifier.align(Alignment.TopCenter).offset(y = coverH - e * 12f).fillMaxWidth().height(e * 22f)
+                                .graphicsLayer { scaleX = 1.06f }
                                 .drawBehind {
-                                    drawOval(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent),
-                                        center = center, radius = size.width / 2f), size = size)
+                                    withTransform({ scale(1f, size.height / size.width, pivot = center) }) {
+                                        drawCircle(Brush.radialGradient(
+                                            0f to Color.Black.copy(alpha = 0.65f), 0.55f to Color.Black.copy(alpha = 0.25f), 1f to Color.Transparent,
+                                            center = center, radius = size.width / 2f,
+                                        ), radius = size.width / 2f, center = center)
+                                    }
                                 },
                         )
                         if (beyond < 0.5f) // "Chão de vidro" reflection: 2 under the cover, 34 % of its height, 13 %, squashed to 85 %
