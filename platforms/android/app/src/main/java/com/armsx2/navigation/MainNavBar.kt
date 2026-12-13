@@ -8,6 +8,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -97,7 +101,7 @@ object MainTabsNav {
 
 private data class TabSpec(
     val tab: MainTab, val labelKey: String,
-    @DrawableRes val icon: Int, @DrawableRes val solid: Int,
+    @DrawableRes val icon: Int, @DrawableRes val solid: Int, @DrawableRes val thin: Int,
     /** "Família azul" (owner's choice): each tab its own hue within the blue family. */
     val color: Color,
     val motion: Motion,
@@ -107,13 +111,13 @@ private data class TabSpec(
 private enum class Motion { Hop, Pop, Wiggle, Slide }
 
 private val Tabs = listOf(
-    TabSpec(MainTab.Home, "nexus.nav.home", R.drawable.ic_nx_home, R.drawable.ic_nx_home_solid, Color(0xFF8CC0FF), Motion.Hop),
-    TabSpec(MainTab.Library, "nexus.nav.games", R.drawable.ic_nx_games, R.drawable.ic_nx_games_solid, Color(0xFF5FD0FF), Motion.Pop),
+    TabSpec(MainTab.Home, "nexus.nav.home", R.drawable.ic_nx_home, R.drawable.ic_nx_home_solid, R.drawable.ic_nx_home_thin, Color(0xFF8CC0FF), Motion.Hop),
+    TabSpec(MainTab.Library, "nexus.nav.games", R.drawable.ic_nx_games, R.drawable.ic_nx_games_solid, R.drawable.ic_nx_games_thin, Color(0xFF5FD0FF), Motion.Pop),
     // Memória left the bar (owner's choice, 11/12): the Memory Card screen (from the library's
     // drawer) now holds the saves, the save states and the backup.
     // Trophy and System redrawn in the same 2-unit stroke as the others (was a filled trophy).
-    TabSpec(MainTab.Achievements, "nexus.nav.achievements", R.drawable.ic_nx_trophy, R.drawable.ic_nx_trophy_solid, Color(0xFFC9DCFF), Motion.Wiggle),
-    TabSpec(MainTab.Settings, "nexus.nav.system", R.drawable.ic_nx_system, R.drawable.ic_nx_system_solid, Color(0xFFA99BFF), Motion.Slide),
+    TabSpec(MainTab.Achievements, "nexus.nav.achievements", R.drawable.ic_nx_trophy, R.drawable.ic_nx_trophy_solid, R.drawable.ic_nx_trophy_thin, Color(0xFFC9DCFF), Motion.Wiggle),
+    TabSpec(MainTab.Settings, "nexus.nav.system", R.drawable.ic_nx_system, R.drawable.ic_nx_system_solid, R.drawable.ic_nx_system_thin, Color(0xFFA99BFF), Motion.Slide),
 )
 
 private val Ink = Color(0xFFEAF2FF)
@@ -170,74 +174,114 @@ private class BarFx {
 
 private fun bez(t: Float, a: Float, b: Float, c: Float): Float { val u = 1 - t; return u * u * a + 2 * u * t * b + t * t * c }
 
-/** Portrait: fixed bar at the bottom, above the system navigation bar. */
+/**
+ * Portrait: the dock (owner's prompt + editor v24 approval, 13/12, after a reference video): a floating rounded
+ * bar of night-blue glass with a thin border and a soft shadow, the same four tabs. Idle icons are thin strokes;
+ * the chosen one fills with blue from the bottom up (260 ms) and grows 8 %, its name turns light. A short blue
+ * line on the bar's top edge follows the chosen tab: its leading end goes first (240 ms) and the trailing end
+ * catches up (400 ms), so it stretches and settles without ever disappearing. Only the drawing changes; the
+ * navigation is the same. Animator duration scale 0 (reduce motion) → it simply switches.
+ */
 @Composable
 fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Boolean = false) {
     RegisterTabCycle(current)
-    val fx = remember { BarFx() }
-    val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val idx = Tabs.indexOfFirst { it.tab == current }.coerceAtLeast(0)
+    // The indicator's two ends, as tab positions (0..n-1).
+    val lead = remember { Animatable(idx.toFloat()) }
+    val trail = remember { Animatable(idx.toFloat()) }
     LaunchedEffect(idx) {
-        val from = fx.shown
-        if (from < 0 || from == idx) { fx.shown = idx; return@LaunchedEffect }
         val still = runCatching {
             android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         }.getOrDefault(false)
-        if (still) { fx.shown = idx; return@LaunchedEffect }
+        val t = idx.toFloat()
+        if (still) { lead.snapTo(t); trail.snapTo(t); return@LaunchedEffect }
+        val ease = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
         coroutineScope {
-            // A frame clock for the beads, splash and ripple, only while this runs.
-            val ticker = launch { while (true) withFrameMillis { fx.clock = it } }
-            // 1. The old fill drains upward.
-            fx.drainIdx = from; fx.shown = -1
-            fx.drain.snapTo(0f)
-            launch { fx.drain.animateTo(1f, tween(120, easing = CubicBezierEasing(0.32f, 0f, 0.67f, 0f))) }
-            delay(110)
-            // 2. The drop flies in an arc from the old icon's top to the new icon.
-            with(density) {
-                fx.p0x = fx.cx(from); fx.p0y = fx.cy(from) - 13.dp.toPx()
-                fx.p2x = fx.cx(idx); fx.p2y = fx.cy(idx) - 4.dp.toPx()
-                fx.p1x = (fx.p0x + fx.p2x) / 2f; fx.p1y = -64.dp.toPx()
-            }
-            fx.flightColor = Tabs[idx].color
-            fx.flight.snapTo(0f); fx.flying = 1
-            fx.flight.animateTo(1f, tween(300 + 45 * kotlin.math.abs(idx - from), easing = LinearEasing))
-            fx.flying = 0
-            // 3. Impact.
-            fx.shown = idx; fx.drainIdx = -1
-            fx.impactAt = fx.clock; fx.impactX = fx.p2x; fx.impactY = fx.p2y; fx.impactColor = Tabs[idx].color
-            for (b in fx.splash) { b[0] = (Math.random().toFloat() * 2 - 1) * 40f; b[1] = -(90f + Math.random().toFloat() * 60f); b[2] = 1f + Math.random().toFloat() }
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            fx.reveal.snapTo(0f); fx.halo.snapTo(0f); fx.gesture[idx].snapTo(0f)
-            launch { fx.reveal.animateTo(1f, tween(160, easing = CubicBezierEasing(0.33f, 1f, 0.68f, 1f))) }
-            launch { fx.halo.animateTo(1f, tween(780)) }
-            launch { fx.gesture[idx].animateTo(1f, tween(460)) }
-            val dir = if (fx.p2x > fx.p0x) 1f else -1f
-            launch { fx.tilt.animateTo(1.2f * dir, tween(140)); fx.tilt.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 380f)) }
-            delay(700)
-            ticker.cancel()
-            fx.impactAt = -1L
+            launch { lead.animateTo(t, tween(240, easing = ease)) }
+            launch { trail.animateTo(t, tween(400, easing = ease)) }
         }
     }
-    Row(
+    val shape = RoundedCornerShape(24.dp)
+    Box(
         modifier
             .fillMaxWidth()
-            .graphicsLayer { rotationZ = fx.tilt.value; translationY = kotlin.math.abs(fx.tilt.value) * 1.25f * density.density }
-            .drawWithContent {
-                drawContent()
-                drawBarFx(fx)
-            }
-            .onGloballyPositioned { fx.barRoot = it.positionInRoot() }
-            .background(barColor())
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-            .padding(horizontal = if (compact) 24.dp else 8.dp, vertical = if (compact) 3.dp else 8.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .padding(horizontal = if (compact) 72.dp else 16.dp, vertical = if (compact) 4.dp else 10.dp),
     ) {
-        Tabs.forEachIndexed { i, spec ->
-            TabItem(
-                spec, selected = spec.tab == current, modifier = Modifier.weight(1f), compact = compact, fx = fx, index = i,
-                onIconPlaced = { c -> fx.iconRoot[i] = c },
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(if (compact) 52.dp else 66.dp)
+                .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(Color(0xDB12203E), Color(0xEB0A142A))))
+                .border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.14f), shape)
+                .drawWithContent {
+                    drawContent()
+                    // The indicator on the top edge, centred on the tab(s) it spans.
+                    val pad = 6.dp.toPx()
+                    val cw = (size.width - 2 * pad) / Tabs.size
+                    fun centre(p: Float) = pad + (p + 0.5f) * cw
+                    val half = 11.dp.toPx()
+                    val a = centre(minOf(lead.value, trail.value)) - half
+                    val b = centre(maxOf(lead.value, trail.value)) + half
+                    drawRoundRect(Color(0xFF8CC0FF), Offset(a, 0f), androidx.compose.ui.geometry.Size(b - a, 3.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(1.5f.dp.toPx()))
+                }
+                .padding(horizontal = 6.dp),
+        ) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Tabs.forEach { spec ->
+                    DockItem(spec, selected = spec.tab == current, compact = compact, modifier = Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockItem(spec: TabSpec, selected: Boolean, compact: Boolean, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(18.dp)
+    val press = remember { MutableInteractionSource() }
+    val pressed by press.collectIsPressedAsState()
+    val fill by animateFloatAsState(if (selected) 1f else 0f, tween(260, easing = CubicBezierEasing(0.3f, 0.7f, 0.2f, 1f)), label = "fill")
+    val grow by animateFloatAsState(if (selected) 1.08f else 1f, tween(220, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)), label = "grow")
+    val pressScale by animateFloatAsState(if (pressed) 0.9f else 1f, spring(dampingRatio = 0.6f, stiffness = 800f), label = "press")
+    val label by androidx.compose.animation.animateColorAsState(if (selected) Ink else Idle, tween(200), label = "label")
+    Column(
+        modifier
+            .padFocusRing(shape)
+            .clip(shape)
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
+                interactionSource = press,
+                indication = null,
+                onClick = { if (!selected) UiNavigator.selectTab(spec.tab) },
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(Modifier.size(24.dp).graphicsLayer { val s = grow * pressScale; scaleX = s; scaleY = s }) {
+            // Thin stroke at rest, fading out as the fill rises.
+            if (fill < 0.999f) Icon(painterResource(spec.thin), contentDescription = null, tint = Idle.copy(alpha = 1f - fill), modifier = Modifier.size(24.dp))
+            // The filled icon, revealed from the bottom up.
+            if (fill > 0.001f) Icon(
+                painterResource(spec.solid), contentDescription = null, tint = Color(0xFF8CC0FF),
+                modifier = Modifier.size(24.dp).drawWithContent {
+                    clipRect(top = size.height * (1f - fill)) { this@drawWithContent.drawContent() }
+                },
+            )
+        }
+        run {
+            Spacer(Modifier.height(if (compact) 2.dp else 5.dp))
+            Text(
+                str(spec.labelKey),
+                color = label,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
