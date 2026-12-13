@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,6 +78,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 /*
  * The Home's "Estante + Console" (owner's approval in editor XyVsJeS9Q2GgoRSsQJvzpV, 13/12, after the two
@@ -151,18 +153,18 @@ internal fun ConsoleSlab(
             // "Ver todos" (owner's choice "Pilha de capas", editor v14): three library cases fanned out, slots below.
             if (game == null) Box(Modifier.width(124.dp * k).fillMaxHeight()) {
                 val pile = library.take(3)
-                val fan = listOf(Triple(1, -14f, -26f), Triple(2, 14f, 26f), Triple(0, 0f, 0f))
+                val fan = listOf(Triple(1, -12f, -18f), Triple(2, 12f, 18f), Triple(0, 0f, 0f))
                 for ((idx, rot, dx) in fan) {
                     val g = pile.getOrNull(idx) ?: continue
                     Box(
-                        Modifier.align(Alignment.TopCenter).padding(top = 22.dp * k).offset(x = dx.dp * k)
+                        Modifier.align(Alignment.Center).offset(x = dx.dp * k)
                             .graphicsLayer { rotationZ = rot }
                             .width(66.dp * k).height(94.dp * k)
                             .shadow(8.dp, RoundedCornerShape(4.dp)).clip(RoundedCornerShape(4.dp))
                             .border(1.dp, Blue.copy(alpha = 0.18f), RoundedCornerShape(4.dp)),
                     ) { GameCoverArt(g, Modifier.fillMaxSize(), whole = false) }
                 }
-                Box(Modifier.align(Alignment.BottomCenter)) { MemoryBay(k) }
+                // No memory cards here (owner, 13/12): only the fanned cases, centred.
             } else
             Column(Modifier.width(124.dp * k).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 androidx.compose.animation.AnimatedVisibility(
@@ -300,35 +302,39 @@ private fun MemoryBay(k: Float) {
 @Composable
 private fun SlotTile(n: Int, present: Boolean, k: Float) {
     val scope = rememberCoroutineScope()
-    // The card simply sits in its slot (owner, 13/12: no settling animation on opening). Only when tapped it
-    // rises out of the slot, and the Memory Card screen opens.
-    val lift = remember { Animatable(0f) }
+    // The classic 3D memory card (owner, 13/12, editor v31): renders of the app's faithful card model
+    // (assets/models/ps2_memory_card.glb, tools/mc3d) lying in the slot's slit, seen from the slot's angle.
+    // Tapped, it slides out of the slit (5 rendered frames) and back, and the Memory Card screen opens.
+    val frame = remember { Animatable(0f) }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         val shape = RoundedCornerShape(8.dp * k)
         Box(
-            Modifier.width(58.dp * k).height(44.dp * k).padFocusRing(shape)
+            Modifier.width(58.dp * k).height(60.dp * k).padFocusRing(shape)
                 .clickable {
                     com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                     scope.launch {
-                        // The card rises out of its slot, then the Memory Card screen opens.
-                        if (present) lift.animateTo(-14f, spring(dampingRatio = 0.8f, stiffness = 500f))
+                        if (present) frame.animateTo(4f, tween(160, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                         delay(60)
                         UiNavigator.openFrom(AppRoute.MemoryCardManager())
-                        delay(400); lift.snapTo(0f)
+                        if (present) frame.animateTo(0f, tween(220))
                     }
                 }
                 .drawBehind {
                     drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF0A1430), Color(0xFF050B1C))), cornerRadius = CornerRadius(8.dp.toPx() * k))
                     drawRoundRect(Color.Black.copy(alpha = 0.55f), cornerRadius = CornerRadius(8.dp.toPx() * k), style = Stroke(3.dp.toPx()))
                     drawLine(Blue.copy(alpha = 0.18f), Offset(6f, size.height), Offset(size.width - 6f, size.height), 1.dp.toPx())
-                    drawRoundRect(Color(0xFF02050D), Offset(7.dp.toPx() * k, 25.dp.toPx() * k), Size(size.width - 14.dp.toPx() * k, 6.dp.toPx() * k), CornerRadius(2.dp.toPx()))
+                    // The slit, near the top: the card lies in it and comes out towards you.
+                    drawRoundRect(Color(0xFF02050D), Offset(7.dp.toPx() * k, 8.dp.toPx() * k), Size(size.width - 14.dp.toPx() * k, 6.dp.toPx() * k), CornerRadius(2.dp.toPx()))
                 },
         ) {
             if (present) {
-                Box(
-                    Modifier.offset(x = 12.dp * k, y = (-8).dp * k).width(34.dp * k).height(33.dp * k)
-                        .graphicsLayer { translationY = lift.value * density },
-                ) { MiniCard(Modifier.fillMaxSize()) }
+                val frames = McFrames
+                Image(
+                    painterResource(frames[frame.value.roundToInt().coerceIn(0, 4)]), contentDescription = null,
+                    modifier = Modifier.offset(x = 4.dp * k, y = 9.dp * k).width(49.8f.dp * k).height(50.4f.dp * k),
+                )
+                // The slit's upper lip over the card's back edge, so it reads as going in.
+                Box(Modifier.offset(x = 7.dp * k, y = 8.dp * k).width(44.dp * k).height(3.dp * k).clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)).background(Color(0xFF02050D)))
             }
         }
         Spacer(Modifier.height(5.dp * k))
@@ -339,6 +345,8 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
         }
     }
 }
+
+private val McFrames = listOf(R.drawable.nx_mc3d_0, R.drawable.nx_mc3d_1, R.drawable.nx_mc3d_2, R.drawable.nx_mc3d_3, R.drawable.nx_mc3d_4)
 
 /** The PS2 memory card, drawn (same shape as the library's): black body, ribbed top, PS2 label, LED. */
 @Composable

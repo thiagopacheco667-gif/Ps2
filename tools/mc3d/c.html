@@ -1,0 +1,19 @@
+<!doctype html><html><body style="margin:0;background:transparent">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const q=new URLSearchParams(location.search);const W=600,H=560;
+const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(W,H);r.setClearColor(0,0);r.outputColorSpace=THREE.SRGBColorSpace;r.toneMapping=THREE.ACESFilmicToneMapping;r.localClippingEnabled=true;document.body.appendChild(r.domElement);
+const s=new THREE.Scene();const pm=new THREE.PMREMGenerator(r);s.environment=pm.fromScene(new RoomEnvironment(),0.04).texture;
+const el=+q.get('el')||32;const rad=el*Math.PI/180;const D=0.85;
+const cam=new THREE.PerspectiveCamera(5.5,W/H,0.05,3);cam.position.set(0,Math.sin(rad)*D,Math.cos(rad)*D);cam.lookAt(0,0,0.008);
+const d=new THREE.DirectionalLight(0xffffff,1.5);d.position.set(-0.3,0.9,0.5);s.add(d);s.add(new THREE.AmbientLight(0xffffff,0.25));
+const g=await new Promise(res=>new GLTFLoader().load('ps2_memory_card.glb',x=>res(x.scene)));
+const clip=new THREE.Plane(new THREE.Vector3(0,0,1),0); // keep z >= 0 (outside the slot)
+g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.clippingPlanes=[clip];o.material.side=THREE.DoubleSide}});
+g.rotation.order='ZYX';g.rotation.set(Math.PI/2,0,Math.PI);
+const out=+q.get('out')||0;g.position.set(0,0,-0.029+(+q.get('base')||0.012)+out);s.add(g);
+r.render(s,cam);
+const pr=(x,y,z)=>{const v=new THREE.Vector3(x,y,z).project(cam);return [(v.x+1)/2*W,(1-v.y)/2*H]};
+window.info={left:pr(-0.021,0,0),right:pr(0.021,0,0)};window.done=1;
+</script></body></html>
