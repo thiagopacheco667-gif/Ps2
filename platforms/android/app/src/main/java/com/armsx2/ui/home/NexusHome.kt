@@ -216,6 +216,8 @@ internal fun NexusHome(
                                 }
                             }
                         }
+                        // The air in the light, over the cases (fog + dust; touches pass through).
+                        ShelfAir(k, beamTo = coverBottom, modifier = Modifier.fillMaxSize())
                     }
                     if (initialized) Box(Modifier.entrance(3, Enter.Up)) {
                         val inserted = if (centreKnown) centred else last
@@ -908,7 +910,9 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                     else { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.openFrom(AppRoute.GameDetail(order[i]!!)) }
                                 },
                         ) {
-                            Box(Modifier.fillMaxSize().then(if (beyond > 0.01f) Modifier.blur(4.dp * beyond) else Modifier)) { CarouselFace(order[i], all, e) }
+                            // Unbounded: the blur fades into nothing at the edges (the default clamps the cover's last row of pixels
+                            // and smears it into a thin light line at the bottom).
+                            Box(Modifier.fillMaxSize().then(if (beyond > 0.01f) Modifier.blur(4.dp * beyond, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)) { CarouselFace(order[i], all, e) }
                             if (dim > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = dim)))
                         }
                     }
