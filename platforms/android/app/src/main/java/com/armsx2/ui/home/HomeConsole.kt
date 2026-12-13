@@ -381,8 +381,7 @@ private fun MiniCard(modifier: Modifier) {
         drawLine(Color.White.copy(alpha = 0.18f), Offset(x(2f), y(2f)), Offset(x(34.5f), y(2f)), 1f)
         for (i in 0 until 4) drawRoundRect(Color(0xFF2C2E35), topLeft = Offset(x(9f), y(4f + i * 2.6f)), size = Size(x(24f), y(1.1f)), cornerRadius = CornerRadius(1f))
         drawRoundRect(Color(0xFF0F1013), topLeft = Offset(x(6f), y(16f)), size = Size(x(30f), y(24f)), cornerRadius = CornerRadius(2f))
-        drawCircle(Blue, radius = x(2.2f), center = Offset(x(36.5f), y(11f)))
-        drawCircle(Blue.copy(alpha = 0.35f), radius = x(4f), center = Offset(x(36.5f), y(11f)))
+        // No light on the card itself (owner, 13/12): the slot's dot under it shows the card is there.
         val t = tm.measure("PS2", TextStyle(color = Color(0xFFD8DAE0), fontSize = (size.height * 0.2f / density).sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic))
         drawText(t, topLeft = Offset((size.width - t.size.width) / 2f, y(19f)))
     }
