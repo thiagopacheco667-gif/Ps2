@@ -966,6 +966,9 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                 drawRect(Brush.linearGradient(0.60f to Color.Transparent, 0.64f to Color.White.copy(alpha = 0.035f), 0.68f to Color.Transparent, start = Offset(0f, 0f), end = Offset(w, h * 0.55f)))
                 drawRect(Brush.verticalGradient(0.82f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.18f)))
                 drawRect(Color.White.copy(alpha = 0.07f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                // Clear-plastic edges catch the light on both sides (wider on the right, like the box's edge).
+                drawRect(Brush.horizontalGradient(listOf(Color(0xFFDCEBFF).copy(alpha = 0.18f), Color.Transparent), startX = 0f, endX = 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(4.dp.toPx(), h))
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFDCEBFF).copy(alpha = 0.16f)), startX = w - 5.dp.toPx(), endX = w), topLeft = Offset(w - 5.dp.toPx(), 0f), size = androidx.compose.ui.geometry.Size(5.dp.toPx(), h))
             })
         }
         return
