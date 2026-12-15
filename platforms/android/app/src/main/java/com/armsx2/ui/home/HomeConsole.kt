@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.Alignment
@@ -414,10 +415,10 @@ private fun DiscTray(game: GameInfo?, size: Dp) {
             // A round cavity sunk into the shell: deep inner shadow, a brushed-metal rim, light on its lower lip.
             val r = this.size.minDimension / 2f
             // A dark cavity, like the PS2 tray (owner, editor v57): no decorative ring; depth comes from the hole itself.
-            drawCircle(Brush.radialGradient(0f to Color(0xFF0B1428), 0.80f to Color(0xFF070E1E), 0.93f to Color(0xFF03060D), 1f to Color(0xFF010205), radius = r), r)
-            drawCircle(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent), endY = this.size.height * 0.3f), r)
+            drawCircle(Brush.radialGradient(0f to Color(0xFF0B1428), 0.86f to Color(0xFF0A1326), 0.95f to Color(0xFF060C1A), 1f to Color(0xFF03060D), radius = r), r)
+            drawCircle(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), endY = this.size.height * 0.22f), r)
             val wi = 1.5f.dp.toPx()
-            drawArc(Color(0xFF8CB4F0).copy(alpha = 0.16f), -20f, 130f, false, topLeft = Offset(wi, wi), size = Size(this.size.width - 2f * wi, this.size.height - 2f * wi), style = Stroke(2.dp.toPx()))
+            drawArc(Color(0xFF8CB4F0).copy(alpha = 0.24f), -20f, 130f, false, topLeft = Offset(wi, wi), size = Size(this.size.width - 2f * wi, this.size.height - 2f * wi), style = Stroke(2.dp.toPx()))
             drawArc(Color(0xFFAAC8FF).copy(alpha = 0.10f), 25f, 130f, false, topLeft = Offset(0f, 1.dp.toPx()), size = this.size, style = Stroke(1.dp.toPx()))
         },
         contentAlignment = Alignment.Center,
@@ -498,22 +499,46 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
                 // At rest about half of the card is out (the "PS2" just peeks from the slot's shadow); tapped, it slides
                 // out until "PS2" shows whole, its back still inside the slot (owner, editor v58).
                 val dy = (-12f + 12f * out.value) * u
-                clipRect(top = 2.2f * u) { translate(top = dy) {
-                    // Contact shadow on the shell: it follows the card and spreads as it comes out (owner, 15/12).
-                    val ss = 0.92f + 0.18f * out.value
-                    withTransform({ scale(ss, ss * 3.2f / 24f, pivot = p(29f, 47.5f)) }) {
-                        drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent), center = p(29f, 47.5f), radius = 24f * u), 24f * u, p(29f, 47.5f))
+                // Contact shadow on the shell, outside the slot's clip (editor v84): two soft ellipses that follow the
+                // card and spread as it comes out.
+                run {
+                    val sy = dy; val ss = 0.92f + 0.18f * out.value; val sa = 0.85f + 0.15f * out.value
+                    val piv = Offset(30f * u, 47f * u + sy)
+                    withTransform({ scale(ss, ss, pivot = piv) }) {
+                        fun ell(cx: Float, cy: Float, rx: Float, ry: Float, a: Float) {
+                            val c = Offset(cx * u, cy * u + sy)
+                            withTransform({ scale(1f, ry / rx, pivot = c) }) {
+                                drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.55f * a * sa), Color.Transparent), center = c, radius = rx * u), rx * u, c)
+                            }
+                        }
+                        ell(30.5f, 48.2f, 23f, 2.6f, 1f); ell(31.5f, 49.4f, 25f, 3.6f, 0.45f)
                     }
+                }
+                clipRect(top = 2.2f * u) { translate(top = dy) {
+                    // Right side in shade; the left side wall, dark to lit.
+                    drawPath(Path().apply { moveTo(52.6f * u, 40f * u); lineTo(48.4f * u, 3.6f * u); lineTo(49.8f * u, 3.6f * u); lineTo(54f * u, 40f * u); close() }, Color.Black.copy(alpha = 0.25f))
+                    drawPath(Path().apply { moveTo(9.6f * u, 3.6f * u); lineTo(6.2f * u, 36.4f * u); lineTo(5.2f * u, 37.2f * u); lineTo(8.8f * u, 3.6f * u); close() },
+                        Brush.horizontalGradient(listOf(Color(0xFF050608), Color(0xFF1A1C21)), startX = 5.2f * u, endX = 9.6f * u))
                     // Front thickness band.
-                    drawPath(Path().apply { moveTo(6.2f * u, 40f * u); lineTo(52.6f * u, 40f * u); lineTo(52.6f * u, 45.2f * u); quadraticBezierTo(52.6f * u, 46.2f * u, 51.6f * u, 46.2f * u); lineTo(10f * u, 46.2f * u); lineTo(6.2f * u, 43.2f * u); close() }, Color(0xFF0C0D10))
+                    drawPath(Path().apply { moveTo(6.2f * u, 40f * u); lineTo(52.6f * u, 40f * u); lineTo(52.6f * u, 45.2f * u); quadraticBezierTo(52.6f * u, 46.2f * u, 51.6f * u, 46.2f * u); lineTo(10f * u, 46.2f * u); lineTo(6.2f * u, 43.2f * u); close() },
+                        Brush.horizontalGradient(listOf(Color(0xFF16181D), Color(0xFF0A0B0E)), startX = 6.2f * u, endX = 52.6f * u))
                     drawRect(Color.White.copy(alpha = 0.10f), p(6.2f, 40f), Size(46.4f * u, 1.2f * u))
                     // Top face, chamfered at the front-left.
                     val face = Path().apply { moveTo(9.6f * u, 3.6f * u); lineTo(48.4f * u, 3.6f * u); lineTo(52.6f * u, 40f * u); lineTo(10.4f * u, 40f * u); lineTo(6.2f * u, 36.4f * u); close() }
-                    drawPath(face, Brush.verticalGradient(listOf(Color(0xFF15171B), Color(0xFF25282E), Color(0xFF2E3138)), startY = 3.6f * u, endY = 40f * u))
+                    drawPath(face, Brush.verticalGradient(0f to Color(0xFF15171B), 0.55f to Color(0xFF25282E), 1f to Color(0xFF2E3138), startY = 3.6f * u, endY = 40f * u))
                     drawPath(face, Color.White.copy(alpha = 0.10f), style = Stroke(0.5f * u))
-                    // Label recess with PS2 · MEMORY CARD.
+                    // Plastic grain over the whole face (the editor's noise filter): fine dark specks, fixed pattern.
+                    clipPath(face) {
+                        var gs = 4271L
+                        fun g(): Float { gs = gs * 16807L % 2147483647L; return gs / 2147483647f }
+                        repeat(900) { drawRect(Color.Black.copy(alpha = 0.10f + g() * 0.25f), p(6f + g() * 47f, 3.6f + g() * 36.4f), Size((0.25f + g() * 0.3f) * u, (0.25f + g() * 0.3f) * u)) }
+                    }
+                    // Label recess with PS2 · MEMORY CARD, its edges bevelled: dark top and left, a light lower lip.
                     val lab = Path().apply { moveTo(12.6f * u, 8f * u); lineTo(45.6f * u, 8f * u); lineTo(46.6f * u, 22f * u); lineTo(11.8f * u, 22f * u); close() }
-                    drawPath(lab, Color(0xFF0B0C0F)); drawPath(lab, Color.White.copy(alpha = 0.08f), style = Stroke(0.4f * u))
+                    drawPath(lab, Color(0xFF0B0C0F))
+                    drawLine(Color.Black.copy(alpha = 0.8f), p(12.6f, 8f), p(45.6f, 8f), 0.6f * u)
+                    drawLine(Color.White.copy(alpha = 0.12f), p(11.8f, 22f), p(46.6f, 22f), 0.4f * u)
+                    drawLine(Color.Black.copy(alpha = 0.5f), p(12.6f, 8f), p(11.8f, 22f), 0.4f * u)
                     // A finer face (owner, 15/12): Saira, semibold, upright and lightly spaced.
                     val t1 = tm.measure("PS2", TextStyle(fontSize = (5.6f * u / density).sp, fontWeight = FontWeight.SemiBold, letterSpacing = (0.5f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.82f), fontFamily = com.armsx2.ui.theme.NexusSaira))
                     drawText(t1, topLeft = Offset(29.2f * u - t1.size.width / 2f, 17.2f * u - t1.size.height * 0.78f))
@@ -535,6 +560,7 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
                         repeat(55) { drawCircle(ink.copy(alpha = 0.35f + rnd() * 0.4f), (0.08f + rnd() * 0.18f) * u, p(18f + rnd() * 22f, 10.5f + rnd() * 11f)) }
                         drawLine(ink.copy(alpha = 0.55f), p(15f, 12.8f), p(29f, 11.8f), 0.25f * u)
                         drawLine(ink.copy(alpha = 0.5f), p(27f, 19.2f), p(43f, 18.2f), 0.25f * u)
+                        drawLine(ink.copy(alpha = 0.5f), p(16f, 20.2f), p(22f, 19.9f), 0.25f * u)
                     }
                     // Grip ridges.
                     for (r in 0..5) {
@@ -543,6 +569,9 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
                         drawLine(Color.Black.copy(alpha = 0.5f), p(l, y + 0.8f), p(rr, y + 0.8f), 0.5f * u)
                     }
                     drawLine(Color.White.copy(alpha = 0.18f), p(6.2f, 36.4f), p(10.4f, 40f), 0.5f * u)
+                    // Lit left edge, faint right edge.
+                    drawLine(Color.White.copy(alpha = 0.20f), p(9.6f, 3.6f), p(6.2f, 36.4f), 0.5f * u)
+                    drawLine(Color.White.copy(alpha = 0.04f), p(48.4f, 3.6f), p(52.6f, 40f), 0.5f * u)
                 } }
                 // Inside the slot: the upper rim's shadow on the card, and the rim itself over its back edge.
                 drawPath(Path().apply { moveTo(9.6f * u, 3.6f * u); lineTo(48.4f * u, 3.6f * u); lineTo(49.5f * u, 11.4f * u); lineTo(9f * u, 11.4f * u); close() },
