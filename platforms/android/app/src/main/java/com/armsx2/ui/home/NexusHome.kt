@@ -945,6 +945,49 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
 @Composable
 private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compose.ui.unit.Dp) {
     if (game != null) {
+        // The case sits inside a thin clear glass (owner, editor v73): a ~4 dp rim, nearly colourless so the background
+        // shows through, lit unevenly like real glass (brighter at the top-left), a fine outer edge, a small specular
+        // spot at the corner, and now and then a faint glint running across the rim — one of three movements per game,
+        // each on its own rhythm, so they never flash together. The floor reflection draws this same face, so the
+        // glass and its glint are mirrored too.
+        val pattern = ((game.uri.hashCode() % 3) + 3) % 3
+        val period = intArrayOf(6400, 8100, 7200)[pattern]
+        val offset = floatArrayOf(0.05f, 0.27f, 0.57f)[pattern]
+        val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "glass")
+        val clock = tr.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(period, easing = androidx.compose.animation.core.LinearEasing)), label = "glint")
+        val ring = 4.dp
+        Box(
+            Modifier.fillMaxSize().drawWithContent {
+                drawContent()
+                val px = 1.dp.toPx(); val rw = ring.toPx(); val cr = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx())
+                val w = size.width; val h = size.height
+                val inset = rw / 2f
+                // The glass rim, lit unevenly.
+                drawRoundRect(Brush.linearGradient(0f to Color.White.copy(alpha = 0.42f), 0.22f to Color(0xFFD7E8FF).copy(alpha = 0.14f), 0.5f to Color(0xFFAAC8FF).copy(alpha = 0.05f),
+                        0.78f to Color(0xFF96B9F5).copy(alpha = 0.08f), 1f to Color(0xFFCDE1FF).copy(alpha = 0.26f), start = Offset(0f, 0f), end = Offset(w, h)),
+                    topLeft = Offset(inset, inset), size = androidx.compose.ui.geometry.Size(w - rw, h - rw), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(rw))
+                // Fine outer edge.
+                drawRoundRect(Color.White.copy(alpha = 0.34f), topLeft = Offset(px / 2f, px / 2f), size = androidx.compose.ui.geometry.Size(w - px, h - px), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(px))
+                // Specular spot at the top-left corner.
+                drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.5f), Color.Transparent), center = Offset(rw * 1.6f, rw * 1.2f), radius = rw * 2.6f),
+                    topLeft = Offset(-rw, -rw * 0.6f), size = androidx.compose.ui.geometry.Size(rw * 5.2f, rw * 3.6f))
+                // The glint: active for ~28 % of the cycle, then still.
+                val v = (clock.value + offset) % 1f
+                if (v in 0.6f..0.9f) {
+                    val p = ((v - 0.6f) / 0.3f).let { if (it < 0.5f) 2f * it * it else 1f - (-2f * it + 2f).let { q -> q * q } / 2f }
+                    val band = w * 0.12f
+                    val (c, dir) = when (pattern) {
+                        0 -> Offset(w * (1.3f - 1.6f * p), h * 0.5f) to Offset(0.906f, 0.423f)
+                        1 -> Offset(w * (-0.3f + 1.6f * p), h * 0.5f) to Offset(0.423f, -0.906f)
+                        else -> Offset(w * 0.5f, h * (1.25f - 1.5f * p)) to Offset(0f, 1f)
+                    }
+                    val a = floatArrayOf(0.28f, 0.24f, 0.22f)[pattern]
+                    drawRoundRect(Brush.linearGradient(0f to Color.Transparent, 0.5f to Color.White.copy(alpha = a), 1f to Color.Transparent,
+                            start = Offset(c.x - dir.x * band, c.y - dir.y * band), end = Offset(c.x + dir.x * band, c.y + dir.y * band)),
+                        topLeft = Offset(inset, inset), size = androidx.compose.ui.geometry.Size(w - rw, h - rw), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(rw))
+                }
+            }.padding(ring),
+        ) {
         // A PS2 case (owner, editor v66): satin black plastic round the art — a little thicker on the right, like the
         // original box — and a clear sleeve on top: a soft top sheen, a wide diagonal band and a thin one, edges that
         // catch the light, a hint of shade at the bottom. Drawn once; the art stays untouched.
@@ -976,6 +1019,7 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                 drawRect(Brush.horizontalGradient(listOf(Color(0xFFDCEBFF).copy(alpha = 0.26f), Color.Transparent), startX = 0f, endX = 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(4.dp.toPx(), h))
                 drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFDCEBFF).copy(alpha = 0.24f)), startX = w - 5.dp.toPx(), endX = w), topLeft = Offset(w - 5.dp.toPx(), 0f), size = androidx.compose.ui.geometry.Size(5.dp.toPx(), h))
             })
+        }
         }
         return
     }
