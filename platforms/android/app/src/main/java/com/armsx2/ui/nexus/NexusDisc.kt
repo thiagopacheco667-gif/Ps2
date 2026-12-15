@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
@@ -74,6 +75,24 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
                         onError = { flatFailed = true },
                         modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle() },
                     )
+                    if (trayStyle) {
+                        // Frosted clear hub (editor: backdrop blur 1.2 px, saturation .6): the same art, blurred and
+                        // desaturated, seen only inside the hub circle.
+                        val hub = androidx.compose.foundation.shape.GenericShape { sz, _ ->
+                            val r = sz.minDimension * 0.15f
+                            addOval(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(sz.width / 2f, sz.height / 2f), r))
+                        }
+                        Box(Modifier.fillMaxSize().clip(hub)) {
+                            coil.compose.AsyncImage(
+                                model = flatModel,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0.6f) }),
+                                modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle() }
+                                    .blur(size * 0.012f, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded),
+                            )
+                        }
+                    }
                 } else {
                     // Last resort: the 3D case, enlarged so its spine falls outside the circle.
                     GameCoverArt(
