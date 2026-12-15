@@ -184,23 +184,27 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
             val lx = 90.dp.toPx() * k
             val w = 210.dp.toPx() * k; val cy = 35.dp.toPx() * k; val v = ph.value
             translate(left = lx) {
+            // The end dissolves in place (owner, editor v88): the point slows down and goes out before the tip, the
+            // line's far end fades over a long stretch, and the trail shrinks away without hitting an edge.
             fun ease(x: Float) = if (x < 0.5f) 2f * x * x else 1f - (-2f * x + 2f).let { it * it } / 2f
-            val run = (v / 0.72f).coerceAtMost(1f)
-            val x = (0.02f + 0.96f * ease(run)) * w
-            val head = if (v <= 0.72f) x else (0.98f + 0.44f * ((v - 0.72f) / 0.28f).let { it * it }) * w
-            val glow = when { v < 0.36f -> (v / 0.36f).let { it * it * (3f - 2f * it) }; v < 0.72f -> 1f - 0.8f * (v - 0.36f) / 0.36f; v < 0.8f -> 0.2f * (1f - (v - 0.72f) / 0.08f); else -> 0f }
-            val sc = when { v < 0.36f -> 0.5f + 0.9f * v / 0.36f; v < 0.72f -> 1.4f - 0.9f * (v - 0.36f) / 0.36f; else -> 0.45f }
-            // Trail: the line, lit from 43 % of the width behind the head up to the head.
-            val tail = head - 0.43f * w
+            fun lerp(k0: FloatArray, vv: FloatArray, t: Float): Float {
+                if (t <= k0[0]) return vv[0]
+                for (i in 1 until k0.size) if (t <= k0[i]) return vv[i - 1] + (vv[i] - vv[i - 1]) * (t - k0[i - 1]) / (k0[i] - k0[i - 1])
+                return vv.last()
+            }
+            val run = ease((v / 0.74f).coerceAtMost(1f))
+            val x = (0.04f + 0.86f * run) * w
+            val glow = lerp(floatArrayOf(0f, 0.12f, 0.38f, 0.62f, 0.76f, 0.82f), floatArrayOf(0f, 0.4f, 1f, 0.45f, 0.08f, 0f), v)
+            val sc = lerp(floatArrayOf(0f, 0.12f, 0.38f, 0.62f, 0.76f, 0.82f), floatArrayOf(0.4f, 0.65f, 1.4f, 0.75f, 0.45f, 0.4f), v)
+            val m = if (v <= 0.74f) 0.96f - 0.86f * run else 0.10f - 0.10f * ease((v - 0.74f) / 0.26f)
+            val peak = (0.88f - m) * w
             val h = 1.4f.dp.toPx() * k
-            // Both ends fade to nothing (owner, editor v74: the end read as cut).
-            drawRect(Brush.horizontalGradient(0f to Color(0xFF1E5AFF).copy(alpha = 0f), 0.16f to Color(0xFF286EFF).copy(alpha = 0.7f), 0.5f to Color(0xFF3C8CFF), 0.84f to Color(0xFF286EFF).copy(alpha = 0.7f), 1f to Color(0xFF1E5AFF).copy(alpha = 0f)),
+            drawRect(Brush.horizontalGradient(0f to Color(0xFF1E5AFF).copy(alpha = 0f), 0.18f to Color(0xFF286EFF).copy(alpha = 0.7f), 0.45f to Color(0xFF3C8CFF),
+                0.68f to Color(0xFF286EFF).copy(alpha = 0.55f), 0.86f to Color(0xFF286EFF).copy(alpha = 0.18f), 1f to Color(0xFF1E5AFF).copy(alpha = 0f)),
                 Offset(0f, cy - h / 2f), Size(w, h))
-            drawRect(Brush.horizontalGradient(0f to Color(0xFF2878FF).copy(alpha = 0f), 0.2f to Color(0xFF2878FF).copy(alpha = 0.35f), 0.8f to Color(0xFF2878FF).copy(alpha = 0.35f), 1f to Color(0xFF2878FF).copy(alpha = 0f)), Offset(0f, cy - h * 2f), Size(w, h * 4f), alpha = 0.5f)
-            // Soft head (no hard tip), and the whole trail fades away while it drains off the end (owner, editor v67).
-            val drain = when { v < 0.08f -> v / 0.08f; v <= 0.66f -> 1f; else -> (1f - (v - 0.66f) / 0.34f).coerceIn(0f, 1f) }
-            val soft = 0.06f * w
-            drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.86f to Color.Black.copy(alpha = drain), 1f to Color.Transparent, startX = tail, endX = head + soft),
+            drawRect(Brush.horizontalGradient(0f to Color(0xFF2878FF).copy(alpha = 0f), 0.2f to Color(0xFF2878FF).copy(alpha = 0.35f), 0.6f to Color(0xFF2878FF).copy(alpha = 0.3f), 1f to Color(0xFF2878FF).copy(alpha = 0f)), Offset(0f, cy - h * 2f), Size(w, h * 4f), alpha = 0.5f)
+            val env = lerp(floatArrayOf(0f, 0.08f, 0.58f, 0.80f, 0.96f), floatArrayOf(0f, 1f, 1f, 0.25f, 0f), v)
+            drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.6f to Color.Black.copy(alpha = env), 1f to Color.Transparent, startX = peak - 0.36f * w, endX = peak + 0.24f * w),
                 Offset.Zero, Size(w, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             if (glow > 0.01f) {
                 val c = Offset(x, cy)
@@ -233,8 +237,8 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
                     val v = ph.value
                     fun ease(x: Float) = if (x < 0.5f) 2f * x * x else 1f - (-2f * x + 2f).let { it * it } / 2f
                     val band = size.width * 0.6f
-                    val c = -band / 2f + (size.width + band) * ease((v / 0.72f).coerceAtMost(1f))
-                    val a = when { v < 0.06f -> v / 0.06f; v < 0.72f -> 1f; v < 0.8f -> 1f - (v - 0.72f) / 0.08f; else -> 0f }
+                    val c = -band / 2f + (size.width + band) * 0.92f * ease((v / 0.74f).coerceAtMost(1f))
+                    val a = when { v < 0.06f -> v / 0.06f; v < 0.62f -> 1f; v < 0.82f -> 1f - (v - 0.62f) / 0.2f; else -> 0f }
                     if (a > 0f) drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.5f to Color.White.copy(alpha = a), 1f to Color.Transparent, startX = c - band / 2f, endX = c + band / 2f),
                         blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
                 })
