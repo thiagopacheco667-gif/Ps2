@@ -179,9 +179,9 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
         // fades behind it and drains off the end before the next pass.
         // The drawing area is wider and taller than the line (owner, 15/12: the halo was being cut at the edges).
         Box(Modifier.padding(top = 4.dp * k).width(210.dp * k).height(30.dp * k), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.requiredSize(300.dp * k, 54.dp * k).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
-            val lx = 45.dp.toPx() * k
-            val w = 210.dp.toPx() * k; val cy = 27.dp.toPx() * k; val v = ph.value
+        Canvas(Modifier.requiredSize(390.dp * k, 70.dp * k).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
+            val lx = 90.dp.toPx() * k
+            val w = 210.dp.toPx() * k; val cy = 35.dp.toPx() * k; val v = ph.value
             translate(left = lx) {
             fun ease(x: Float) = if (x < 0.5f) 2f * x * x else 1f - (-2f * x + 2f).let { it * it } / 2f
             val run = (v / 0.72f).coerceAtMost(1f)

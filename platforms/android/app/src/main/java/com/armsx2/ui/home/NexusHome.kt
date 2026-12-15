@@ -951,24 +951,30 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
         Box(
             Modifier.fillMaxSize().background(Color(0xFF0B0C0F))
                 .drawWithContent {
-                    drawContent()
-                    drawRect(Color.White.copy(alpha = 0.16f), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
-                    drawRect(Color.Black.copy(alpha = 0.6f), topLeft = Offset(0f, size.height - 1.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+                        drawContent()
+                    // Satin plastic rim (as in the editor): a light edge all round, brighter on top, a darker bottom lip,
+                    // and the box's thickness showing as a grey band on the right and bottom.
+                    val px = 1.dp.toPx()
+                    drawRect(Color(0xFF15161A), topLeft = Offset(size.width - 2.5f * px, 0f), size = androidx.compose.ui.geometry.Size(2.5f * px, size.height))
+                    drawRect(Color(0xFF15161A), topLeft = Offset(0f, size.height - 2f * px), size = androidx.compose.ui.geometry.Size(size.width, 2f * px))
+                    drawRect(Color.White.copy(alpha = 0.10f), style = androidx.compose.ui.graphics.drawscope.Stroke(px))
+                    drawRect(Color.White.copy(alpha = 0.22f), size = androidx.compose.ui.geometry.Size(size.width, px))
+                    drawRect(Color.Black.copy(alpha = 0.6f), topLeft = Offset(0f, size.height - px), size = androidx.compose.ui.geometry.Size(size.width, px))
                 }
                 .padding(start = e * 2.75f, top = e * 2.75f, end = e * 5.5f, bottom = e * 3.44f),
         ) {
             GameCoverArt(game, Modifier.fillMaxSize(), whole = true)
             Box(Modifier.fillMaxSize().drawBehind {
                 val w = size.width; val h = size.height
-                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.10f), 0.06f to Color.White.copy(alpha = 0.03f), 0.14f to Color.Transparent))
-                drawRect(Brush.linearGradient(0.22f to Color.Transparent, 0.30f to Color.White.copy(alpha = 0.045f), 0.36f to Color.White.copy(alpha = 0.085f), 0.44f to Color.White.copy(alpha = 0.03f), 0.52f to Color.Transparent,
+                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.15f), 0.06f to Color.White.copy(alpha = 0.05f), 0.14f to Color.Transparent))
+                drawRect(Brush.linearGradient(0.22f to Color.Transparent, 0.30f to Color.White.copy(alpha = 0.07f), 0.36f to Color.White.copy(alpha = 0.13f), 0.44f to Color.White.copy(alpha = 0.05f), 0.52f to Color.Transparent,
                     start = Offset(0f, 0f), end = Offset(w, h * 0.55f)))
                 drawRect(Brush.linearGradient(0.60f to Color.Transparent, 0.64f to Color.White.copy(alpha = 0.035f), 0.68f to Color.Transparent, start = Offset(0f, 0f), end = Offset(w, h * 0.55f)))
                 drawRect(Brush.verticalGradient(0.82f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.18f)))
                 drawRect(Color.White.copy(alpha = 0.07f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                 // Clear-plastic edges catch the light on both sides (wider on the right, like the box's edge).
-                drawRect(Brush.horizontalGradient(listOf(Color(0xFFDCEBFF).copy(alpha = 0.18f), Color.Transparent), startX = 0f, endX = 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(4.dp.toPx(), h))
-                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFDCEBFF).copy(alpha = 0.16f)), startX = w - 5.dp.toPx(), endX = w), topLeft = Offset(w - 5.dp.toPx(), 0f), size = androidx.compose.ui.geometry.Size(5.dp.toPx(), h))
+                drawRect(Brush.horizontalGradient(listOf(Color(0xFFDCEBFF).copy(alpha = 0.26f), Color.Transparent), startX = 0f, endX = 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(4.dp.toPx(), h))
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFDCEBFF).copy(alpha = 0.24f)), startX = w - 5.dp.toPx(), endX = w), topLeft = Offset(w - 5.dp.toPx(), 0f), size = androidx.compose.ui.geometry.Size(5.dp.toPx(), h))
             })
         }
         return
