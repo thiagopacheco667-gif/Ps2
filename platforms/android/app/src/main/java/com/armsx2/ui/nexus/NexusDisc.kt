@@ -45,9 +45,9 @@ import com.armsx2.ui.common.GameCoverArt
 @Composable
 fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier = Modifier, trayStyle: Boolean = false) {
     val ctx = LocalContext.current
-    // trayStyle (Home's console tray, owner's editor): always the cover art, with a clear-plastic hub and a small
-    // dark hole over a matte spindle — never the official scan's metal hub.
-    val discUrl = remember(game.serial, trayStyle) { if (trayStyle) null else com.armsx2.DiscArt.urlFor(ctx, game.serial) }
+    // trayStyle (Home's console tray, owner's editor v87): the official disc scan when there is one (the cover art
+    // otherwise), finished like the editor — moulded ring, rainbow, fixed light, frosted clear hub, matte spindle.
+    val discUrl = remember(game.serial) { com.armsx2.DiscArt.urlFor(ctx, game.serial) }
     var official by remember(discUrl) { mutableStateOf(false) }
     // The Archive sometimes answers slowly or with a 503 when several discs are asked at once: try
     // again a couple of times, a little later each time, before settling for the box-art disc.
@@ -117,8 +117,22 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
                     },
                     // A hair larger than the circle: the scans are 256×254, so the clip trims the
                     // soft edge evenly instead of leaving a sliver at top and bottom.
-                    modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle(); scaleX = 1.02f; scaleY = 1.02f },
+                    modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle(); val sc = if (trayStyle) 1.03f else 1.02f; scaleX = sc; scaleY = sc },
                 )
+                if (trayStyle && official) {
+                    // The scan's printed hub, seen through a lighter frost (editor: blur .6 px).
+                    val hub = androidx.compose.foundation.shape.GenericShape { sz, _ ->
+                        addOval(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(sz.width / 2f, sz.height / 2f), sz.minDimension * 0.13f))
+                    }
+                    Box(Modifier.fillMaxSize().clip(hub)) {
+                        coil.compose.AsyncImage(
+                            model = discUrl, contentDescription = null, contentScale = ContentScale.Fit,
+                            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0.6f) }),
+                            modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = angle(); scaleX = 1.03f; scaleY = 1.03f }
+                                .blur(size * 0.006f, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded),
+                        )
+                    }
+                }
             }
         }
         // Fixed light (the disc turns under it): a soft diagonal sheen, two faint streaks and the
@@ -155,17 +169,18 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
                 )
             }
         }
-        if (!official) {
+        if (!official || trayStyle) {
             Canvas(Modifier.fillMaxSize()) {
                 val c = center
                 val d = this.size.minDimension
                 if (trayStyle) {
                     // Clear-plastic hub (the art shows matte through it), a thin stacking ring, the dark hole and a
                     // matte spindle — as in the editor.
-                    val hr = d * 0.15f
-                    drawCircle(Brush.radialGradient(0f to Color.Transparent, 0.30f to Color.Transparent, 0.31f to Color(0xFFD2DEF0).copy(alpha = 0.30f),
-                        0.62f to Color(0xFFD2DEF0).copy(alpha = 0.26f), 0.63f to Color.White.copy(alpha = 0.28f), 0.65f to Color.White.copy(alpha = 0.28f),
-                        0.66f to Color(0xFFD2DEF0).copy(alpha = 0.20f), 0.96f to Color(0xFFD2DEF0).copy(alpha = 0.16f), 0.97f to Color.Black.copy(alpha = 0.35f), 1f to Color.Black.copy(alpha = 0.35f),
+                    // Over the official scan the hub is lighter, so its own printed centre still shows (editor v87).
+                    val hr = d * (if (official) 0.13f else 0.15f); val f = if (official) 0.6f else 1f
+                    drawCircle(Brush.radialGradient(0f to Color.Transparent, 0.30f to Color.Transparent, 0.31f to Color(0xFFD2DEF0).copy(alpha = 0.30f * f),
+                        0.62f to Color(0xFFD2DEF0).copy(alpha = 0.26f * f), 0.63f to Color.White.copy(alpha = 0.28f * (if (official) 0.8f else 1f)), 0.65f to Color.White.copy(alpha = 0.28f * (if (official) 0.8f else 1f)),
+                        0.66f to Color(0xFFD2DEF0).copy(alpha = 0.20f * f), 0.96f to Color(0xFFD2DEF0).copy(alpha = 0.16f * f), 0.97f to Color.Black.copy(alpha = 0.30f), 1f to Color.Black.copy(alpha = 0.30f),
                         center = c, radius = hr), hr, c)
                     val h = d * 0.052f
                     drawCircle(Brush.radialGradient(0f to Color(0xFF1A202B), 0.38f to Color(0xFF1A202B), 0.40f to Color(0xFF0B0F16), 0.62f to Color(0xFF0B0F16),
