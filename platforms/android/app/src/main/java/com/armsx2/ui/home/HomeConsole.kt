@@ -195,8 +195,11 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
             drawRect(Brush.horizontalGradient(0f to Color(0xFF1E5AFF).copy(alpha = 0.25f), 0.1f to Color(0xFF286EFF).copy(alpha = 0.85f), 0.5f to Color(0xFF3C8CFF), 0.9f to Color(0xFF286EFF).copy(alpha = 0.85f), 1f to Color(0xFF1E5AFF).copy(alpha = 0.25f)),
                 Offset(0f, cy - h / 2f), Size(w, h))
             drawRect(Brush.horizontalGradient(0f to Color(0xFF2878FF).copy(alpha = 0.35f), 1f to Color(0xFF2878FF).copy(alpha = 0.35f)), Offset(0f, cy - h * 2f), Size(w, h * 4f), alpha = 0.5f)
-            drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = tail, endX = head), Offset.Zero, Size(w, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-            drawRect(Color.Black, Offset(head, 0f), Size((w - head).coerceAtLeast(0f), size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+            // Soft head (no hard tip), and the whole trail fades away while it drains off the end (owner, editor v67).
+            val drain = if (v <= 0.66f) 1f else (1f - (v - 0.66f) / 0.34f).coerceIn(0f, 1f)
+            val soft = 0.06f * w
+            drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.86f to Color.Black.copy(alpha = drain), 1f to Color.Transparent, startX = tail, endX = head + soft),
+                Offset.Zero, Size(w, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             if (glow > 0.01f) {
                 val c = Offset(x, cy)
                 // Halo and reflection.
@@ -416,6 +419,16 @@ private fun MemoryBay(k: Float) {
     val context = LocalContext.current
     val present by produceState(listOf(false, false)) {
         value = withContext(Dispatchers.IO) {
+            // Owner's request (15/12): memory card 2 switched off in Sistema, once. The card file is kept; it can be
+            // switched back on in Sistema › Memory cards.
+            runCatching {
+                val prefs = context.getSharedPreferences("ARMSX2", android.content.Context.MODE_PRIVATE)
+                if (!prefs.getBoolean("nexus.mc2OffOnce", false)) {
+                    val g = com.armsx2.config.ConfigStore.loadGlobal()
+                    if (g.system.memoryCardSlot2Enabled) com.armsx2.config.ConfigStore.saveGlobal(g.copy(system = g.system.copy(memoryCardSlot2Enabled = false)))
+                    prefs.edit().putBoolean("nexus.mc2OffOnce", true).apply()
+                }
+            }
             runCatching {
                 val dir = com.armsx2.MemoryCardBackup.cardsDir(context)
                 val files = dir.listFiles().orEmpty()
@@ -480,18 +493,28 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
                     // Label recess with PS2 · MEMORY CARD.
                     val lab = Path().apply { moveTo(12.6f * u, 8f * u); lineTo(45.6f * u, 8f * u); lineTo(46.6f * u, 22f * u); lineTo(11.8f * u, 22f * u); close() }
                     drawPath(lab, Color(0xFF0B0C0F)); drawPath(lab, Color.White.copy(alpha = 0.08f), style = Stroke(0.4f * u))
-                    val t1 = tm.measure("PS2", TextStyle(fontSize = (6.6f * u / density).sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, color = Color(0xFFEAF2FF).copy(alpha = 0.86f), fontFamily = com.armsx2.ui.theme.NexusInter))
+                    val t1 = tm.measure("PS2", TextStyle(fontSize = (5.2f * u / density).sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, color = Color(0xFFD6DEEC).copy(alpha = 0.72f), fontFamily = com.armsx2.ui.theme.NexusInter))
                     drawText(t1, topLeft = Offset(29.2f * u - t1.size.width / 2f, 17.2f * u - t1.size.height * 0.78f))
-                    val t2 = tm.measure("MEMORY CARD", TextStyle(fontSize = (2.2f * u / density).sp, fontWeight = FontWeight.Bold, letterSpacing = (0.25f * u / density).sp, color = Color(0xFFEAF2FF).copy(alpha = 0.5f), fontFamily = com.armsx2.ui.theme.NexusInter))
+                    val t2 = tm.measure("MEMORY CARD", TextStyle(fontSize = (1.8f * u / density).sp, fontWeight = FontWeight.Bold, letterSpacing = (0.25f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.38f), fontFamily = com.armsx2.ui.theme.NexusInter))
                     drawText(t2, topLeft = Offset(29f * u - t2.size.width / 2f, 20.6f * u - t2.size.height * 0.8f))
-                    // Worn print (owner, editor v66): seeded specks of the label colour eat into the letters.
+                    // Print worn by time (owner, editor v68): uneven patches rubbed off (bigger, irregular), fine specks, and
+                    // a few thin scratches across the label — all in the label's colour, seeded so it never changes.
                     run {
+                        val ink = Color(0xFF0B0C0F)
                         var sd = 4242L
                         fun rnd(): Float { sd = sd * 16807L % 2147483647L; return sd / 2147483647f }
-                        repeat(140) {
-                            val px = 18f + rnd() * 22f; val py = 10.5f + rnd() * 11f; val pr = (0.18f + rnd() * 0.45f) * u
-                            drawCircle(Color(0xFF0B0C0F).copy(alpha = 0.55f + rnd() * 0.45f), pr, p(px, py))
+                        repeat(26) {
+                            val px = 18f + rnd() * 22f; val py = 10.5f + rnd() * 11f
+                            withTransform({ rotate(rnd() * 180f, p(px, py)); scale(1f, 0.35f + rnd() * 0.5f, pivot = p(px, py)) }) {
+                                drawCircle(ink.copy(alpha = 0.45f + rnd() * 0.45f), (0.5f + rnd() * 1.3f) * u, p(px, py))
+                            }
                         }
+                        repeat(90) {
+                            drawCircle(ink.copy(alpha = 0.5f + rnd() * 0.5f), (0.12f + rnd() * 0.3f) * u, p(18f + rnd() * 22f, 10.5f + rnd() * 11f))
+                        }
+                        drawLine(ink.copy(alpha = 0.85f), p(14f, 12.6f), p(31f, 11.2f), 0.35f * u)
+                        drawLine(ink.copy(alpha = 0.85f), p(24f, 18.8f), p(44f, 17.4f), 0.35f * u)
+                        drawLine(ink.copy(alpha = 0.85f), p(16f, 20.2f), p(22f, 19.9f), 0.35f * u)
                     }
                     // Grip ridges.
                     for (r in 0..5) {
