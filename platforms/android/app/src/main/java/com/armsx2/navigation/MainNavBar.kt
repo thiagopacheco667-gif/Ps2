@@ -202,21 +202,26 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
             launch { trail.animateTo(t, tween(400, easing = ease)) }
         }
     }
-    val shape = RoundedCornerShape(24.dp)
+    // Part of the console (owner, editor v36): the bar is the shell's lower edge, not a floating dock — full width,
+    // a lit seam on top, an inner shadow under it, names printed in caps.
+    val shape = androidx.compose.ui.graphics.RectangleShape
     Box(
         modifier
             .fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color(0xFF0E1830), Color(0xFF08101F))))
+            .drawBehind {
+                drawLine(Color(0xFF1E2D52), Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
+                drawLine(Color(0xFFAAC8FF).copy(alpha = 0.10f), Offset(0f, 1.dp.toPx()), Offset(size.width, 1.dp.toPx()), 1.dp.toPx())
+                drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent), startY = 2.dp.toPx(), endY = 10.dp.toPx()))
+            }
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-            .padding(horizontal = if (compact) 72.dp else 16.dp, vertical = if (compact) 4.dp else 10.dp),
+            .padding(horizontal = if (compact) 72.dp else 8.dp, vertical = if (compact) 2.dp else 4.dp),
     ) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(if (compact) 52.dp else 66.dp)
-                .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                .height(if (compact) 52.dp else 64.dp)
                 .clip(shape)
-                .background(Brush.verticalGradient(listOf(Color(0xDB12203E), Color(0xEB0A142A))))
-                .border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.14f), shape)
                 .drawWithContent {
                     drawContent()
                     // The indicator on the top edge, centred on the tab(s) it spans.
@@ -226,7 +231,7 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
                     val half = 11.dp.toPx()
                     val a = centre(minOf(lead.value, trail.value)) - half
                     val b = centre(maxOf(lead.value, trail.value)) + half
-                    drawRoundRect(Color(0xFF8CC0FF), Offset(a, 0f), androidx.compose.ui.geometry.Size(b - a, 3.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(1.5f.dp.toPx()))
+                    drawRoundRect(Color(0xFF8CC0FF), Offset(a, 2.dp.toPx()), androidx.compose.ui.geometry.Size(b - a, 3.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(1.5f.dp.toPx()))
                 }
                 .padding(horizontal = 6.dp),
         ) {
@@ -276,9 +281,11 @@ private fun DockItem(spec: TabSpec, selected: Boolean, compact: Boolean, modifie
         run {
             Spacer(Modifier.height(if (compact) 2.dp else 5.dp))
             Text(
-                str(spec.labelKey),
+                str(spec.labelKey).uppercase(),
                 color = label,
-                fontSize = 12.sp,
+                fontSize = 9.5.sp,
+                letterSpacing = 1.5.sp,
+                style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, -1f), 0f)),
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
