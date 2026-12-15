@@ -8,6 +8,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -175,71 +180,135 @@ private class BarFx {
 private fun bez(t: Float, a: Float, b: Float, c: Float): Float { val u = 1 - t; return u * u * a + 2 * u * t * b + t * t * c }
 
 /**
- * Portrait: the dock (owner's prompt + editor v24 approval, 13/12, after a reference video): a floating rounded
- * bar of night-blue glass with a thin border and a soft shadow, the same four tabs. Idle icons are thin strokes;
- * the chosen one fills with blue from the bottom up (260 ms) and grows 8 %, its name turns light. A short blue
- * line on the bar's top edge follows the chosen tab: its leading end goes first (240 ms) and the trailing end
- * catches up (400 ms), so it stretches and settles without ever disappearing. Only the drawing changes; the
- * navigation is the same. Animator duration scale 0 (reduce motion) → it simply switches.
+ * Portrait: the "gota" bar (owner, editor v66, after his second reference video, reproduced frame by frame).
+ * A frosted graphite capsule whose top edge dips into a notch under the chosen tab, where a small blue bubble sits
+ * holding the icon. Changing tab: (A, 0–20 %) the bubble lifts off empty while the notch closes and the old icon
+ * comes back into the bar; (B, 20–62 %) it flies across in a low arc; (C, 62–100 %) it comes down, the notch
+ * opens under it as it lands (it sinks a hair and settles) and the new icon leaves the bar and lights up inside it.
+ * Only drawing changes per frame; the navigation is the same. Reduce motion → it simply switches.
  */
 @Composable
 fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Boolean = false) {
     RegisterTabCycle(current)
     val context = LocalContext.current
     val idx = Tabs.indexOfFirst { it.tab == current }.coerceAtLeast(0)
-    // The indicator's two ends, as tab positions (0..n-1).
-    val lead = remember { Animatable(idx.toFloat()) }
-    val trail = remember { Animatable(idx.toFloat()) }
+    val prog = remember { Animatable(1f) }
+    var from by remember { mutableIntStateOf(idx) }
+    var to by remember { mutableIntStateOf(idx) }
     LaunchedEffect(idx) {
+        if (idx == to) return@LaunchedEffect
         val still = runCatching {
             android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         }.getOrDefault(false)
-        val t = idx.toFloat()
-        if (still) { lead.snapTo(t); trail.snapTo(t); return@LaunchedEffect }
-        val ease = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
-        coroutineScope {
-            launch { lead.animateTo(t, tween(240, easing = ease)) }
-            launch { trail.animateTo(t, tween(400, easing = ease)) }
-        }
+        from = to; to = idx
+        if (still) { prog.snapTo(1f); return@LaunchedEffect }
+        prog.snapTo(0f)
+        prog.animateTo(1f, tween(620 + 60 * kotlin.math.abs(to - from), easing = LinearEasing))
     }
-    // Part of the console (owner, editor v36): the bar is the shell's lower edge, not a floating dock — full width,
-    // a lit seam on top, an inner shadow under it, names printed in caps.
-    val shape = androidx.compose.ui.graphics.RectangleShape
-    Box(
+    val barH = 74.dp
+    androidx.compose.foundation.layout.BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0E1830), Color(0xFF08101F))))
-            .drawBehind {
-                drawLine(Color(0xFF1E2D52), Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
-                drawLine(Color(0xFFAAC8FF).copy(alpha = 0.10f), Offset(0f, 1.dp.toPx()), Offset(size.width, 1.dp.toPx()), 1.dp.toPx())
-                drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Transparent), startY = 2.dp.toPx(), endY = 10.dp.toPx()))
-            }
             .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-            .padding(horizontal = if (compact) 72.dp else 8.dp, vertical = if (compact) 2.dp else 4.dp),
+            .padding(start = if (compact) 72.dp else 16.dp, end = if (compact) 72.dp else 16.dp, bottom = if (compact) 4.dp else 12.dp)
+            .height(barH),
     ) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(if (compact) 52.dp else 64.dp)
-                .clip(shape)
-                .drawWithContent {
-                    drawContent()
-                    // The indicator on the top edge, centred on the tab(s) it spans.
-                    val pad = 6.dp.toPx()
-                    val cw = (size.width - 2 * pad) / Tabs.size
-                    fun centre(p: Float) = pad + (p + 0.5f) * cw
-                    val half = 11.dp.toPx()
-                    val a = centre(minOf(lead.value, trail.value)) - half
-                    val b = centre(maxOf(lead.value, trail.value)) + half
-                    drawRoundRect(Color(0xFF8CC0FF), Offset(a, 2.dp.toPx()), androidx.compose.ui.geometry.Size(b - a, 3.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(1.5f.dp.toPx()))
-                }
-                .padding(horizontal = 6.dp),
-        ) {
-            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                Tabs.forEach { spec ->
-                    DockItem(spec, selected = spec.tab == current, compact = compact, modifier = Modifier.weight(1f).fillMaxHeight())
+        // Per-frame state, computed in the draw phase from [prog] (no recomposition while it runs).
+        fun eio(t: Float) = if (t < 0.5f) 2f * t * t else 1f - (-2f * t + 2f).let { it * it } / 2f
+        fun eo(t: Float) = 1f - (1f - t).let { it * it * it }
+        class F(val bx: Float, val by: Float, val nx: Float, val d: Float, val sc: Float, val iconA: Float, val fromA: Float, val toA: Float)
+        fun frame(t: Float, x0: Float, x1: Float, seat: Float, high: Float): F {
+            if (from == to || t >= 1f) return F(x1, seat, x1, 1f, 1f, 1f, 1f, 0f)
+            return when {
+                t < 0.2f -> { val u = eo(t / 0.2f); F(x0, seat + (high - seat) * u, x0, 1f - u, 1f - 0.06f * u, 1f - (u * 2f).coerceAtMost(1f), u, 1f) }
+                t < 0.62f -> { val u = eio((t - 0.2f) / 0.42f); F(x0 + (x1 - x0) * u, high - 4f * kotlin.math.sin(Math.PI.toFloat() * u), x1, 0f, 0.94f, 0f, 1f, 1f) }
+                else -> {
+                    val u = (t - 0.62f) / 0.38f
+                    val fall = (u / 0.6f).coerceAtMost(1f).let { it * it }
+                    var by = high + (seat + 3f - high) * fall
+                    if (u > 0.6f) by = seat + 3f - 3f * eo((u - 0.6f) / 0.4f)
+                    val d = eo(((u - 0.35f) / 0.5f).coerceIn(0f, 1f))
+                    F(x1, by, x1, d, 0.94f + 0.06f * eo(u), if (u > 0.55f) eo(((u - 0.55f) / 0.35f).coerceAtMost(1f)) else 0f, 1f, (1f - u * 2.2f).coerceAtLeast(0f))
                 }
             }
+        }
+        val density = LocalDensity.current
+        val slot = { w: Float, i: Int -> val pad = with(density) { 10.dp.toPx() }; pad + (w - 2 * pad) / Tabs.size * (i + 0.5f) }
+        // The capsule with its notch.
+        Canvas(Modifier.fillMaxSize()) {
+            val u = density.density
+            val W = size.width; val H = size.height
+            val f = frame(prog.value, slot(W, from), slot(W, to), 7f * u, -17f * u)
+            val top = 14f * u; val R = (H - top) / 2f; val dip = 23f * u * f.d; val w = 29f * u; val x = f.nx
+            val a = maxOf(R + 2f * u, x - w - 10f * u); val b = minOf(W - R - 2f * u, x + w + 10f * u)
+            val path = Path().apply {
+                moveTo(R, top); lineTo(a, top)
+                cubicTo(x - w + 2f * u, top, x - w + 4f * u, top + dip, x, top + dip)
+                cubicTo(x + w - 4f * u, top + dip, x + w - 2f * u, top, b, top)
+                lineTo(W - R, top)
+                arcTo(androidx.compose.ui.geometry.Rect(W - 2f * R, top, W, H), -90f, 180f, false)
+                lineTo(R, H)
+                arcTo(androidx.compose.ui.geometry.Rect(0f, top, 2f * R, H), 90f, 180f, false)
+                close()
+            }
+            // Soft floating shadow, then frosted graphite glass with a thin bluish edge.
+            drawIntoCanvas { c ->
+                val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    color = android.graphics.Color.argb(1, 0, 0, 0)
+                    setShadowLayer(16f * u, 0f, 10f * u, android.graphics.Color.argb(128, 0, 0, 0))
+                }
+                c.nativeCanvas.drawPath(path.asAndroidPath(), p)
+            }
+            drawPath(path, Brush.verticalGradient(listOf(Color(0xC71E2C4A), Color(0xE00C1428)), startY = top, endY = H))
+            drawPath(path, Color(0xFF8CC0FF).copy(alpha = 0.22f), style = androidx.compose.ui.graphics.drawscope.Stroke(1f * u))
+        }
+        // The icons in the bar.
+        Row(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
+            Tabs.forEachIndexed { i, spec ->
+                val press = remember { MutableInteractionSource() }
+                Box(
+                    Modifier.weight(1f).height(42.dp)
+                        .selectable(selected = spec.tab == current, role = Role.Tab, interactionSource = press, indication = null,
+                            onClick = { if (spec.tab != current) UiNavigator.selectTab(spec.tab) })
+                        .padFocusRing(RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painterResource(spec.thin), contentDescription = str(spec.labelKey), tint = Color(0xFF7F8FB0),
+                        modifier = Modifier.size(23.dp).graphicsLayer {
+                            alpha = when {
+                                from == to || prog.value >= 1f -> if (i == to) 0f else 1f
+                                else -> { val fr = frame(prog.value, 0f, 0f, 0f, 0f); when (i) { from -> fr.fromA; to -> fr.toA; else -> 1f } }
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        // The bubble, holding the chosen icon; moved in the draw phase only.
+        val wPx = constraints.maxWidth.toFloat()
+        Box(
+            Modifier.align(Alignment.TopStart).size(37.dp)
+                .graphicsLayer {
+                    val u = density.density
+                    val fr = frame(prog.value, slot(wPx, from), slot(wPx, to), 7f * u, -17f * u)
+                    translationX = fr.bx - 18.5f * u
+                    translationY = fr.by
+                    scaleX = fr.sc; scaleY = fr.sc
+                }
+                .shadow(6.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color(0xFF9DBDE8), Color(0xFF6F98D0), Color(0xFF4A6FA8)), center = Offset(0.4f * 37f * density.density, 0.3f * 37f * density.density), radius = 37f * density.density * 0.75f))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.Transparent)), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painterResource(Tabs[to].thin), contentDescription = null, tint = Color(0xFF06122C),
+                modifier = Modifier.size(18.dp).graphicsLayer {
+                    val fr = frame(prog.value, 0f, 0f, 0f, 0f)
+                    alpha = fr.iconA
+                },
+            )
         }
     }
 }
