@@ -39,3 +39,18 @@ App Android de emulação de PS2 ("Nexus2"), fork do ARMSX2 (derivado do PCSX2, 
 
 ## Pendências
 - Abas "Atividade" e "Conquistas" na barra inferior; monitor de desempenho com driver/resolução; título da biblioteca cortado ("Bi…"); ordenar por tempo jogado; patches de 60 FPS por jogo; teste de ligar framebuffer fetch na G720.
+
+## Validação (não há Android SDK local)
+- Compilar de verdade só no CI. Antes de push, checar localmente o escopo alterado (barato, sem SDK):
+  - i18n: `python3 -c "import json;json.load(open('platforms/android/app/src/main/assets/i18n/pt-BR.json'))" && echo ok` e conferir a chave nova nos dois arquivos com `grep -c`.
+  - Modais proibidos: `git diff origin/main -U0 | grep -nE "AlertDialog|DropdownMenu|ModalBottomSheet" || echo ok`.
+  - Imports/símbolos novos: `grep -n` do símbolo usado contra os `import` do arquivo (erro mais comum no CI: "Unresolved reference").
+  - Revisar o diff inteiro (`git diff --stat` + trechos) antes do commit. Push nunca é teste de compilação "para ver se passa".
+- Falha no CI: só as linhas de erro — `gh api repos/thiagopacheco667-gif/Ps2/actions/jobs/<id>/logs | grep -E " e: |What went wrong" -A2 | head -30`. `gh run view` não funciona aqui (só `gh api` REST). Erro de download (foojay) = `rerun-failed-jobs`, não é código.
+
+## Execução econômica
+- Localizar com Grep/Glob, ler só os trechos necessários, não reler arquivo inalterado.
+- Tarefa com 3+ arquivos ou lógica crítica: plano curto (3–6 itens) antes de editar.
+- Investigação ampla ou saída longa → subagente, trazer só o diagnóstico.
+- Respostas diretas, sem repetir código visível; manter riscos e trade-offs. Não dizer "pronto" sem o check do CI verde.
+- Checklist detalhado: skill `lean-execution`.
