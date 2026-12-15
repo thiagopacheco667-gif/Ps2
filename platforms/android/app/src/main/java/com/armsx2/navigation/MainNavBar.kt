@@ -217,18 +217,21 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
         fun eio(t: Float) = if (t < 0.5f) 2f * t * t else 1f - (-2f * t + 2f).let { it * it } / 2f
         fun eo(t: Float) = 1f - (1f - t).let { it * it * it }
         class F(val bx: Float, val by: Float, val nx: Float, val d: Float, val sc: Float, val iconA: Float, val fromA: Float, val toA: Float)
+        // Smaller bubble (owner, editor v94): 32 dp at rest, a 24 dp point of light in flight; on landing it grows to
+        // 35 and settles back to 32 — the pulse confirms the tap. The bubble box is 35 dp; scale never goes above 1.
+        val rest = 32f / 35f; val flight = 24f / 35f
         fun frame(t: Float, x0: Float, x1: Float, seat: Float, high: Float): F {
-            if (from == to || t >= 1f) return F(x1, seat, x1, 1f, 1f, 1f, 1f, 0f)
+            if (from == to || t >= 1f) return F(x1, seat, x1, 1f, rest, 1f, 1f, 0f)
             return when {
-                t < 0.2f -> { val u = eo(t / 0.2f); F(x0, seat + (high - seat) * u, x0, 1f - u, 1f - 0.06f * u, 1f - (u * 2f).coerceAtMost(1f), u, 1f) }
-                t < 0.62f -> { val u = eio((t - 0.2f) / 0.42f); F(x0 + (x1 - x0) * u, high - 4f * kotlin.math.sin(Math.PI.toFloat() * u), x1, 0f, 0.94f, 0f, 1f, 1f) }
+                t < 0.2f -> { val u = eo(t / 0.2f); F(x0, seat + (high - seat) * u, x0, 1f - u, rest - (rest - flight) * u, 1f - (u * 2f).coerceAtMost(1f), u, 1f) }
+                t < 0.62f -> { val u = eio((t - 0.2f) / 0.42f); F(x0 + (x1 - x0) * u, high - 4f * kotlin.math.sin(Math.PI.toFloat() * u), x1, 0f, flight, 0f, 1f, 1f) }
                 else -> {
                     val u = (t - 0.62f) / 0.38f
                     val fall = (u / 0.6f).coerceAtMost(1f).let { it * it }
                     var by = high + (seat + 3f - high) * fall
                     if (u > 0.6f) by = seat + 3f - 3f * eo((u - 0.6f) / 0.4f)
                     val d = eo(((u - 0.35f) / 0.5f).coerceIn(0f, 1f))
-                    F(x1, by, x1, d, 0.94f + 0.06f * eo(u), if (u > 0.55f) eo(((u - 0.55f) / 0.35f).coerceAtMost(1f)) else 0f, 1f, (1f - u * 2.2f).coerceAtLeast(0f))
+                    F(x1, by, x1, d, if (u < 0.55f) flight + (1f - flight) * eo(u / 0.55f) else 1f - (1f - rest) * eio((u - 0.55f) / 0.45f), if (u > 0.55f) eo(((u - 0.55f) / 0.35f).coerceAtMost(1f)) else 0f, 1f, (1f - u * 2.2f).coerceAtLeast(0f))
                 }
             }
         }
@@ -238,8 +241,8 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
         Canvas(Modifier.fillMaxSize()) {
             val u = density.density
             val W = size.width; val H = size.height
-            val f = frame(prog.value, slot(W, from), slot(W, to), 7f * u, -17f * u)
-            val top = 14f * u; val R = (H - top) / 2f; val dip = 23f * u * f.d; val w = 29f * u; val x = f.nx
+            val f = frame(prog.value, slot(W, from), slot(W, to), 10f * u, -17f * u)
+            val top = 14f * u; val R = (H - top) / 2f; val dip = 20f * u * f.d; val w = 29f * u; val x = f.nx
             val a = maxOf(R + 2f * u, x - w - 10f * u); val b = minOf(W - R - 2f * u, x + w + 10f * u)
             val path = Path().apply {
                 moveTo(R, top); lineTo(a, top)
@@ -288,11 +291,11 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
         // The bubble, holding the chosen icon; moved in the draw phase only.
         val wPx = constraints.maxWidth.toFloat()
         Box(
-            Modifier.align(Alignment.TopStart).size(37.dp)
+            Modifier.align(Alignment.TopStart).size(35.dp)
                 .graphicsLayer {
                     val u = density.density
-                    val fr = frame(prog.value, slot(wPx, from), slot(wPx, to), 7f * u, -17f * u)
-                    translationX = fr.bx - 18.5f * u
+                    val fr = frame(prog.value, slot(wPx, from), slot(wPx, to), 10f * u, -17f * u)
+                    translationX = fr.bx - 17.5f * u
                     translationY = fr.by
                     scaleX = fr.sc; scaleY = fr.sc
                 }
@@ -305,7 +308,7 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
         ) {
             Icon(
                 painterResource(Tabs[to].thin), contentDescription = null, tint = Color(0xFF06122C),
-                modifier = Modifier.size(18.dp).graphicsLayer {
+                modifier = Modifier.size(19.dp).graphicsLayer {
                     val fr = frame(prog.value, 0f, 0f, 0f, 0f)
                     alpha = fr.iconA
                 },
