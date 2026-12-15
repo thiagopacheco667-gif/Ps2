@@ -11,9 +11,8 @@ pluginManagement {
         gradlePluginPortal()
     }
 }
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
-}
+// Nexus2: the foojay toolchain plugin was removed. No module asks for a Java toolchain (the CI installs JDK 17
+// itself), and its download from the plugin portal kept failing builds before they started.
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
