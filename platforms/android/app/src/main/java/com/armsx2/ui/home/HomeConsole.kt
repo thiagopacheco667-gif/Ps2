@@ -162,7 +162,7 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
     LaunchedEffect(Unit) { while (true) { delay(60_000); hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) } }
     val greet = str(when { hour < 5 -> "nexus.home.greet.dawn"; hour < 12 -> "nexus.home.greet.morning"; hour < 18 -> "nexus.home.greet.afternoon"; else -> "nexus.home.greet.evening" })
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "brandLine")
-    val ph = t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(3600, easing = androidx.compose.animation.core.LinearEasing)), label = "ph")
+    val ph = t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(3200, easing = androidx.compose.animation.core.LinearEasing)), label = "ph")
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(greet.uppercase(), fontSize = (11 * k).sp, letterSpacing = (3.7f * k).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF7FB3FF), maxLines = 1,
             fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(start = (3.7f * k).dp))
@@ -170,34 +170,48 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
             androidx.compose.ui.text.buildAnnotatedString {
                 append("NEXUS"); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF8CC0FF))); append("2"); pop()
             },
-            fontSize = (40 * k).sp, lineHeight = (44 * k).sp, letterSpacing = (12.8f * k).sp, fontWeight = FontWeight.Light, color = Ink, maxLines = 1, softWrap = false,
-            fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(start = (12.8f * k).dp, top = 8.dp * k),
+            fontSize = (36 * k).sp, lineHeight = (40 * k).sp, letterSpacing = (11.5f * k).sp, fontWeight = FontWeight.Light, color = Ink, maxLines = 1, softWrap = false,
+            fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(start = (11.5f * k).dp, top = 8.dp * k),
         )
-        Canvas(Modifier.padding(top = 12.dp * k).width(190.dp * k).height(8.dp * k).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
-            val y = size.height / 2f; val h = 2.dp.toPx() * k
-            val line = Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFF8CC0FF), Color.Transparent))
-            // The dim line that always stays.
-            drawRect(line, Offset(0f, y - h / 2f), Size(size.width, h), alpha = 0.38f)
-            // The bright line, revealed by a window: 0–45 % lights from right to left, 45–55 % holds, 55–100 % dims
-            // from right to left.
-            val v = ph.value
-            val (from, to) = when {
-                v < 0.45f -> (1f - v / 0.45f) to 1f
-                v < 0.55f -> 0f to 1f
-                else -> 0f to (1f - (v - 0.55f) / 0.45f)
-            }
-            if (to - from > 0.001f) {
-                val soft = 0.04f
-                val x0 = (from - soft) * size.width; val x1 = (to + soft) * size.width
-                // glow + core, clipped to the window
-                clipRect(left = x0.coerceAtLeast(0f), right = x1.coerceAtMost(size.width)) {
-                    drawRect(line, Offset(0f, y - h * 2f), Size(size.width, h * 4f), alpha = 0.25f)
-                    drawRect(line, Offset(0f, y - h / 2f), Size(size.width, h))
+        // The light (owner, editor v57, after his reference): a hot point crosses left → right, swelling in the middle
+        // with a soft halo and a faint reflection; the line exists only where the light has passed — a trail that
+        // fades behind it and drains off the end before the next pass.
+        Canvas(Modifier.padding(top = 4.dp * k).width(210.dp * k).height(30.dp * k).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
+            val w = size.width; val cy = 15.dp.toPx() * k; val v = ph.value
+            fun ease(x: Float) = if (x < 0.5f) 2f * x * x else 1f - (-2f * x + 2f).let { it * it } / 2f
+            val run = (v / 0.72f).coerceAtMost(1f)
+            val x = (0.02f + 0.96f * ease(run)) * w
+            val head = if (v <= 0.72f) x else (0.98f + (v - 0.72f) / 0.28f * 0.44f) * w
+            val glow = when { v < 0.36f -> 0.25f + 0.75f * v / 0.36f; v < 0.72f -> 1f - 0.8f * (v - 0.36f) / 0.36f; v < 0.8f -> 0.2f * (1f - (v - 0.72f) / 0.08f); else -> 0f }
+            val sc = when { v < 0.36f -> 0.5f + 0.9f * v / 0.36f; v < 0.72f -> 1.4f - 0.9f * (v - 0.36f) / 0.36f; else -> 0.45f }
+            // Trail: the line, lit from 43 % of the width behind the head up to the head.
+            val tail = head - 0.43f * w
+            val h = 1.4f.dp.toPx() * k
+            drawRect(Brush.horizontalGradient(0f to Color(0xFF1E5AFF).copy(alpha = 0.25f), 0.1f to Color(0xFF286EFF).copy(alpha = 0.85f), 0.5f to Color(0xFF3C8CFF), 0.9f to Color(0xFF286EFF).copy(alpha = 0.85f), 1f to Color(0xFF1E5AFF).copy(alpha = 0.25f)),
+                Offset(0f, cy - h / 2f), Size(w, h))
+            drawRect(Brush.horizontalGradient(0f to Color(0xFF2878FF).copy(alpha = 0.35f), 1f to Color(0xFF2878FF).copy(alpha = 0.35f)), Offset(0f, cy - h * 2f), Size(w, h * 4f), alpha = 0.5f)
+            drawRect(Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = tail, endX = head), Offset.Zero, Size(w, size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            drawRect(Color.Black, Offset(head, 0f), Size((w - head).coerceAtLeast(0f), size.height), blendMode = androidx.compose.ui.graphics.BlendMode.DstOut)
+            if (glow > 0.01f) {
+                val c = Offset(x, cy)
+                // Halo and reflection.
+                withTransform({ scale(1f, 20f / 60f, pivot = c) }) {
+                    val r = 60.dp.toPx() * k * (0.6f + 0.55f * (sc - 0.45f) / 0.95f)
+                    drawCircle(Brush.radialGradient(0f to Color(0xFF3C8CFF).copy(alpha = 0.55f * glow), 0.6f to Color(0xFF1450DC).copy(alpha = 0.18f * glow), 1f to Color.Transparent, center = c, radius = r), r, c)
+                }
+                withTransform({ scale(1f, 5f / 25f, pivot = Offset(x, cy + 8.dp.toPx() * k)) }) {
+                    val r = 25.dp.toPx() * k
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFF3278FF).copy(alpha = 0.35f * glow), Color.Transparent), center = Offset(x, cy + 8.dp.toPx() * k), radius = r), r, Offset(x, cy + 8.dp.toPx() * k))
+                }
+                // The hot point.
+                withTransform({ scale(sc, sc * 4f / 46f, pivot = c) }) {
+                    val r = 23.dp.toPx() * k
+                    drawCircle(Brush.radialGradient(0f to Color.White.copy(alpha = glow), 0.35f to Color(0xFFBFE0FF).copy(alpha = glow), 0.65f to Color(0xFF3C8CFF).copy(alpha = 0.6f * glow), 1f to Color.Transparent, center = c, radius = r), r, c)
                 }
             }
         }
-        Text(str("nexus.home.ready"), fontSize = (18 * k).sp, fontWeight = FontWeight.Light, color = Color(0xFFC9D7EE), maxLines = 1,
-            fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(top = 12.dp * k))
+        Text(str("nexus.home.ready"), fontSize = (17 * k).sp, fontWeight = FontWeight.Light, color = Color(0xFFC9D7EE), maxLines = 1,
+            fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(top = 4.dp * k))
     }
 }
 
@@ -273,8 +287,9 @@ internal fun ConsoleSlab(
                 Text(
                     (game?.displayTitle(forceEn) ?: str("nexus.home.library.count").replace("{n}", library.size.toString())).uppercase(),
                     // Silk-screened on the shell: caps, wide tracking, ink with a faint grain and a lip of shadow.
-                    fontSize = (17 * k).sp, lineHeight = (21 * k).sp, fontWeight = FontWeight.Bold, letterSpacing = (1.5f * k).sp,
-                    style = Printed.copy(brush = Brush.verticalGradient(listOf(Color(0xFFE6EEF9), Color(0xFFB9C7DC)))),
+                    // Printed in Saira (owner, editor v57): medium weight, moderate tracking, light grey ink, no glow.
+                    fontSize = (21 * k).sp, lineHeight = (24 * k).sp, fontWeight = FontWeight.SemiBold, letterSpacing = (1.2f * k).sp, color = Color(0xFFE3E9F3),
+                    style = Printed.copy(fontFamily = com.armsx2.ui.theme.NexusSaira, shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, -1f), 0f)),
                     maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp * k),
                 )
                 val meta by produceState("", game?.serial, library.size, PlayTime.revision.value) {
@@ -371,16 +386,15 @@ private fun DiscTray(game: GameInfo?, size: Dp) {
         Modifier.size(size).drawBehind {
             // A round cavity sunk into the shell: deep inner shadow, a brushed-metal rim, light on its lower lip.
             val r = this.size.minDimension / 2f
-            // Compact reader (owner, editor v46): thin rim, shallow cavity, a fine inner lip like an optical mechanism.
-            drawCircle(Brush.radialGradient(0.84f to Color(0xFF03060D), 0.86f to Color(0xFF0A1428), 0.90f to Color(0xFF1E2C4E), 0.92f to Color(0xFF2C3C62), 0.95f to Color(0xFF101A32), 1f to Color(0xFF08101F), radius = r), r)
-            drawCircle(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent), endY = this.size.height * 0.25f), r - 5.dp.toPx())
-            drawCircle(Color(0xFF7896D2).copy(alpha = 0.10f), r - 5.dp.toPx(), style = Stroke(1.dp.toPx()))
-            drawArc(Color(0xFFAAC8FF).copy(alpha = 0.12f), 20f, 140f, false, style = Stroke(1.dp.toPx()))
+            // A dark cavity, like the PS2 tray (owner, editor v57): no decorative ring; depth comes from the hole itself.
+            drawCircle(Brush.radialGradient(0.70f to Color(0xFF010205), 0.86f to Color(0xFF03060D), 1f to Color(0xFF060C18), radius = r), r)
+            drawCircle(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent), endY = this.size.height * 0.35f), r)
+            drawArc(Color(0xFFAAC8FF).copy(alpha = 0.10f), 20f, 140f, false, style = Stroke(1.dp.toPx()))
         },
         contentAlignment = Alignment.Center,
     ) {
         if (game != null) Box(Modifier.shadow(3.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)) {
-            com.armsx2.ui.nexus.NexusDisc(game, size - 12.dp, { angle.floatValue })
+            com.armsx2.ui.nexus.NexusDisc(game, size - 10.dp, { angle.floatValue })
         }
     }
 }

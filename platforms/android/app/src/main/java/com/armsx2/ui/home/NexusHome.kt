@@ -201,7 +201,7 @@ internal fun NexusHome(
                 Column(Modifier.fillMaxSize()) {
                     // The brand climbs into the header row (only the search is there now) and fills the old plaque's room.
                     Box(Modifier.fillMaxWidth().height(110.dp * k), contentAlignment = Alignment.TopCenter) {
-                        Box(Modifier.offset(y = (-30).dp * k).wrapContentHeight(Alignment.Top, unbounded = true).entrance(1, Enter.Down)) { BrandHero(k) }
+                        Box(Modifier.offset(y = (-14).dp * k).wrapContentHeight(Alignment.Top, unbounded = true).entrance(1, Enter.Down)) { BrandHero(k) }
                     }
                     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                         val itemW = 192.dp * k

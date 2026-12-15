@@ -20,6 +20,13 @@ val NexusInter = FontFamily(
     Font(R.font.inter_bold, FontWeight.Bold),
 )
 
+/** Saira (SIL OFL 1.1, res/font): the printed game names on the Home console (owner, editor v57 — the free face
+ *  closest to Eurostile). */
+val NexusSaira = FontFamily(
+    Font(R.font.saira_medium, FontWeight.Medium),
+    Font(R.font.saira_semibold, FontWeight.SemiBold),
+)
+
 val ArmsTypography = Typography(
     displayLarge = TextStyle(
         fontSize = 36.sp,
