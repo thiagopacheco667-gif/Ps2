@@ -163,8 +163,19 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
     var hour by remember { androidx.compose.runtime.mutableIntStateOf(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) } }
     val greet = str(when { hour < 5 -> "nexus.home.greet.dawn"; hour < 12 -> "nexus.home.greet.morning"; hour < 18 -> "nexus.home.greet.afternoon"; else -> "nexus.home.greet.evening" })
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "brandLine")
-    val ph = t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(3200, easing = androidx.compose.animation.core.LinearEasing)), label = "ph")
+    // The light plays once per valid entry into the Home (owner, 15/12: HomeEntry), not on every composition.
+    val entry = HomeEntry.count.intValue
+    val ph = remember { Animatable(1f) }
+    LaunchedEffect(entry) {
+        if (entry > HomeEntry.played) {
+            HomeEntry.played = entry
+            ph.snapTo(0f)
+            ph.animateTo(1f, tween(3200, easing = androidx.compose.animation.core.LinearEasing))
+        }
+    }
+    // After the entry the phrase keeps a slow wave of light (owner, editor v93): a pass, then a pause.
+    val waveT = androidx.compose.animation.core.rememberInfiniteTransition(label = "phraseWave")
+    val wave = waveT.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(5200, easing = androidx.compose.animation.core.LinearEasing)), label = "wave")
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(greet.uppercase(), fontSize = (11 * k).sp, letterSpacing = (3.7f * k).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF7FB3FF), maxLines = 1,
             fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(start = (3.7f * k).dp))
@@ -179,11 +190,11 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
         // with a soft halo and a faint reflection; the line exists only where the light has passed — a trail that
         // fades behind it and drains off the end before the next pass.
         // The drawing area is wider and taller than the line (owner, 15/12: the halo was being cut at the edges).
-        Box(Modifier.padding(top = 6.dp * k).width(210.dp * k).height(30.dp * k), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(210.dp * k).height(12.dp * k), contentAlignment = Alignment.Center) {
         Canvas(Modifier.requiredSize(390.dp * k, 70.dp * k).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
             val lx = 90.dp.toPx() * k
             val w = 210.dp.toPx() * k; val cy = 35.dp.toPx() * k; val v = ph.value
-            translate(left = lx) {
+            if (v < 1f) translate(left = lx) {
             // The end dissolves in place (owner, editor v88): the point slows down and goes out before the tip, the
             // line's far end fades over a long stretch, and the trail shrinks away without hitting an edge.
             fun ease(x: Float) = if (x < 0.5f) 2f * x * x else 1f - (-2f * x + 2f).let { it * it } / 2f
@@ -227,20 +238,21 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
             }
         }
         }
-        // "Pronto para jogar?" lit by the light (owner's choice, editor v86): a white band sweeps it in step with the point.
-        Text(str("nexus.home.ready"), fontSize = (17 * k).sp, fontWeight = FontWeight.Light, color = Color(0xFF9FB0CC), maxLines = 1,
-            fontFamily = com.armsx2.ui.theme.NexusInter,
-            modifier = Modifier.padding(top = 12.dp * k)
+        // "Pronto para jogar?" (owner, editor v93): a little dim until a wave of light lights its letters up white. On
+        // an entry the wave runs with the line's point; afterwards it keeps passing slowly, with a pause between passes.
+        Text(str("nexus.home.ready"), fontSize = (17 * k).sp, fontWeight = FontWeight.Light, color = Color(0xFF7E8FAD), maxLines = 1,
+            style = TextStyle(fontFamily = com.armsx2.ui.theme.NexusInter, shadow = Shadow(Color(0xFF8CC0FF).copy(alpha = 0.30f), Offset.Zero, 12f)),
+            modifier = Modifier.padding(top = 4.dp * k)
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
-                    val v = ph.value
                     fun ease(x: Float) = if (x < 0.5f) 2f * x * x else 1f - (-2f * x + 2f).let { it * it } / 2f
-                    val band = size.width * 0.6f
-                    val c = -band / 2f + (size.width + band) * 0.92f * ease((v / 0.74f).coerceAtMost(1f))
-                    val a = when { v < 0.06f -> v / 0.06f; v < 0.62f -> 1f; v < 0.82f -> 1f - (v - 0.62f) / 0.2f; else -> 0f }
-                    if (a > 0f) drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.5f to Color.White.copy(alpha = a), 1f to Color.Transparent, startX = c - band / 2f, endX = c + band / 2f),
-                        blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+                    val band = size.width * 0.8f
+                    val v = ph.value
+                    val p = if (v < 1f) 0.92f * ease((v / 0.74f).coerceAtMost(1f)) else ease((wave.value / 0.55f).coerceAtMost(1f))
+                    val c = -band / 2f + (size.width + band) * p
+                    drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.375f to Color(0xFFE9F1FF), 0.5f to Color.White, 0.625f to Color(0xFFE9F1FF), 1f to Color.Transparent,
+                        startX = c - band / 2f, endX = c + band / 2f), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
                 })
     }
 }
@@ -503,83 +515,62 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
                 // At rest about half of the card is out (the "PS2" just peeks from the slot's shadow); tapped, it slides
                 // out until "PS2" shows whole, its back still inside the slot (owner, editor v58).
                 val dy = (-12f + 12f * out.value) * u
-                // Contact shadow on the shell, outside the slot's clip (editor v84): two soft ellipses that follow the
-                // card and spread as it comes out.
+                // Revised card (owner, editor v91 — "still looks fake"): narrower and centred with room in the mouth, a
+                // slight taper, a thin front band, smoky plastic lit from the back, near-invisible edges, soft ridges
+                // fading at their ends, a label recess in the body colour, a tight contact shadow at the front.
                 run {
-                    val sy = dy; val ss = 0.92f + 0.18f * out.value; val sa = 0.85f + 0.15f * out.value
-                    val piv = Offset(30f * u, 47f * u + sy)
-                    withTransform({ scale(ss, ss, pivot = piv) }) {
-                        fun ell(cx: Float, cy: Float, rx: Float, ry: Float, a: Float) {
-                            val c = Offset(cx * u, cy * u + sy)
-                            withTransform({ scale(1f, ry / rx, pivot = c) }) {
-                                drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.55f * a * sa), Color.Transparent), center = c, radius = rx * u), rx * u, c)
-                            }
-                        }
-                        ell(30.5f, 48.2f, 23f, 2.6f, 1f); ell(31.5f, 49.4f, 25f, 3.6f, 0.45f)
+                    val ss = 0.96f + 0.14f * out.value
+                    val c = Offset(29.4f * u, 43.9f * u + dy)
+                    withTransform({ scale(ss, ss * 1.5f / 19.5f, pivot = c) }) {
+                        drawCircle(Brush.radialGradient(0.55f to Color.Black.copy(alpha = 0.45f), 1f to Color.Transparent, center = c, radius = 19.5f * u), 19.5f * u, c)
                     }
                 }
                 clipRect(top = 2.2f * u) { translate(top = dy) {
-                    // Right side in shade; the left side wall, dark to lit.
-                    drawPath(Path().apply { moveTo(52.6f * u, 40f * u); lineTo(48.4f * u, 3.6f * u); lineTo(49.8f * u, 3.6f * u); lineTo(54f * u, 40f * u); close() }, Color.Black.copy(alpha = 0.25f))
-                    drawPath(Path().apply { moveTo(9.6f * u, 3.6f * u); lineTo(6.2f * u, 36.4f * u); lineTo(5.2f * u, 37.2f * u); lineTo(8.8f * u, 3.6f * u); close() },
-                        Brush.horizontalGradient(listOf(Color(0xFF050608), Color(0xFF1A1C21)), startX = 5.2f * u, endX = 9.6f * u))
-                    // Front thickness band.
-                    drawPath(Path().apply { moveTo(6.2f * u, 40f * u); lineTo(52.6f * u, 40f * u); lineTo(52.6f * u, 45.2f * u); quadraticBezierTo(52.6f * u, 46.2f * u, 51.6f * u, 46.2f * u); lineTo(10f * u, 46.2f * u); lineTo(6.2f * u, 43.2f * u); close() },
-                        Brush.horizontalGradient(listOf(Color(0xFF16181D), Color(0xFF0A0B0E)), startX = 6.2f * u, endX = 52.6f * u))
-                    drawRect(Color.White.copy(alpha = 0.10f), p(6.2f, 40f), Size(46.4f * u, 1.2f * u))
-                    // Top face, chamfered at the front-left.
-                    val face = Path().apply { moveTo(9.6f * u, 3.6f * u); lineTo(48.4f * u, 3.6f * u); lineTo(52.6f * u, 40f * u); lineTo(10.4f * u, 40f * u); lineTo(6.2f * u, 36.4f * u); close() }
-                    drawPath(face, Brush.verticalGradient(0f to Color(0xFF15171B), 0.55f to Color(0xFF25282E), 1f to Color(0xFF2E3138), startY = 3.6f * u, endY = 40f * u))
-                    drawPath(face, Color.White.copy(alpha = 0.10f), style = Stroke(0.5f * u))
-                    // Plastic grain over the whole face (the editor's noise filter): fine dark specks, fixed pattern.
+                    drawPath(Path().apply { moveTo(48f * u, 40.5f * u); lineTo(47f * u, 3.6f * u); lineTo(48.2f * u, 3.6f * u); lineTo(49.2f * u, 40.5f * u); close() }, Color.Black.copy(alpha = 0.22f))
+                    drawPath(Path().apply { moveTo(11f * u, 3.6f * u); lineTo(10f * u, 37.6f * u); lineTo(9.2f * u, 38.2f * u); lineTo(10.2f * u, 3.6f * u); close() },
+                        Brush.horizontalGradient(listOf(Color(0xFF050608), Color(0xFF1A1C21)), startX = 9.2f * u, endX = 11f * u))
+                    drawPath(Path().apply { moveTo(10f * u, 40.5f * u); lineTo(48f * u, 40.5f * u); lineTo(48f * u, 42.4f * u); quadraticBezierTo(48f * u, 43f * u, 47.4f * u, 43f * u); lineTo(12.6f * u, 43f * u); lineTo(10f * u, 40.9f * u); close() },
+                        Brush.horizontalGradient(listOf(Color(0xFF17191E), Color(0xFF0E1013)), startX = 10f * u, endX = 48f * u))
+                    val face = Path().apply { moveTo(11f * u, 3.6f * u); lineTo(47f * u, 3.6f * u); lineTo(48f * u, 40.5f * u); lineTo(12.6f * u, 40.5f * u); lineTo(10f * u, 37.6f * u); close() }
+                    drawPath(face, Brush.verticalGradient(listOf(Color(0xFF2B2E35), Color(0xFF1D2025)), startY = 3.6f * u, endY = 40.5f * u))
                     clipPath(face) {
+                        // Smoky plastic: one soft diagonal sheen; grain barely there.
+                        drawRect(Brush.linearGradient(0.25f to Color.Transparent, 0.42f to Color.White.copy(alpha = 0.05f), 0.60f to Color.Transparent,
+                            start = p(10f, 3.6f), end = p(48f, 40.5f)))
                         var gs = 4271L
                         fun g(): Float { gs = gs * 16807L % 2147483647L; return gs / 2147483647f }
-                        repeat(900) { drawRect(Color.Black.copy(alpha = 0.10f + g() * 0.25f), p(6f + g() * 47f, 3.6f + g() * 36.4f), Size((0.25f + g() * 0.3f) * u, (0.25f + g() * 0.3f) * u)) }
+                        repeat(500) { drawRect(Color.Black.copy(alpha = 0.03f + g() * 0.03f), p(10f + g() * 38f, 3.6f + g() * 37f), Size((0.15f + g() * 0.15f) * u, (0.15f + g() * 0.15f) * u)) }
                     }
-                    // Label recess with PS2 · MEMORY CARD, its edges bevelled: dark top and left, a light lower lip.
-                    val lab = Path().apply { moveTo(12.6f * u, 8f * u); lineTo(45.6f * u, 8f * u); lineTo(46.6f * u, 22f * u); lineTo(11.8f * u, 22f * u); close() }
-                    drawPath(lab, Color(0xFF0B0C0F))
-                    drawLine(Color.Black.copy(alpha = 0.8f), p(12.6f, 8f), p(45.6f, 8f), 0.6f * u)
-                    drawLine(Color.White.copy(alpha = 0.12f), p(11.8f, 22f), p(46.6f, 22f), 0.4f * u)
-                    drawLine(Color.Black.copy(alpha = 0.5f), p(12.6f, 8f), p(11.8f, 22f), 0.4f * u)
-                    // A finer face (owner, 15/12): Saira, semibold, upright and lightly spaced.
-                    val t1 = tm.measure("PS2", TextStyle(fontSize = (5.6f * u / density).sp, fontWeight = FontWeight.SemiBold, letterSpacing = (0.5f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.82f), fontFamily = com.armsx2.ui.theme.NexusSaira))
-                    drawText(t1, topLeft = Offset(29.2f * u - t1.size.width / 2f, 17.2f * u - t1.size.height * 0.78f))
-                    val t2 = tm.measure("MEMORY CARD", TextStyle(fontSize = (1.8f * u / density).sp, fontWeight = FontWeight.Bold, letterSpacing = (0.25f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.38f), fontFamily = com.armsx2.ui.theme.NexusInter))
-                    drawText(t2, topLeft = Offset(29f * u - t2.size.width / 2f, 20.6f * u - t2.size.height * 0.8f))
-                    // Worn by time but still readable (owner, 15/12): the ink thins towards the edges of the label (where a
-                    // thumb rubs), a few small rubbed spots, fine specks and two faint scratches — never across a whole letter.
+                    drawPath(face, Color.White.copy(alpha = 0.06f), style = Stroke(0.4f * u))
+                    // Label recess in the body's colour, lightly bevelled.
+                    drawPath(Path().apply { moveTo(13.6f * u, 8f * u); lineTo(44.4f * u, 8f * u); lineTo(44.9f * u, 21f * u); lineTo(13.1f * u, 21f * u); close() }, Color(0xFF1A1D22))
+                    drawLine(Color.Black.copy(alpha = 0.55f), p(13.6f, 8f), p(44.4f, 8f), 0.4f * u)
+                    drawLine(Color.White.copy(alpha = 0.08f), p(13.1f, 21f), p(44.9f, 21f), 0.4f * u)
+                    drawLine(Color.Black.copy(alpha = 0.35f), p(13.6f, 8f), p(13.1f, 21f), 0.4f * u)
+                    val t1 = tm.measure("PS2", TextStyle(fontSize = (5.4f * u / density).sp, fontWeight = FontWeight.SemiBold, letterSpacing = (0.5f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.80f), fontFamily = com.armsx2.ui.theme.NexusSaira))
+                    drawText(t1, topLeft = Offset(29f * u - t1.size.width / 2f, 16.6f * u - t1.size.height * 0.78f))
+                    val t2 = tm.measure("MEMORY CARD", TextStyle(fontSize = (1.7f * u / density).sp, fontWeight = FontWeight.Bold, letterSpacing = (0.25f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.40f), fontFamily = com.armsx2.ui.theme.NexusInter))
+                    drawText(t2, topLeft = Offset(29f * u - t2.size.width / 2f, 19.7f * u - t2.size.height * 0.8f))
+                    // Light wear on "PS2" only (≤ 25 %), no scratches.
                     run {
-                        val ink = Color(0xFF0B0C0F)
+                        val ink = Color(0xFF1A1D22)
                         var sd = 9173L
                         fun rnd(): Float { sd = sd * 16807L % 2147483647L; return sd / 2147483647f }
-                        drawRect(Brush.horizontalGradient(0f to ink.copy(alpha = 0.55f), 0.18f to Color.Transparent, 0.82f to Color.Transparent, 1f to ink.copy(alpha = 0.55f), startX = 13f * u, endX = 45f * u), p(13f, 9f), Size(32f * u, 12.5f * u))
-                        repeat(9) {
-                            val px = 20f + rnd() * 18f; val py = 11.5f + rnd() * 8f
-                            withTransform({ rotate(rnd() * 180f, p(px, py)); scale(1f, 0.3f + rnd() * 0.3f, pivot = p(px, py)) }) {
-                                drawCircle(ink.copy(alpha = 0.35f + rnd() * 0.3f), (0.35f + rnd() * 0.6f) * u, p(px, py))
-                            }
-                        }
-                        repeat(55) { drawCircle(ink.copy(alpha = 0.35f + rnd() * 0.4f), (0.08f + rnd() * 0.18f) * u, p(18f + rnd() * 22f, 10.5f + rnd() * 11f)) }
-                        drawLine(ink.copy(alpha = 0.55f), p(15f, 12.8f), p(29f, 11.8f), 0.25f * u)
-                        drawLine(ink.copy(alpha = 0.5f), p(27f, 19.2f), p(43f, 18.2f), 0.25f * u)
-                        drawLine(ink.copy(alpha = 0.5f), p(16f, 20.2f), p(22f, 19.9f), 0.25f * u)
+                        repeat(30) { drawCircle(ink.copy(alpha = 0.15f + rnd() * 0.10f), (0.08f + rnd() * 0.15f) * u, p(22f + rnd() * 14f, 12f + rnd() * 5f)) }
                     }
-                    // Grip ridges.
+                    // Soft ridges that fade at their ends.
                     for (r in 0..5) {
-                        val y = 25.5f + r * 2.2f; val l = 13.2f - r * 0.13f; val rr = 45.4f + r * 0.13f
-                        drawLine(Color.White.copy(alpha = 0.17f - r * 0.012f), p(l, y), p(rr, y), 0.8f * u)
-                        drawLine(Color.Black.copy(alpha = 0.5f), p(l, y + 0.8f), p(rr, y + 0.8f), 0.5f * u)
+                        val y = 25.5f + r * 2.1f
+                        drawLine(Brush.horizontalGradient(0f to Color.Transparent, 0.15f to Color.White.copy(alpha = 0.08f), 0.85f to Color.White.copy(alpha = 0.08f), 1f to Color.Transparent, startX = 15.2f * u, endX = 42.8f * u),
+                            p(15.2f, y), p(42.8f, y), 0.6f * u)
+                        drawLine(Brush.horizontalGradient(0f to Color.Transparent, 0.15f to Color.Black.copy(alpha = 0.25f), 0.85f to Color.Black.copy(alpha = 0.25f), 1f to Color.Transparent, startX = 15.2f * u, endX = 42.8f * u),
+                            p(15.2f, y + 0.6f), p(42.8f, y + 0.6f), 0.5f * u)
                     }
-                    drawLine(Color.White.copy(alpha = 0.18f), p(6.2f, 36.4f), p(10.4f, 40f), 0.5f * u)
-                    // Lit left edge, faint right edge.
-                    drawLine(Color.White.copy(alpha = 0.20f), p(9.6f, 3.6f), p(6.2f, 36.4f), 0.5f * u)
-                    drawLine(Color.White.copy(alpha = 0.04f), p(48.4f, 3.6f), p(52.6f, 40f), 0.5f * u)
+                    drawLine(Color.White.copy(alpha = 0.08f), p(10f, 37.6f), p(12.6f, 40.5f), 0.4f * u)
+                    drawLine(Color.White.copy(alpha = 0.07f), p(11f, 3.6f), p(10f, 37.6f), 0.4f * u)
                 } }
-                // Inside the slot: the upper rim's shadow on the card, and the rim itself over its back edge.
-                drawPath(Path().apply { moveTo(9.6f * u, 3.6f * u); lineTo(48.4f * u, 3.6f * u); lineTo(49.5f * u, 11.4f * u); lineTo(9f * u, 11.4f * u); close() },
-                    Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.92f), 0.55f to Color.Black.copy(alpha = 0.55f), 1f to Color.Transparent, startY = 3.6f * u, endY = 11.4f * u))
+                // Inside the slot: the rim's shadow falls softly on the card (no hard bar), then the rim itself.
+                drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 1f to Color.Transparent, startY = 3.4f * u, endY = 9.6f * u), p(10.4f, 3.4f), Size(37.2f * u, 6.2f * u))
                 drawRoundRect(Color.Black, p(5.8f, 1.8f), Size(46.4f * u, 1.8f * u), CornerRadius(0.8f * u))
             }
         }

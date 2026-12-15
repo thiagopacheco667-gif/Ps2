@@ -6325,6 +6325,8 @@ open class MainActivityRuntime : ComponentActivity() {
         runCatching { com.armsx2.bugreport.BugReport.onActivityStarted() }
         runCatching { NativeApp.setAppBackgrounded(false) }
         com.armsx2.DiscordPresence.setForeground(true)
+        // A valid entry into the Home: the brand light plays once for it (HomeEntry).
+        runCatching { com.armsx2.ui.home.HomeEntry.onForeground() }
         // Keeps the core's microphone list current while microphones are plugged in and out (MicDevices).
         com.armsx2.input.MicDevices.watch(applicationContext)
     }

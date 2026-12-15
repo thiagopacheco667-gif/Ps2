@@ -73,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -954,86 +955,66 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
         val offset = floatArrayOf(0.05f, 0.27f, 0.57f)[pattern]
         val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "glass")
         val clock = tr.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(period, easing = androidx.compose.animation.core.LinearEasing)), label = "glint")
-        // Rebuilt from the editor's own layers (owner, 15/12: "no editor o vidro é muito mais bonito, natural e clean"),
-        // in editor px (e): a 2 px glass rim 1 px off the case with a 1 px hairline on its outer edge; the case's clear
-        // border lets the background show (only the art sits on black); its thickness as two offset plates at the
-        // bottom-right; a lit strip on the left edge; a soft top sheen and one faint diagonal on the art.
-        Box(
-            Modifier.fillMaxSize().drawWithContent {
-                drawContent()
-                val w = size.width; val h = size.height
-                val ex = e.toPx(); val rw = 2f * ex; val cr = androidx.compose.ui.geometry.CornerRadius(6f * ex)
-                val rs = androidx.compose.ui.geometry.Size(w - rw, h - rw); val ro = Offset(rw / 2f, rw / 2f)
-                val stroke = androidx.compose.ui.graphics.drawscope.Stroke(rw)
-                drawRoundRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.26f), 0.14f to Color(0xFFE1EEFF).copy(alpha = 0.07f), 0.5f to Color(0xFFC8DEFF).copy(alpha = 0.024f),
-                        0.85f to Color(0xFFBED4FA).copy(alpha = 0.04f), 1f to Color(0xFFD2E4FF).copy(alpha = 0.12f)),
-                    topLeft = ro, size = rs, cornerRadius = cr, style = stroke)
-                drawRoundRect(Color.White.copy(alpha = 0.11f), topLeft = Offset(ex / 2f, ex / 2f), size = androidx.compose.ui.geometry.Size(w - ex, h - ex), cornerRadius = cr,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(ex))
-                // The glint, only on the case in front: it lights up, crosses the rim and fades out (never cut off).
-                val v = (clock.value + offset) % 1f
-                if (glint && v in 0.58f..0.94f) {
-                    val q = (v - 0.58f) / 0.36f
-                    val p = if (q < 0.5f) 2f * q * q else 1f - (-2f * q + 2f).let { it * it } / 2f
-                    val env = when { q < 0.17f -> q / 0.17f; q > 0.83f -> (1f - q) / 0.17f; else -> 1f }
-                    val band = w * 0.12f
-                    // Same angles as the editor's CSS (115°, 65°, 180°): direction = (sin a, −cos a).
-                    val (c, dir) = when (pattern) {
-                        0 -> Offset(w * (1.3f - 1.6f * p), h * 0.5f) to Offset(0.906f, 0.423f)
-                        1 -> Offset(w * (-0.3f + 1.6f * p), h * 0.5f) to Offset(0.906f, -0.423f)
-                        else -> Offset(w * 0.5f, h * (1.25f - 1.5f * p)) to Offset(0f, 1f)
-                    }
-                    val a = floatArrayOf(0.28f, 0.24f, 0.22f)[pattern] * env
-                    drawRoundRect(Brush.linearGradient(0f to Color.Transparent, 0.5f to Color.White.copy(alpha = a), 1f to Color.Transparent,
-                            start = Offset(c.x - dir.x * band, c.y - dir.y * band), end = Offset(c.x + dir.x * band, c.y + dir.y * band)),
-                        topLeft = ro, size = rs, cornerRadius = cr, style = stroke)
-                }
-            }.padding(e * 3f),
-        ) {
+        // Glass integrated into the case (owner, editor v89–93): one block — no separate rim, no gap, no dark plates.
+        // The art sits inside; the narrow clear strips at the sides (3 and 5 editor px) are part of the same glass and
+        // show the blurred background behind; the sheen, the fine edges and the glint run over the whole block.
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val flat = remember(game.uri, com.armsx2.CustomCovers.version.value) {
+            runCatching { com.armsx2.CustomCovers.fileFor(ctx, game) }.getOrNull() ?: game.flatCoverUrl
+        }
+        var flatFailed by remember(flat) { mutableStateOf(flat == null) }
         Box(
             Modifier.fillMaxSize()
                 .drawBehind {
-                    // The box's thickness: two plates offset to the bottom-right (editor box-shadow 3/4 px, −1 px spread).
-                    val ex = e.toPx(); val cr = androidx.compose.ui.geometry.CornerRadius(3f * ex)
-                    drawRoundRect(Color(0xFF121317), Offset(5f * ex, 5f * ex), androidx.compose.ui.geometry.Size(size.width - 2f * ex, size.height - 2f * ex), cr)
-                    drawRoundRect(Color(0xFF040405), Offset(4f * ex, 4f * ex), androidx.compose.ui.geometry.Size(size.width - 2f * ex, size.height - 2f * ex), cr)
+                    val ex = e.toPx(); val w = size.width; val h = size.height; val cr = androidx.compose.ui.geometry.CornerRadius(6f * ex)
+                    // Clear side strips, tinted; brighter at the outer edge.
+                    clipPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, cr)) }) {
+                        drawRect(Brush.horizontalGradient(listOf(Color(0xFFE1EEFF).copy(alpha = 0.22f), Color(0xFFC8DEFF).copy(alpha = 0.08f)), startX = 0f, endX = 3f * ex),
+                            size = androidx.compose.ui.geometry.Size(3f * ex, h))
+                        drawRect(Brush.horizontalGradient(listOf(Color(0xFFC8DEFF).copy(alpha = 0.06f), Color(0xFFE1EEFF).copy(alpha = 0.20f)), startX = w - 5f * ex, endX = w),
+                            topLeft = Offset(w - 5f * ex, 0f), size = androidx.compose.ui.geometry.Size(5f * ex, h))
+                    }
                 }
                 .drawWithContent {
                     drawContent()
-                    // Lit strip on the left edge of the clear border.
-                    val ex = e.toPx()
-                    drawRoundRect(Brush.horizontalGradient(listOf(Color(0xFFDCEBFF).copy(alpha = 0.14f), Color.White.copy(alpha = 0.02f)), startX = ex, endX = 4f * ex),
-                        Offset(ex, 2f * ex), androidx.compose.ui.geometry.Size(3f * ex, size.height - 4f * ex), androidx.compose.ui.geometry.CornerRadius(3f * ex))
+                    val ex = e.toPx(); val w = size.width; val h = size.height; val cr = androidx.compose.ui.geometry.CornerRadius(6f * ex)
+                    val block = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, cr)) }
+                    clipPath(block) {
+                        // Sheen over glass and art alike: a soft top light and one faint diagonal (118°).
+                        drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.10f), 0.10f to Color.White.copy(alpha = 0.02f), 0.20f to Color.Transparent))
+                        drawRect(Brush.linearGradient(0.30f to Color.Transparent, 0.37f to Color.White.copy(alpha = 0.05f), 0.46f to Color.Transparent,
+                            start = Offset(0f, 0f), end = Offset(w * 0.88f, h * 0.47f)))
+                        // Fine edges of the glass block: a lit top lip, a faint line all round, a soft lower lip.
+                        drawRect(Color.White.copy(alpha = 0.28f), size = androidx.compose.ui.geometry.Size(w, ex))
+                        drawRect(Color.White.copy(alpha = 0.06f), Offset(0f, h - ex), androidx.compose.ui.geometry.Size(w, ex))
+                        // The glint, only on the case in front: it lights up, crosses the whole block and fades out.
+                        val v = (clock.value + offset) % 1f
+                        if (glint && v in 0.58f..0.94f) {
+                            val q = (v - 0.58f) / 0.36f
+                            val p = if (q < 0.5f) 2f * q * q else 1f - (-2f * q + 2f).let { it * it } / 2f
+                            val env = when { q < 0.17f -> q / 0.17f; q > 0.83f -> (1f - q) / 0.17f; else -> 1f }
+                            val band = w * 0.12f
+                            val (c, dir) = when (pattern) {
+                                0 -> Offset(w * (1.3f - 1.6f * p), h * 0.5f) to Offset(0.906f, 0.423f)
+                                1 -> Offset(w * (-0.3f + 1.6f * p), h * 0.5f) to Offset(0.906f, -0.423f)
+                                else -> Offset(w * 0.5f, h * (1.25f - 1.5f * p)) to Offset(0f, 1f)
+                            }
+                            val a = floatArrayOf(0.28f, 0.24f, 0.22f)[pattern] * env * 0.5f
+                            drawRect(Brush.linearGradient(0f to Color.Transparent, 0.5f to Color.White.copy(alpha = a), 1f to Color.Transparent,
+                                start = Offset(c.x - dir.x * band, c.y - dir.y * band), end = Offset(c.x + dir.x * band, c.y + dir.y * band)))
+                        }
+                    }
+                    drawRoundRect(Color.White.copy(alpha = 0.08f), topLeft = Offset(ex / 2f, ex / 2f), size = androidx.compose.ui.geometry.Size(w - ex, h - ex), cornerRadius = cr,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(ex))
+                    drawRoundRect(Color(0xFFC8E1FF).copy(alpha = 0.20f), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(ex * 0.5f))
                 }
-                .padding(start = e * 3f, top = e * 3f, end = e * 6f, bottom = e * 4f)
-                .clip(RoundedCornerShape(e * 2f)).background(Color(0xFF0B0C0F)),
+                .padding(start = e * 3f, top = e * 2f, end = e * 5f, bottom = e * 2f)
+                .clip(RoundedCornerShape(e * 2f)),
         ) {
-            // The flat front scan, filling the case edge to edge (covers analysis 15/12: the 3D-case art and "Fit"
-            // left bars and a blurry, shrunken picture). A custom cover first; the usual art if the scan fails.
-            val ctx = androidx.compose.ui.platform.LocalContext.current
-            val flat = remember(game.uri, com.armsx2.CustomCovers.version.value) {
-                runCatching { com.armsx2.CustomCovers.fileFor(ctx, game) }.getOrNull() ?: game.flatCoverUrl
-            }
-            var flatFailed by remember(flat) { mutableStateOf(flat == null) }
+            // The flat front scan, filling its place edge to edge; a custom cover first; the usual art if it fails.
             if (flatFailed) GameCoverArt(game, Modifier.fillMaxSize(), whole = true)
             else coil.compose.AsyncImage(model = flat, contentDescription = game.title, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                 onError = { flatFailed = true }, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().drawBehind {
-                val w = size.width; val h = size.height; val ex = e.toPx()
-                // The editor's sleeve: a 5 % top sheen and one faint diagonal (118°).
-                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.05f), 0.12f to Color.Transparent))
-                drawRect(Brush.linearGradient(0.30f to Color.Transparent, 0.37f to Color.White.copy(alpha = 0.04f), 0.46f to Color.Transparent,
-                    start = Offset(0f, 0f), end = Offset(w * 0.88f, h * 0.47f)))
-                // A small soft highlight at the top centre.
-                val sc = Offset(w / 2f, -ex)
-                withTransform({ scale(1f, 10f / 18f, pivot = sc) }) {
-                    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.25f), Color.Transparent), center = sc, radius = 9f * ex), 9f * ex, sc)
-                }
-                // Seam where the art meets the case, and a faint lit top lip.
-                drawRect(Color.Black.copy(alpha = 0.55f), style = androidx.compose.ui.graphics.drawscope.Stroke(ex))
-                drawRect(Color.White.copy(alpha = 0.06f), Offset(0f, ex), androidx.compose.ui.geometry.Size(w, ex))
-            })
-        }
         }
         return
     }
