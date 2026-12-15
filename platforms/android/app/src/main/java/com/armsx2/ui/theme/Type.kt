@@ -27,6 +27,9 @@ val NexusSaira = FontFamily(
     Font(R.font.saira_semibold, FontWeight.SemiBold),
 )
 
+/** IBM Plex Sans Condensed Medium (SIL OFL 1.1, res/font): the printed game name on the Home console. */
+val NexusPlexCondensed = FontFamily(Font(R.font.plex_cond_medium, FontWeight.Medium))
+
 val ArmsTypography = Typography(
     displayLarge = TextStyle(
         fontSize = 36.sp,

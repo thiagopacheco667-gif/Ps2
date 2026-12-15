@@ -944,7 +944,32 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
  *  library's covers with "Ver todos" and the real count over a dark fade at the bottom. */
 @Composable
 private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compose.ui.unit.Dp) {
-    if (game != null) { GameCoverArt(game, Modifier.fillMaxSize(), whole = true); return }
+    if (game != null) {
+        // A PS2 case (owner, editor v66): satin black plastic round the art — a little thicker on the right, like the
+        // original box — and a clear sleeve on top: a soft top sheen, a wide diagonal band and a thin one, edges that
+        // catch the light, a hint of shade at the bottom. Drawn once; the art stays untouched.
+        Box(
+            Modifier.fillMaxSize().background(Color(0xFF0B0C0F))
+                .drawWithContent {
+                    drawContent()
+                    drawRect(Color.White.copy(alpha = 0.16f), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+                    drawRect(Color.Black.copy(alpha = 0.6f), topLeft = Offset(0f, size.height - 1.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+                }
+                .padding(start = e * 2.75f, top = e * 2.75f, end = e * 5.5f, bottom = e * 3.44f),
+        ) {
+            GameCoverArt(game, Modifier.fillMaxSize(), whole = true)
+            Box(Modifier.fillMaxSize().drawBehind {
+                val w = size.width; val h = size.height
+                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.10f), 0.06f to Color.White.copy(alpha = 0.03f), 0.14f to Color.Transparent))
+                drawRect(Brush.linearGradient(0.22f to Color.Transparent, 0.30f to Color.White.copy(alpha = 0.045f), 0.36f to Color.White.copy(alpha = 0.085f), 0.44f to Color.White.copy(alpha = 0.03f), 0.52f to Color.Transparent,
+                    start = Offset(0f, 0f), end = Offset(w, h * 0.55f)))
+                drawRect(Brush.linearGradient(0.60f to Color.Transparent, 0.64f to Color.White.copy(alpha = 0.035f), 0.68f to Color.Transparent, start = Offset(0f, 0f), end = Offset(w, h * 0.55f)))
+                drawRect(Brush.verticalGradient(0.82f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.18f)))
+                drawRect(Color.White.copy(alpha = 0.07f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+            })
+        }
+        return
+    }
     Box(Modifier.fillMaxSize().background(Color(0xFF0A1430))) {
         val nine = if (all.isEmpty()) emptyList() else List(9) { all[it % all.size] }
         Column(Modifier.fillMaxSize().padding(e * 6f), verticalArrangement = Arrangement.spacedBy(e * 3f)) {
@@ -976,7 +1001,7 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
 private const val STAGE_PER_W = (8f + 20f) / 132f + 1f / 0.7f
 
 /** How many games the Home's carousel shows before "Ver todos" (owner's choice, 11/12). */
-private const val HOME_CAROUSEL_LIMIT = 5
+private const val HOME_CAROUSEL_LIMIT = 6 // owner, editor v66: six games before "Ver todos"
 
 /** Four quick panels: collection, memory cards, achievements, system — each a real figure. */
 @Composable
