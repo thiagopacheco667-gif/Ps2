@@ -143,10 +143,10 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
                 if (trayStyle) {
                     // Clear-plastic hub (the art shows matte through it), a thin stacking ring, the dark hole and a
                     // matte spindle — as in the editor.
-                    val hr = d * 0.14f
-                    drawCircle(Brush.radialGradient(0f to Color.Transparent, 0.30f to Color.Transparent, 0.31f to Color(0xFFD2DEF0).copy(alpha = 0.16f),
-                        0.62f to Color(0xFFD2DEF0).copy(alpha = 0.16f), 0.63f to Color.White.copy(alpha = 0.28f), 0.65f to Color.White.copy(alpha = 0.28f),
-                        0.66f to Color(0xFFD2DEF0).copy(alpha = 0.10f), 0.96f to Color(0xFFD2DEF0).copy(alpha = 0.10f), 0.97f to Color.Black.copy(alpha = 0.35f), 1f to Color.Black.copy(alpha = 0.35f),
+                    val hr = d * 0.15f
+                    drawCircle(Brush.radialGradient(0f to Color.Transparent, 0.30f to Color.Transparent, 0.31f to Color(0xFFD2DEF0).copy(alpha = 0.30f),
+                        0.62f to Color(0xFFD2DEF0).copy(alpha = 0.26f), 0.63f to Color.White.copy(alpha = 0.28f), 0.65f to Color.White.copy(alpha = 0.28f),
+                        0.66f to Color(0xFFD2DEF0).copy(alpha = 0.20f), 0.96f to Color(0xFFD2DEF0).copy(alpha = 0.16f), 0.97f to Color.Black.copy(alpha = 0.35f), 1f to Color.Black.copy(alpha = 0.35f),
                         center = c, radius = hr), hr, c)
                     val h = d * 0.052f
                     drawCircle(Brush.radialGradient(0f to Color(0xFF1A202B), 0.38f to Color(0xFF1A202B), 0.40f to Color(0xFF0B0F16), 0.62f to Color(0xFF0B0F16),

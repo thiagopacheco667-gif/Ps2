@@ -414,10 +414,10 @@ private fun DiscTray(game: GameInfo?, size: Dp) {
             // A round cavity sunk into the shell: deep inner shadow, a brushed-metal rim, light on its lower lip.
             val r = this.size.minDimension / 2f
             // A dark cavity, like the PS2 tray (owner, editor v57): no decorative ring; depth comes from the hole itself.
-            drawCircle(Brush.radialGradient(0f to Color(0xFF0B1428), 0.80f to Color(0xFF070E1E), 0.93f to Color(0xFF03060D), 1f to Color(0xFF010205), radius = r), r)
-            drawCircle(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent), endY = this.size.height * 0.3f), r)
+            drawCircle(Brush.radialGradient(0f to Color(0xFF0B1428), 0.86f to Color(0xFF0A1326), 0.95f to Color(0xFF060C1A), 1f to Color(0xFF03060D), radius = r), r)
+            drawCircle(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), endY = this.size.height * 0.22f), r)
             val wi = 1.5f.dp.toPx()
-            drawArc(Color(0xFF8CB4F0).copy(alpha = 0.16f), -20f, 130f, false, topLeft = Offset(wi, wi), size = Size(this.size.width - 2f * wi, this.size.height - 2f * wi), style = Stroke(2.dp.toPx()))
+            drawArc(Color(0xFF8CB4F0).copy(alpha = 0.24f), -20f, 130f, false, topLeft = Offset(wi, wi), size = Size(this.size.width - 2f * wi, this.size.height - 2f * wi), style = Stroke(2.dp.toPx()))
             drawArc(Color(0xFFAAC8FF).copy(alpha = 0.10f), 25f, 130f, false, topLeft = Offset(0f, 1.dp.toPx()), size = this.size, style = Stroke(1.dp.toPx()))
         },
         contentAlignment = Alignment.Center,
