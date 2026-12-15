@@ -14,6 +14,9 @@ import com.armsx2.R
  * and title styles keep the app's own face, so headings keep their character.
  */
 val NexusInter = FontFamily(
+    // Light and ExtraLight (owner, 15/12): the thin titles (NEXUS2, clock, phrase) were falling back to Regular.
+    Font(R.font.inter_extralight, FontWeight.ExtraLight),
+    Font(R.font.inter_light, FontWeight.Light),
     Font(R.font.inter_regular, FontWeight.Normal),
     Font(R.font.inter_medium, FontWeight.Medium),
     Font(R.font.inter_semibold, FontWeight.SemiBold),

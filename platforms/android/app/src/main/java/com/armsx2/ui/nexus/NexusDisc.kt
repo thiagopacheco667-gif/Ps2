@@ -42,9 +42,11 @@ import com.armsx2.ui.common.GameCoverArt
  * [angle] is read in the draw phase only (graphicsLayer), so a spinning disc never recomposes.
  */
 @Composable
-fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier = Modifier) {
+fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier = Modifier, trayStyle: Boolean = false) {
     val ctx = LocalContext.current
-    val discUrl = remember(game.serial) { com.armsx2.DiscArt.urlFor(ctx, game.serial) }
+    // trayStyle (Home's console tray, owner's editor): always the cover art, with a clear-plastic hub and a small
+    // dark hole over a matte spindle — never the official scan's metal hub.
+    val discUrl = remember(game.serial, trayStyle) { if (trayStyle) null else com.armsx2.DiscArt.urlFor(ctx, game.serial) }
     var official by remember(discUrl) { mutableStateOf(false) }
     // The Archive sometimes answers slowly or with a 503 when several discs are asked at once: try
     // again a couple of times, a little later each time, before settling for the box-art disc.
@@ -124,6 +126,21 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
             Canvas(Modifier.fillMaxSize()) {
                 val c = center
                 val d = this.size.minDimension
+                if (trayStyle) {
+                    // Clear-plastic hub (the art shows matte through it), a thin stacking ring, the dark hole and a
+                    // matte spindle — as in the editor.
+                    val hr = d * 0.14f
+                    drawCircle(Brush.radialGradient(0f to Color.Transparent, 0.30f to Color.Transparent, 0.31f to Color(0xFFD2DEF0).copy(alpha = 0.16f),
+                        0.62f to Color(0xFFD2DEF0).copy(alpha = 0.16f), 0.63f to Color.White.copy(alpha = 0.28f), 0.65f to Color.White.copy(alpha = 0.28f),
+                        0.66f to Color(0xFFD2DEF0).copy(alpha = 0.10f), 0.96f to Color(0xFFD2DEF0).copy(alpha = 0.10f), 0.97f to Color.Black.copy(alpha = 0.35f), 1f to Color.Black.copy(alpha = 0.35f),
+                        center = c, radius = hr), hr, c)
+                    val h = d * 0.052f
+                    drawCircle(Brush.radialGradient(0f to Color(0xFF1A202B), 0.38f to Color(0xFF1A202B), 0.40f to Color(0xFF0B0F16), 0.62f to Color(0xFF0B0F16),
+                        0.64f to Color(0xFF202734), 0.72f to Color(0xFF202734), 0.74f to Color(0xFF090C12), 1f to Color(0xFF090C12), center = c, radius = h), h, c)
+                    drawCircle(Color.Black.copy(alpha = 0.6f), h, c, style = Stroke(d * 0.008f))
+                    drawCircle(Color.White.copy(alpha = 0.22f), radius = d / 2f - d * 0.006f, center = c, style = Stroke(d * 0.012f))
+                    return@Canvas
+                }
                 // The clear inner ring of a PS2 disc, between the label and the hub.
                 drawCircle(Color(0xFFB9C3D3).copy(alpha = 0.30f), radius = d * 0.2225f, center = c, style = Stroke(d * 0.065f))
                 drawCircle(Color.White.copy(alpha = 0.35f), radius = d * 0.255f, center = c, style = Stroke(d * 0.006f))
