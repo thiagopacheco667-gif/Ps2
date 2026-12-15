@@ -199,8 +199,10 @@ internal fun NexusHome(
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val k = minOf(maxWidth / 443.dp, maxHeight / 802.dp).coerceIn(0.7f, 1.6f)
                 Column(Modifier.fillMaxSize()) {
-                    Spacer(Modifier.height(22.dp * k))
-                    Box(Modifier.entrance(1, Enter.Down)) { ShelfPlaque(carousel, k) }
+                    // The brand climbs into the header row (only the search is there now) and fills the old plaque's room.
+                    Box(Modifier.fillMaxWidth().height(110.dp * k), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.offset(y = (-30).dp * k).wrapContentHeight(Alignment.Top, unbounded = true).entrance(1, Enter.Down)) { BrandHero(k) }
+                    }
                     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                         val itemW = 192.dp * k
                         val e = itemW / 132f
@@ -462,7 +464,7 @@ private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false, minim
         com.armsx2.ui.nexus.BootTargetsLifecycle()
         // The same 3D N the boot clip shows (it flies here at launch), on a black tile.
         Box(
-            Modifier.size(if (compact) 32.dp else 38.dp).bootLogoTarget().clip(RoundedCornerShape(10.dp)).background(Color.Black)
+            Modifier.size(if (compact) 32.dp else 38.dp).bootLogoTarget().graphicsLayer { alpha = if (minimal) 0f else 1f }.clip(RoundedCornerShape(10.dp)).background(Color.Black)
                 .padding(com.armsx2.ui.nexus.BootLogoPad),
             contentAlignment = Alignment.Center,
         ) {
@@ -477,7 +479,8 @@ private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false, minim
             fontSize = 18.sp,
             fontWeight = FontWeight.Light,
             letterSpacing = 6.sp,
-            modifier = Modifier.weight(1f).bootNameTarget(),
+            // Portrait Home (owner, editor v46): the brand lives in the hero under the header, so it is hidden here.
+            modifier = Modifier.weight(1f).bootNameTarget().graphicsLayer { alpha = if (minimal) 0f else 1f },
             maxLines = 1,
         )
         Row(

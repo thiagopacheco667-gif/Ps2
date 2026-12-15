@@ -2842,5 +2842,10 @@
  "nexus.home.onShelf": "Na estante",
  "nexus.home.playNow": "Jogar",
  "nexus.home.notPlayed": "Não jogado",
- "nexus.home.genres": "{n} gêneros"
+ "nexus.home.genres": "{n} gêneros",
+ "nexus.home.greet.dawn": "Boa madrugada",
+ "nexus.home.greet.morning": "Bom dia",
+ "nexus.home.greet.afternoon": "Boa tarde",
+ "nexus.home.greet.evening": "Boa noite",
+ "nexus.home.ready": "Pronto para jogar?"
 }
