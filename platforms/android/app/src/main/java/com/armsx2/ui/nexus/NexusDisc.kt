@@ -153,6 +153,11 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
                         0.64f to Color(0xFF202734), 0.72f to Color(0xFF202734), 0.74f to Color(0xFF090C12), 1f to Color(0xFF090C12), center = c, radius = h), h, c)
                     drawCircle(Color.Black.copy(alpha = 0.6f), h, c, style = Stroke(d * 0.008f))
                     drawCircle(Color.White.copy(alpha = 0.22f), radius = d / 2f - d * 0.006f, center = c, style = Stroke(d * 0.012f))
+                    // The disc's moulded ring near the edge (owner, 15/12: "o esqueleto do CD"), as in the editor: a fine
+                    // circle at 86 % of the radius, lit on its upper-left side and dark on the lower-right.
+                    val rr = d / 2f * 0.863f
+                    drawCircle(Brush.linearGradient(0f to Color.White.copy(alpha = 0.30f), 0.5f to Color.Black.copy(alpha = 0.15f), 1f to Color.Black.copy(alpha = 0.55f),
+                        start = Offset(c.x - rr, c.y - rr), end = Offset(c.x + rr, c.y + rr)), rr, c, style = Stroke(d * 0.012f))
                     return@Canvas
                 }
                 // The clear inner ring of a PS2 disc, between the label and the hub.
