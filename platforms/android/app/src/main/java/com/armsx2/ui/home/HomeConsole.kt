@@ -36,6 +36,9 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -92,6 +95,20 @@ private val Blue = Color(0xFF8CC0FF)
 private val Grey = Color(0xFFA9BBDA)
 private val Dim = Color(0xFF7686A6)
 
+/** Ink printed on the shell: a dark lip above, a faint light catch below. */
+private val Printed = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, -1.5f), 0f))
+
+/** The console shell: matte night-blue plastic, a soft highlight at the top-left, a faint vertical grain and a
+ *  chamfered edge (light top lip, dark bottom lip). */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawConsoleShell(radius: Float) {
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF121D38), Color(0xFF0A1328), Color(0xFF08101F))))
+    drawRect(Brush.radialGradient(listOf(Color(0xFF8CAADC).copy(alpha = 0.10f), Color.Transparent), center = Offset(size.width * 0.3f, 0f), radius = size.width * 0.9f))
+    var x = 0f; val step = 3.dp.toPx()
+    while (x < size.width) { drawLine(Color.White.copy(alpha = 0.012f), Offset(x, 0f), Offset(x, size.height), 1f); x += step }
+    drawRoundRect(Color(0xFFAAC8FF).copy(alpha = 0.16f), Offset(1f, 1f), Size(size.width - 2f, size.height - 2f), CornerRadius(radius), style = Stroke(1.dp.toPx()), blendMode = androidx.compose.ui.graphics.BlendMode.SrcOver)
+    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)), startY = size.height - 4.dp.toPx(), endY = size.height))
+}
+
 /** "SUA ESTANTE · 9 jogos · 14 h jogadas" in a glass plaque, with five tiny cases at the right. Real data. */
 @Composable
 internal fun ShelfPlaque(games: List<GameInfo>, k: Float, modifier: Modifier = Modifier) {
@@ -102,15 +119,20 @@ internal fun ShelfPlaque(games: List<GameInfo>, k: Float, modifier: Modifier = M
     val shape = RoundedCornerShape(20.dp * k)
     Row(
         modifier.fillMaxWidth().padding(horizontal = 20.dp * k).height(88.dp * k).clip(shape)
-            .background(Brush.verticalGradient(listOf(Blue.copy(alpha = 0.10f), Color(0xFF0C1730).copy(alpha = 0.55f))))
-            .border(1.dp, Blue.copy(alpha = 0.16f), shape)
+            // A recessed panel in the shell: darker floor, inner shadow from the top lip, lit lower edge.
+            .background(Brush.verticalGradient(listOf(Color(0xFF0E1830), Color(0xFF0A1328))))
+            .drawWithContent {
+                drawContent()
+                drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), endY = 8.dp.toPx()))
+            }
+            .border(1.dp, Color(0xFF1A2848), shape)
             .padding(horizontal = 18.dp * k),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(str("nexus.home.shelf").uppercase(), fontSize = (10 * k).sp, letterSpacing = (2.2 * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFF7FB3FF), maxLines = 1)
+            Text(str("nexus.home.shelf").uppercase(), fontSize = (10 * k).sp, letterSpacing = (2.2 * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFF6F8FC0), maxLines = 1, style = Printed)
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(str("nexus.home.library.count").replace("{n}", games.size.toString()), fontSize = (24 * k).sp, fontWeight = FontWeight.Light, letterSpacing = (1 * k).sp, color = Ink, maxLines = 1)
+                Text(str("nexus.home.library.count").replace("{n}", games.size.toString()), fontSize = (24 * k).sp, fontWeight = FontWeight.Light, letterSpacing = (1 * k).sp, color = Color(0xFFD9E4F5), maxLines = 1, style = Printed)
                 if (totalSeconds > 0) Text(
                     "  ·  " + str("nexus.home.played").replace("{time}", PlayTime.formatPlayed(totalSeconds)),
                     fontSize = (14 * k).sp, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -143,8 +165,10 @@ internal fun ConsoleSlab(
         modifier.fillMaxWidth().padding(horizontal = 20.dp * k)
             .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
-            .background(Color(0xFF0C1730).copy(alpha = 0.92f))
-            .border(1.dp, Blue.copy(alpha = 0.18f), shape)
+            // Physical console (owner, editor v36): matte night-blue plastic with a chamfered edge — light on the top
+            // edge, dark on the bottom one, a faint vertical grain — drawn once.
+            .drawBehind { drawConsoleShell(22.dp.toPx() * k) }
+            .border(1.dp, Color(0xFF1E2D52), shape)
             .padding(16.dp * k),
     ) {
         // A fixed height (owner, 13/12): the panel no longer grows with a two-line name and pushes the shelf around.
@@ -186,11 +210,14 @@ internal fun ConsoleSlab(
                 Spacer(Modifier.height(14.dp * k))
                 Text(
                     (if (game == null) str("nexus.home.collectionBand") else if (isLast) str("nexus.home.continue") else str("nexus.home.onShelf")).uppercase(),
-                    fontSize = (10 * k).sp, letterSpacing = (1 * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFF7FB3FF), maxLines = 1,
+                    fontSize = (9.5f * k).sp, letterSpacing = (2.3f * k).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF6F8FC0), maxLines = 1,
+                    style = Printed,
                 )
                 Text(
-                    game?.displayTitle(forceEn) ?: str("nexus.home.library.count").replace("{n}", library.size.toString()),
-                    fontSize = (21 * k).sp, lineHeight = (25 * k).sp, fontWeight = FontWeight.SemiBold, color = Ink,
+                    (game?.displayTitle(forceEn) ?: str("nexus.home.library.count").replace("{n}", library.size.toString())).uppercase(),
+                    // Silk-screened on the shell: caps, wide tracking, ink with a faint grain and a lip of shadow.
+                    fontSize = (17 * k).sp, lineHeight = (21 * k).sp, fontWeight = FontWeight.Bold, letterSpacing = (1.5f * k).sp,
+                    style = Printed.copy(brush = Brush.verticalGradient(listOf(Color(0xFFE6EEF9), Color(0xFFB9C7DC)))),
                     maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp * k),
                 )
                 val meta by produceState("", game?.serial, library.size, PlayTime.revision.value) {
@@ -214,13 +241,25 @@ internal fun ConsoleSlab(
                         ).joinToString(" · ")
                     }
                 }
-                if (meta.isNotEmpty()) Text(meta, fontSize = (13 * k).sp, color = Ink.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp * k))
+                if (meta.isNotEmpty()) Text(meta.uppercase(), fontSize = (10.5f * k).sp, letterSpacing = (0.6f * k).sp, color = Color(0xFF7F93B8), style = Printed, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp * k))
                 Spacer(Modifier.weight(1f).heightIn(min = 14.dp * k))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val pill = RoundedCornerShape(50)
+                    // A mechanical key (owner, editor v36): a cap on a darker base; it sinks when pressed.
+                    val pill = RoundedCornerShape(14.dp * k)
+                    val keySrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    val down by keySrc.collectIsPressedAsState()
+                    val sink by androidx.compose.animation.core.animateDpAsState(if (down) 4.dp * k else 0.dp, tween(80), label = "key")
                     Row(
-                        focus.weight(1f).height(52.dp * k).padFocusRing(pill).clip(pill).background(Ink)
-                            .clickable {
+                        focus.weight(1f).height(56.dp * k)
+                            .drawBehind {
+                                val base = 5.dp.toPx() * k
+                                drawRoundRect(Color(0xFF060C1A), Offset(-3.dp.toPx(), -3.dp.toPx()), Size(size.width + 6.dp.toPx(), size.height + 6.dp.toPx()), CornerRadius(17.dp.toPx() * k))
+                                drawRoundRect(Color(0xFF4B5878), Offset(0f, base), Size(size.width, size.height - base), CornerRadius(14.dp.toPx() * k))
+                            }
+                            .padding(top = sink, bottom = 5.dp * k - sink)
+                            .padFocusRing(pill).clip(pill)
+                            .background(Brush.verticalGradient(listOf(Color(0xFFF4F8FF), Color(0xFFD7E2F3), Color(0xFFC3D1E8))))
+                            .clickable(interactionSource = keySrc, indication = null) {
                                 com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                                 when {
                                     game == null -> UiNavigator.selectTab(MainTab.Library)
@@ -268,13 +307,18 @@ private fun DiscTray(game: GameInfo?, size: Dp) {
     }
     Box(
         Modifier.size(size).drawBehind {
-            // The tray: a dark ring sunk into the console, with a faint lit edge.
-            drawCircle(Color(0xFF050B1C), radius = this.size.minDimension / 2f)
-            drawCircle(Blue.copy(alpha = 0.12f), radius = this.size.minDimension / 2f, style = Stroke(1.dp.toPx()))
+            // A round cavity sunk into the shell: deep inner shadow, a brushed-metal rim, light on its lower lip.
+            val r = this.size.minDimension / 2f
+            drawCircle(Brush.radialGradient(0.58f to Color(0xFF03060E), 0.70f to Color(0xFF0B1530), 0.72f to Color(0xFF1A2748), 0.76f to Color(0xFF070D1C), 1f to Color(0xFF070D1C), radius = r), r)
+            drawCircle(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent), endY = this.size.height * 0.45f), r)
+            drawCircle(Brush.sweepGradient(listOf(Color.Transparent, Color(0xFFDCE6FA).copy(alpha = 0.16f), Color.Transparent, Color(0xFFC8D7F0).copy(alpha = 0.10f), Color.Transparent)), r - 7.dp.toPx(), style = Stroke(1.6f.dp.toPx()))
+            drawArc(Color(0xFFAAC8FF).copy(alpha = 0.14f), 20f, 140f, false, style = Stroke(1.dp.toPx()))
         },
         contentAlignment = Alignment.Center,
     ) {
-        if (game != null) com.armsx2.ui.nexus.NexusDisc(game, size - 8.dp, { angle.floatValue })
+        if (game != null) Box(Modifier.shadow(6.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)) {
+            com.armsx2.ui.nexus.NexusDisc(game, size - 8.dp, { angle.floatValue })
+        }
     }
 }
 
@@ -309,7 +353,7 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         val shape = RoundedCornerShape(8.dp * k)
         Box(
-            Modifier.width(58.dp * k).height(60.dp * k).padFocusRing(shape)
+            Modifier.width(58.dp * k).height(49.dp * k).padFocusRing(shape)
                 .clickable {
                     com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                     scope.launch {
@@ -320,21 +364,30 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
                     }
                 }
                 .drawBehind {
-                    drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF0A1430), Color(0xFF050B1C))), cornerRadius = CornerRadius(8.dp.toPx() * k))
-                    drawRoundRect(Color.Black.copy(alpha = 0.55f), cornerRadius = CornerRadius(8.dp.toPx() * k), style = Stroke(3.dp.toPx()))
-                    drawLine(Blue.copy(alpha = 0.18f), Offset(6f, size.height), Offset(size.width - 6f, size.height), 1.dp.toPx())
-                    // The slit, near the top: the card lies in it and comes out towards you.
-                    drawRoundRect(Color(0xFF02050D), Offset(7.dp.toPx() * k, 8.dp.toPx() * k), Size(size.width - 14.dp.toPx() * k, 6.dp.toPx() * k), CornerRadius(2.dp.toPx()))
+                    // Only the opening, cut into the shell (owner, editor v36: no box around it): a dark slit with
+                    // shadow inside and a lit lower lip.
+                    val x = 7.dp.toPx() * k; val y = 8.dp.toPx() * k; val w = size.width - 14.dp.toPx() * k; val h = 7.dp.toPx() * k
+                    drawRoundRect(Color(0xFF050A16), Offset(x - 1f, y - 1f), Size(w + 2f, h + 2f), CornerRadius(3.dp.toPx()))
+                    drawRoundRect(Brush.verticalGradient(listOf(Color.Black, Color(0xFF03060E)), startY = y, endY = y + h), Offset(x, y), Size(w, h), CornerRadius(3.dp.toPx()))
+                    drawLine(Color(0xFFAAC8FF).copy(alpha = 0.22f), Offset(x + 2f, y + h + 1f), Offset(x + w - 2f, y + h + 1f), 1.dp.toPx())
                 },
         ) {
             if (present) {
                 val frames = McFrames
                 Image(
                     painterResource(frames[frame.value.roundToInt().coerceIn(0, 4)]), contentDescription = null,
-                    modifier = Modifier.offset(x = 4.dp * k, y = 9.dp * k).width(49.8f.dp * k).height(50.4f.dp * k),
+                    // The card's back edge is hidden inside the slit (clipped under the upper lip).
+                    modifier = Modifier.offset(x = 4.dp * k, y = 9.dp * k).width(49.8f.dp * k).height(50.4f.dp * k)
+                        .drawWithContent { clipRect(top = 3.dp.toPx() * k) { this@drawWithContent.drawContent() } },
                 )
-                // The slit's upper lip over the card's back edge, so it reads as going in.
-                Box(Modifier.offset(x = 7.dp * k, y = 8.dp * k).width(44.dp * k).height(3.dp * k).clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)).background(Color(0xFF02050D)))
+                // The slit's upper lip over the card, casting its shadow on it: the card reads as coming out of the slot.
+                Box(
+                    Modifier.offset(x = 7.dp * k, y = 8.dp * k).width(44.dp * k).height(4.dp * k)
+                        .drawBehind {
+                            drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent), startY = size.height, endY = size.height + 7.dp.toPx() * k), Offset(0f, size.height), Size(size.width, 7.dp.toPx() * k))
+                        }
+                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)).background(Color.Black),
+                )
             }
         }
         Spacer(Modifier.height(5.dp * k))
@@ -389,13 +442,27 @@ private fun ClockVisor(k: Float) {
     val date = remember(now) { java.text.SimpleDateFormat("EEE · dd MMM", java.util.Locale.getDefault()).format(java.util.Date(now)).uppercase().replace(".", "") }
     val shape = RoundedCornerShape(16.dp * k)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(Color(0xFF050B1C).copy(alpha = 0.55f)).border(1.dp, Blue.copy(alpha = 0.16f), shape)
-            .padding(horizontal = 14.dp * k, vertical = 10.dp * k),
+        // A real display (owner, editor v36): thick bezel, dark glass lit from inside, a fine pixel grid.
+        Modifier.fillMaxWidth()
+            .border(3.dp, Color(0xFF060B18), shape).padding(3.dp).border(2.dp, Color(0xFF1B2949), RoundedCornerShape(12.dp * k))
+            .clip(RoundedCornerShape(12.dp * k))
+            .drawBehind {
+                drawRect(Brush.radialGradient(listOf(Color(0xFF0B1A3A), Color(0xFF02060F)), center = Offset(size.width / 2f, size.height * 1.2f), radius = size.width * 0.8f))
+                drawRect(Brush.radialGradient(listOf(Color(0xFF5090FF).copy(alpha = 0.10f), Color.Transparent), radius = size.width * 0.6f))
+            }
+            .drawWithContent {
+                drawContent()
+                val step = 2.dp.toPx() / 2f * 2f
+                var y = 0f; while (y < size.height) { drawLine(Color.Black.copy(alpha = 0.22f), Offset(0f, y), Offset(size.width, y), 1f); y += step }
+                drawRect(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.05f), Color.Transparent), end = Offset(size.width * 0.5f, size.height)))
+                drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent), endY = 8.dp.toPx()))
+            }
+            .padding(horizontal = 12.dp * k, vertical = 8.dp * k),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            time, fontSize = (36 * k).sp, lineHeight = (38 * k).sp, fontWeight = FontWeight.ExtraLight, letterSpacing = (1 * k).sp, color = Ink, maxLines = 1, softWrap = false,
-            style = TextStyle(shadow = Shadow(Blue.copy(alpha = 0.45f), Offset.Zero, 24f)), modifier = Modifier.weight(1f),
+            time, fontSize = (36 * k).sp, lineHeight = (38 * k).sp, fontWeight = FontWeight.Light, letterSpacing = (1 * k).sp, color = Color(0xFFCFE3FF), maxLines = 1, softWrap = false,
+            style = TextStyle(shadow = Shadow(Color(0xFF78B4FF).copy(alpha = 0.75f), Offset.Zero, 14f)), modifier = Modifier.weight(1f),
         )
         Column(horizontalAlignment = Alignment.End) {
             Text(date, fontSize = (10.5f * k).sp, letterSpacing = (1.2f * k).sp, fontWeight = FontWeight.SemiBold, color = Blue, maxLines = 1, softWrap = false)
