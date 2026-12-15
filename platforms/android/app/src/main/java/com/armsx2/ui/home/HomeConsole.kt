@@ -424,7 +424,8 @@ private fun DiscTray(game: GameInfo?, size: Dp) {
     ) {
         if (game != null) {
             val d = size - 6.dp
-            Canvas(Modifier.size(d).offset(1.5f.dp, 2.dp)) { drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent), radius = this.size.minDimension / 2f * 1.04f)) }
+            // Contact shadow pulled down-right, as in the editor (soft, small).
+            Canvas(Modifier.size(d).offset(1.5f.dp, 2.dp)) { drawCircle(Brush.radialGradient(0.85f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent, radius = this.size.minDimension / 2f)) }
             com.armsx2.ui.nexus.NexusDisc(game, d, { angle.floatValue }, trayStyle = true)
         }
     }

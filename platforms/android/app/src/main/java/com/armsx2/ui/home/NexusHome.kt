@@ -902,8 +902,6 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             Modifier.align(Alignment.TopCenter).fillMaxWidth().height(coverH)
                                 .padFocusRing(shape)
                                 .clip(shape)
-                                // No hairline on the blurred "beyond Ver todos" cases: it stayed sharp and read as a light line.
-                                .then(if (beyond > 0.01f) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.06f), shape))
                                 .clickable {
                                     if (i != centre) goTo(i)
                                     else if (isAll) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.selectTab(com.armsx2.navigation.MainTab.Library) }
@@ -970,7 +968,7 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                         0.85f to Color(0xFFB4CDFA).copy(alpha = 0.025f), 1f to Color(0xFFD2E4FF).copy(alpha = 0.08f)),
                     topLeft = Offset(inset, inset), size = androidx.compose.ui.geometry.Size(w - rw, h - rw), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(rw))
                 // Fine outer edge.
-                drawRoundRect(Color.White.copy(alpha = 0.07f), topLeft = Offset(px / 2f, px / 2f), size = androidx.compose.ui.geometry.Size(w - px, h - px), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(px))
+                drawRoundRect(Color.White.copy(alpha = 0.05f), topLeft = Offset(px / 2f, px / 2f), size = androidx.compose.ui.geometry.Size(w - px, h - px), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(px))
                 // Specular spot at the top-left corner.
                 drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.25f), Color.Transparent), center = Offset(rw * 1.6f, rw * 1.2f), radius = rw * 2.6f),
                     topLeft = Offset(-rw, -rw * 0.6f), size = androidx.compose.ui.geometry.Size(rw * 5.2f, rw * 3.6f))

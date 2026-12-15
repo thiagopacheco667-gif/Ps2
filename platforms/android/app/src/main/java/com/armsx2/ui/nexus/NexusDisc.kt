@@ -59,7 +59,8 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
     }
     var flatFailed by remember(flatModel) { mutableStateOf(flatModel == null) }
     // A soft contact shadow under the disc: static, drawn once, no animation cost.
-    Box(modifier.size(size).shadow(6.dp, CircleShape), contentAlignment = Alignment.Center) {
+    // In the tray the cavity gives the depth: a tight contact shadow only (a wide one read as a thick black ring).
+    Box(modifier.size(size).shadow(if (trayStyle) 2.dp else 6.dp, CircleShape), contentAlignment = Alignment.Center) {
         // The official scan already has its edge and hub: nothing dark behind it (that showed as a
         // second ring through the scan's soft, half-transparent edge).
         Box(Modifier.fillMaxSize().clip(CircleShape).background(if (official) Color.Transparent else Color(0xFF1A2236))) {
@@ -121,6 +122,19 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
                     center = center,
                 ),
             )
+            if (trayStyle) {
+                // The pressed disc's rainbow, as in the editor (two bands, screen-blended over the art).
+                val t = Color.Transparent
+                drawRect(
+                    Brush.sweepGradient(
+                        0f to t, 0.10f to t, 0.13f to Color(0xFFFF50A0).copy(alpha = 0.28f), 0.16f to Color(0xFFFFE65A).copy(alpha = 0.28f),
+                        0.19f to Color(0xFF50FFB4).copy(alpha = 0.24f), 0.22f to Color(0xFF50A0FF).copy(alpha = 0.28f), 0.28f to t, 0.60f to t,
+                        0.63f to Color(0xFFFF50A0).copy(alpha = 0.20f), 0.70f to Color(0xFF50A0FF).copy(alpha = 0.20f), 0.76f to t, 1f to t,
+                        center = center,
+                    ),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.Screen,
+                )
+            }
         }
         if (!official) {
             Canvas(Modifier.fillMaxSize()) {
