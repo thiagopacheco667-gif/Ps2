@@ -298,7 +298,8 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
                 }
                 .shadow(6.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0xFF9DBDE8), Color(0xFF6F98D0), Color(0xFF4A6FA8)), center = Offset(0.4f * 37f * density.density, 0.3f * 37f * density.density), radius = 37f * density.density * 0.75f))
+                // A cleaner bubble (designers' revision): a straight light-to-mid blue, lit top lip.
+                .background(Brush.verticalGradient(listOf(Color(0xFF8CC0FF), Color(0xFF5C8FE0))))
                 .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.Transparent)), CircleShape),
             contentAlignment = Alignment.Center,
         ) {

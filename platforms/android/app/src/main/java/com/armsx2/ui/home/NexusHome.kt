@@ -243,7 +243,7 @@ private fun ContinueHero(game: GameInfo, forceEn: Boolean, k: Float, focus: Modi
     val running = MainActivityRuntime.currentGame.value?.uri == game.uri &&
         (MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING || MainActivityRuntime.eState.value == com.armsx2.EmuState.PAUSED)
     val t = 1.04f * k
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp * k), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp * k), verticalAlignment = Alignment.CenterVertically) {
         com.armsx2.ui.nexus.NexusCoverCard(game, Modifier.width(147.dp * k).aspectRatio(0.7f), radius = 6.dp, elevation = 14.dp)
         Spacer(Modifier.width(16.dp * k))
         Column(Modifier.weight(1f)) {
@@ -307,7 +307,7 @@ private fun StatusStrip(game: GameInfo, k: Float) {
         }
     }
     val disc = 78.dp * k
-    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp * k), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp * k), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(disc).drawBehind {
                 val w = size.width * 0.86f
@@ -512,7 +512,8 @@ private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false, minim
 private fun HeaderIcon(@DrawableRes icon: Int, label: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     Box(
-        Modifier.size(38.dp).padFocusRing(shape).clip(shape)
+        // Outline only (designers' revision): a thin blue ring, no fill, like the other round buttons.
+        Modifier.size(38.dp).padFocusRing(shape).clip(shape).border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.22f), shape)
             .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onClick() },
         contentAlignment = Alignment.Center,
     ) {
@@ -885,10 +886,10 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                         Box(
                             Modifier.align(Alignment.TopCenter).offset(y = coverH + e * 2f).fillMaxWidth().height(reflH)
                                 .clip(shape)
-                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.13f }
+                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.20f }
                                 .drawWithContent {
                                     drawContent()
-                                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.85f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.30f to Color.Black.copy(alpha = 0.55f), 0.62f to Color.Black.copy(alpha = 0.18f), 0.92f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                                 },
                         ) {
                             // The face mirrored at its base and squashed to 85 %: its bottom edge meets the floor.
@@ -1010,11 +1011,21 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                 }
                 .padding(start = e * 2.75f, top = e * 2.75f, end = e * 5.5f, bottom = e * 3.44f),
         ) {
-            GameCoverArt(game, Modifier.fillMaxSize(), whole = true)
+            // The flat front scan, filling the case edge to edge (covers analysis 15/12: the 3D-case art and "Fit"
+            // left bars and a blurry, shrunken picture). A custom cover first; the usual art if the scan fails.
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val flat = remember(game.uri, com.armsx2.CustomCovers.version.value) {
+                runCatching { com.armsx2.CustomCovers.fileFor(ctx, game) }.getOrNull() ?: game.flatCoverUrl
+            }
+            var flatFailed by remember(flat) { mutableStateOf(flat == null) }
+            if (flatFailed) GameCoverArt(game, Modifier.fillMaxSize(), whole = true)
+            else coil.compose.AsyncImage(model = flat, contentDescription = game.title, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                onError = { flatFailed = true }, modifier = Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().drawBehind {
                 val w = size.width; val h = size.height
-                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.15f), 0.06f to Color.White.copy(alpha = 0.05f), 0.14f to Color.Transparent))
-                drawRect(Brush.linearGradient(0.22f to Color.Transparent, 0.30f to Color.White.copy(alpha = 0.07f), 0.36f to Color.White.copy(alpha = 0.13f), 0.44f to Color.White.copy(alpha = 0.05f), 0.52f to Color.Transparent,
+                // Lighter sheen (≤ 5 %): the plastic shows without washing the art out.
+                drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.08f), 0.06f to Color.White.copy(alpha = 0.03f), 0.14f to Color.Transparent))
+                drawRect(Brush.linearGradient(0.22f to Color.Transparent, 0.30f to Color.White.copy(alpha = 0.03f), 0.36f to Color.White.copy(alpha = 0.05f), 0.44f to Color.White.copy(alpha = 0.02f), 0.52f to Color.Transparent,
                     start = Offset(0f, 0f), end = Offset(w, h * 0.55f)))
                 drawRect(Brush.linearGradient(0.60f to Color.Transparent, 0.64f to Color.White.copy(alpha = 0.035f), 0.68f to Color.Transparent, start = Offset(0f, 0f), end = Offset(w, h * 0.55f)))
                 drawRect(Brush.verticalGradient(0.82f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.18f)))
