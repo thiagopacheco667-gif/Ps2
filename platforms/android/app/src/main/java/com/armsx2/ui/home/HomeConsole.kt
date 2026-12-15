@@ -199,9 +199,10 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
                     val r = 60.dp.toPx() * k * (0.6f + 0.55f * (sc - 0.45f) / 0.95f)
                     drawCircle(Brush.radialGradient(0f to Color(0xFF3C8CFF).copy(alpha = 0.55f * glow), 0.6f to Color(0xFF1450DC).copy(alpha = 0.18f * glow), 1f to Color.Transparent, center = c, radius = r), r, c)
                 }
-                withTransform({ scale(1f, 5f / 25f, pivot = Offset(x, cy + 8.dp.toPx() * k)) }) {
+                val rc = Offset(x, cy + 8.dp.toPx() * k)
+                withTransform({ scale(1f, 5f / 25f, pivot = rc) }) {
                     val r = 25.dp.toPx() * k
-                    drawCircle(Brush.radialGradient(listOf(Color(0xFF3278FF).copy(alpha = 0.35f * glow), Color.Transparent), center = Offset(x, cy + 8.dp.toPx() * k), radius = r), r, Offset(x, cy + 8.dp.toPx() * k))
+                    drawCircle(Brush.radialGradient(listOf(Color(0xFF3278FF).copy(alpha = 0.35f * glow), Color.Transparent), center = rc, radius = r), r, rc)
                 }
                 // The hot point.
                 withTransform({ scale(sc, sc * 4f / 46f, pivot = c) }) {
