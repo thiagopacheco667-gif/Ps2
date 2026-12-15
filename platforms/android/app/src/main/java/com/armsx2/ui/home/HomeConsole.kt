@@ -192,9 +192,10 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
             // Trail: the line, lit from 43 % of the width behind the head up to the head.
             val tail = head - 0.43f * w
             val h = 1.4f.dp.toPx() * k
-            drawRect(Brush.horizontalGradient(0f to Color(0xFF1E5AFF).copy(alpha = 0.25f), 0.1f to Color(0xFF286EFF).copy(alpha = 0.85f), 0.5f to Color(0xFF3C8CFF), 0.9f to Color(0xFF286EFF).copy(alpha = 0.85f), 1f to Color(0xFF1E5AFF).copy(alpha = 0.25f)),
+            // Both ends fade to nothing (owner, editor v74: the end read as cut).
+            drawRect(Brush.horizontalGradient(0f to Color(0xFF1E5AFF).copy(alpha = 0f), 0.16f to Color(0xFF286EFF).copy(alpha = 0.7f), 0.5f to Color(0xFF3C8CFF), 0.84f to Color(0xFF286EFF).copy(alpha = 0.7f), 1f to Color(0xFF1E5AFF).copy(alpha = 0f)),
                 Offset(0f, cy - h / 2f), Size(w, h))
-            drawRect(Brush.horizontalGradient(0f to Color(0xFF2878FF).copy(alpha = 0.35f), 1f to Color(0xFF2878FF).copy(alpha = 0.35f)), Offset(0f, cy - h * 2f), Size(w, h * 4f), alpha = 0.5f)
+            drawRect(Brush.horizontalGradient(0f to Color(0xFF2878FF).copy(alpha = 0f), 0.2f to Color(0xFF2878FF).copy(alpha = 0.35f), 0.8f to Color(0xFF2878FF).copy(alpha = 0.35f), 1f to Color(0xFF2878FF).copy(alpha = 0f)), Offset(0f, cy - h * 2f), Size(w, h * 4f), alpha = 0.5f)
             // Soft head (no hard tip), and the whole trail fades away while it drains off the end (owner, editor v67).
             val drain = if (v <= 0.66f) 1f else (1f - (v - 0.66f) / 0.34f).coerceIn(0f, 1f)
             val soft = 0.06f * w
@@ -493,28 +494,27 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
                     // Label recess with PS2 · MEMORY CARD.
                     val lab = Path().apply { moveTo(12.6f * u, 8f * u); lineTo(45.6f * u, 8f * u); lineTo(46.6f * u, 22f * u); lineTo(11.8f * u, 22f * u); close() }
                     drawPath(lab, Color(0xFF0B0C0F)); drawPath(lab, Color.White.copy(alpha = 0.08f), style = Stroke(0.4f * u))
-                    val t1 = tm.measure("PS2", TextStyle(fontSize = (5.2f * u / density).sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic, color = Color(0xFFD6DEEC).copy(alpha = 0.72f), fontFamily = com.armsx2.ui.theme.NexusInter))
+                    // A finer face (owner, 15/12): Saira, semibold, upright and lightly spaced.
+                    val t1 = tm.measure("PS2", TextStyle(fontSize = (5.6f * u / density).sp, fontWeight = FontWeight.SemiBold, letterSpacing = (0.5f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.82f), fontFamily = com.armsx2.ui.theme.NexusSaira))
                     drawText(t1, topLeft = Offset(29.2f * u - t1.size.width / 2f, 17.2f * u - t1.size.height * 0.78f))
                     val t2 = tm.measure("MEMORY CARD", TextStyle(fontSize = (1.8f * u / density).sp, fontWeight = FontWeight.Bold, letterSpacing = (0.25f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.38f), fontFamily = com.armsx2.ui.theme.NexusInter))
                     drawText(t2, topLeft = Offset(29f * u - t2.size.width / 2f, 20.6f * u - t2.size.height * 0.8f))
-                    // Print worn by time (owner, editor v68): uneven patches rubbed off (bigger, irregular), fine specks, and
-                    // a few thin scratches across the label — all in the label's colour, seeded so it never changes.
+                    // Worn by time but still readable (owner, 15/12): the ink thins towards the edges of the label (where a
+                    // thumb rubs), a few small rubbed spots, fine specks and two faint scratches — never across a whole letter.
                     run {
                         val ink = Color(0xFF0B0C0F)
-                        var sd = 4242L
+                        var sd = 9173L
                         fun rnd(): Float { sd = sd * 16807L % 2147483647L; return sd / 2147483647f }
-                        repeat(26) {
-                            val px = 18f + rnd() * 22f; val py = 10.5f + rnd() * 11f
-                            withTransform({ rotate(rnd() * 180f, p(px, py)); scale(1f, 0.35f + rnd() * 0.5f, pivot = p(px, py)) }) {
-                                drawCircle(ink.copy(alpha = 0.45f + rnd() * 0.45f), (0.5f + rnd() * 1.3f) * u, p(px, py))
+                        drawRect(Brush.horizontalGradient(0f to ink.copy(alpha = 0.55f), 0.18f to Color.Transparent, 0.82f to Color.Transparent, 1f to ink.copy(alpha = 0.55f), startX = 13f * u, endX = 45f * u), p(13f, 9f), Size(32f * u, 12.5f * u))
+                        repeat(9) {
+                            val px = 20f + rnd() * 18f; val py = 11.5f + rnd() * 8f
+                            withTransform({ rotate(rnd() * 180f, p(px, py)); scale(1f, 0.3f + rnd() * 0.3f, pivot = p(px, py)) }) {
+                                drawCircle(ink.copy(alpha = 0.35f + rnd() * 0.3f), (0.35f + rnd() * 0.6f) * u, p(px, py))
                             }
                         }
-                        repeat(90) {
-                            drawCircle(ink.copy(alpha = 0.5f + rnd() * 0.5f), (0.12f + rnd() * 0.3f) * u, p(18f + rnd() * 22f, 10.5f + rnd() * 11f))
-                        }
-                        drawLine(ink.copy(alpha = 0.85f), p(14f, 12.6f), p(31f, 11.2f), 0.35f * u)
-                        drawLine(ink.copy(alpha = 0.85f), p(24f, 18.8f), p(44f, 17.4f), 0.35f * u)
-                        drawLine(ink.copy(alpha = 0.85f), p(16f, 20.2f), p(22f, 19.9f), 0.35f * u)
+                        repeat(55) { drawCircle(ink.copy(alpha = 0.35f + rnd() * 0.4f), (0.08f + rnd() * 0.18f) * u, p(18f + rnd() * 22f, 10.5f + rnd() * 11f)) }
+                        drawLine(ink.copy(alpha = 0.55f), p(15f, 12.8f), p(29f, 11.8f), 0.25f * u)
+                        drawLine(ink.copy(alpha = 0.5f), p(27f, 19.2f), p(43f, 18.2f), 0.25f * u)
                     }
                     // Grip ridges.
                     for (r in 0..5) {

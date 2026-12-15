@@ -894,7 +894,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             // The face mirrored at its base and squashed to 85 %: its bottom edge meets the floor.
                             Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(coverH)
                                 .graphicsLayer { scaleY = -0.85f; translationY = coverHPx * 0.85f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) }) {
-                                CarouselFace(order[i], all, e)
+                                CarouselFace(order[i], all, e, glint = i == centre)
                             }
                         }
                         Box(
@@ -911,7 +911,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                         ) {
                             // Unbounded: the blur fades into nothing at the edges (the default clamps the cover's last row of pixels
                             // and smears it into a thin light line at the bottom).
-                            Box(Modifier.fillMaxSize().then(if (beyond > 0.01f) Modifier.blur(4.dp * beyond, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)) { CarouselFace(order[i], all, e) }
+                            Box(Modifier.fillMaxSize().then(if (beyond > 0.01f) Modifier.blur(4.dp * beyond, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)) { CarouselFace(order[i], all, e, glint = i == centre) }
                             if (dim > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = dim)))
                         }
                     }
@@ -943,7 +943,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
 /** A carousel face: the game's whole cover, or "Ver todos" as the editor drew it — a 3×3 grid of the
  *  library's covers with "Ver todos" and the real count over a dark fade at the bottom. */
 @Composable
-private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compose.ui.unit.Dp) {
+private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compose.ui.unit.Dp, glint: Boolean = false) {
     if (game != null) {
         // The case sits inside a thin clear glass (owner, editor v73): a ~4 dp rim, nearly colourless so the background
         // shows through, lit unevenly like real glass (brighter at the top-left), a fine outer edge, a small specular
@@ -955,7 +955,7 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
         val offset = floatArrayOf(0.05f, 0.27f, 0.57f)[pattern]
         val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "glass")
         val clock = tr.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(period, easing = androidx.compose.animation.core.LinearEasing)), label = "glint")
-        val ring = 4.dp
+        val ring = 3.dp // thinner (owner, editor v74)
         Box(
             Modifier.fillMaxSize().drawWithContent {
                 drawContent()
@@ -963,17 +963,19 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                 val w = size.width; val h = size.height
                 val inset = rw / 2f
                 // The glass rim, lit unevenly.
-                drawRoundRect(Brush.linearGradient(0f to Color.White.copy(alpha = 0.42f), 0.22f to Color(0xFFD7E8FF).copy(alpha = 0.14f), 0.5f to Color(0xFFAAC8FF).copy(alpha = 0.05f),
-                        0.78f to Color(0xFF96B9F5).copy(alpha = 0.08f), 1f to Color(0xFFCDE1FF).copy(alpha = 0.26f), start = Offset(0f, 0f), end = Offset(w, h)),
+                // More real (owner, editor v74): bright at the top as if lit from above, almost invisible on the sides,
+                // a little light again at the bottom.
+                drawRoundRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.34f), 0.12f to Color(0xFFE1EEFF).copy(alpha = 0.10f), 0.45f to Color(0xFFC8DEFF).copy(alpha = 0.035f),
+                        0.85f to Color(0xFFB4CDFA).copy(alpha = 0.05f), 1f to Color(0xFFD2E4FF).copy(alpha = 0.16f)),
                     topLeft = Offset(inset, inset), size = androidx.compose.ui.geometry.Size(w - rw, h - rw), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(rw))
                 // Fine outer edge.
-                drawRoundRect(Color.White.copy(alpha = 0.34f), topLeft = Offset(px / 2f, px / 2f), size = androidx.compose.ui.geometry.Size(w - px, h - px), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(px))
+                drawRoundRect(Color.White.copy(alpha = 0.22f), topLeft = Offset(px / 2f, px / 2f), size = androidx.compose.ui.geometry.Size(w - px, h - px), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(px))
                 // Specular spot at the top-left corner.
                 drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.5f), Color.Transparent), center = Offset(rw * 1.6f, rw * 1.2f), radius = rw * 2.6f),
                     topLeft = Offset(-rw, -rw * 0.6f), size = androidx.compose.ui.geometry.Size(rw * 5.2f, rw * 3.6f))
                 // The glint: active for ~28 % of the cycle, then still.
                 val v = (clock.value + offset) % 1f
-                if (v in 0.6f..0.9f) {
+                if (glint && v in 0.6f..0.9f) { // only the case in front glints
                     val p = ((v - 0.6f) / 0.3f).let { if (it < 0.5f) 2f * it * it else 1f - (-2f * it + 2f).let { q -> q * q } / 2f }
                     val band = w * 0.12f
                     val (c, dir) = when (pattern) {
@@ -992,7 +994,7 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
         // original box — and a clear sleeve on top: a soft top sheen, a wide diagonal band and a thin one, edges that
         // catch the light, a hint of shade at the bottom. Drawn once; the art stays untouched.
         Box(
-            Modifier.fillMaxSize().background(Color(0xFF0B0C0F))
+            Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp)).background(Color(0xFF0B0C0F)) // rounded like the glass: no corners poking out
                 .drawWithContent {
                         drawContent()
                     // Satin plastic rim (as in the editor): a light edge all round, brighter on top, a darker bottom lip,
@@ -1003,6 +1005,8 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                     drawRect(Color.White.copy(alpha = 0.10f), style = androidx.compose.ui.graphics.drawscope.Stroke(px))
                     drawRect(Color.White.copy(alpha = 0.22f), size = androidx.compose.ui.geometry.Size(size.width, px))
                     drawRect(Color.Black.copy(alpha = 0.6f), topLeft = Offset(0f, size.height - px), size = androidx.compose.ui.geometry.Size(size.width, px))
+                    // The dark seam where the glass touches the case.
+                    drawRoundRect(Color.Black.copy(alpha = 0.55f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(px))
                 }
                 .padding(start = e * 2.75f, top = e * 2.75f, end = e * 5.5f, bottom = e * 3.44f),
         ) {
