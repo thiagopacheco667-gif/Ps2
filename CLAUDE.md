@@ -9,6 +9,7 @@ App Android de emulação de PS2 ("Nexus2"), fork do ARMSX2 (derivado do PCSX2, 
 - Nada de recomendações Turnip/Adreno para Mali; nunca trocar o driver sozinho.
 - Desempenho da emulação vem antes de qualquer efeito visual.
 - O dono autorizou executar as etapas sem pedir permissão; antes de cada etapa grande, mostrar arquivos/risco/estratégia.
+- Todo pedido ou comentário visual do dono: fazer PRIMEIRO no editor (artifact XyVsJeS9Q2GgoRSsQJvzpV); só implementar no app depois que ele analisar e aprovar.
 
 ## Onde fica cada coisa (platforms/android/app/src/main/java/com/armsx2/)
 - Navegação: navigation/AppRoute.kt, AppNavigation.kt, MainNavBar.kt (abas Início, Jogos, Memória, Conquistas, Sistema).
