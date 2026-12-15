@@ -436,7 +436,7 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
                 .clickable {
                     com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                     scope.launch {
-                        if (present) out.animateTo(1f, tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                        if (present) out.animateTo(1f, tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                         delay(60)
                         UiNavigator.openFrom(AppRoute.MemoryCardManager())
                         if (present) out.animateTo(0f, tween(220))
@@ -452,8 +452,10 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
             drawLine(Color(0xFF7896D2).copy(alpha = 0.10f), p(4.6f, 3f), p(8.4f, 10.8f), u)
             drawLine(Color(0xFF7896D2).copy(alpha = 0.10f), p(53.4f, 3f), p(49.6f, 10.8f), u)
             if (present) {
-                val dy = 5f * u * out.value
-                translate(top = dy) {
+                // At rest about half of the card is out (the "PS2" just peeks from the slot's shadow); tapped, it slides
+                // out until "PS2" shows whole, its back still inside the slot (owner, editor v58).
+                val dy = (-9f + 9f * out.value) * u
+                clipRect(top = 2.6f * u) { translate(top = dy) {
                     // Contact shadow on the shell.
                     withTransform({ scale(1f, 3.2f / 24f, pivot = p(29f, 47.5f)) }) {
                         drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent), center = p(29f, 47.5f), radius = 24f * u), 24f * u, p(29f, 47.5f))
@@ -479,7 +481,7 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
                         drawLine(Color.Black.copy(alpha = 0.5f), p(l, y + 0.8f), p(rr, y + 0.8f), 0.5f * u)
                     }
                     drawLine(Color.White.copy(alpha = 0.18f), p(6.2f, 36.4f), p(10.4f, 40f), 0.5f * u)
-                }
+                } }
                 // Inside the slot: the upper rim's shadow on the card, and the rim itself over its back edge.
                 drawPath(Path().apply { moveTo(9.6f * u, 3.6f * u); lineTo(48.4f * u, 3.6f * u); lineTo(49.6f * u, 12.4f * u); lineTo(9f * u, 12.4f * u); close() },
                     Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.92f), 0.55f to Color.Black.copy(alpha = 0.55f), 1f to Color.Transparent, startY = 3.6f * u, endY = 12.4f * u))
