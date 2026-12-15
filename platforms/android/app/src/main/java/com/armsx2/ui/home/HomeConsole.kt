@@ -171,7 +171,7 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
             androidx.compose.ui.text.buildAnnotatedString {
                 append("NEXUS"); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF8CC0FF))); append("2"); pop()
             },
-            fontSize = (32 * k).sp, lineHeight = (36 * k).sp, letterSpacing = (10.2f * k).sp, fontWeight = FontWeight.Light, color = Ink, maxLines = 1, softWrap = false,
+            fontSize = (32 * k).sp, lineHeight = (36 * k).sp, letterSpacing = (10.2f * k).sp, fontWeight = FontWeight.ExtraLight, color = Ink, maxLines = 1, softWrap = false,
             fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(start = (10.2f * k).dp, top = 6.dp * k),
         )
         // The light (owner, editor v57, after his reference): a hot point crosses left → right, swelling in the middle

@@ -966,13 +966,13 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                 // The glass rim, lit unevenly.
                 // More real (owner, editor v74): bright at the top as if lit from above, almost invisible on the sides,
                 // a little light again at the bottom.
-                drawRoundRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.34f), 0.12f to Color(0xFFE1EEFF).copy(alpha = 0.10f), 0.45f to Color(0xFFC8DEFF).copy(alpha = 0.035f),
-                        0.85f to Color(0xFFB4CDFA).copy(alpha = 0.05f), 1f to Color(0xFFD2E4FF).copy(alpha = 0.16f)),
+                drawRoundRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.16f), 0.12f to Color(0xFFE1EEFF).copy(alpha = 0.05f), 0.45f to Color(0xFFC8DEFF).copy(alpha = 0.02f),
+                        0.85f to Color(0xFFB4CDFA).copy(alpha = 0.025f), 1f to Color(0xFFD2E4FF).copy(alpha = 0.08f)),
                     topLeft = Offset(inset, inset), size = androidx.compose.ui.geometry.Size(w - rw, h - rw), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(rw))
                 // Fine outer edge.
-                drawRoundRect(Color.White.copy(alpha = 0.22f), topLeft = Offset(px / 2f, px / 2f), size = androidx.compose.ui.geometry.Size(w - px, h - px), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(px))
+                drawRoundRect(Color.White.copy(alpha = 0.07f), topLeft = Offset(px / 2f, px / 2f), size = androidx.compose.ui.geometry.Size(w - px, h - px), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(px))
                 // Specular spot at the top-left corner.
-                drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.5f), Color.Transparent), center = Offset(rw * 1.6f, rw * 1.2f), radius = rw * 2.6f),
+                drawOval(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.25f), Color.Transparent), center = Offset(rw * 1.6f, rw * 1.2f), radius = rw * 2.6f),
                     topLeft = Offset(-rw, -rw * 0.6f), size = androidx.compose.ui.geometry.Size(rw * 5.2f, rw * 3.6f))
                 // The glint: active for ~28 % of the cycle, then still.
                 val v = (clock.value + offset) % 1f
@@ -1031,8 +1031,8 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                 drawRect(Brush.verticalGradient(0.82f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.18f)))
                 drawRect(Color.White.copy(alpha = 0.07f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
                 // Clear-plastic edges catch the light on both sides (wider on the right, like the box's edge).
-                drawRect(Brush.horizontalGradient(listOf(Color(0xFFDCEBFF).copy(alpha = 0.26f), Color.Transparent), startX = 0f, endX = 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(4.dp.toPx(), h))
-                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFDCEBFF).copy(alpha = 0.24f)), startX = w - 5.dp.toPx(), endX = w), topLeft = Offset(w - 5.dp.toPx(), 0f), size = androidx.compose.ui.geometry.Size(5.dp.toPx(), h))
+                drawRect(Brush.horizontalGradient(listOf(Color(0xFFDCEBFF).copy(alpha = 0.08f), Color.Transparent), startX = 0f, endX = 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(4.dp.toPx(), h))
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFDCEBFF).copy(alpha = 0.08f)), startX = w - 5.dp.toPx(), endX = w), topLeft = Offset(w - 5.dp.toPx(), 0f), size = androidx.compose.ui.geometry.Size(5.dp.toPx(), h))
             })
         }
         }
