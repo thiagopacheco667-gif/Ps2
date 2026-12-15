@@ -96,7 +96,7 @@ private val Grey = Color(0xFFA9BBDA)
 private val Dim = Color(0xFF7686A6)
 
 /** Ink printed on the shell: a dark lip above, a faint light catch below. */
-private val Printed = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, -1.5f), 0f))
+private val Printed = TextStyle(fontFamily = com.armsx2.ui.theme.NexusInter, shadow = Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, -1.5f), 0f))
 
 /** The console shell: matte night-blue plastic, a soft highlight at the top-left, a faint vertical grain and a
  *  chamfered edge (light top lip, dark bottom lip). */
@@ -171,6 +171,8 @@ internal fun ConsoleSlab(
             .border(1.dp, Color(0xFF1E2D52), shape)
             .padding(16.dp * k),
     ) {
+      // The app's own face (Inter) everywhere on the console, never the phone's system font (owner, 14/12).
+      androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = com.armsx2.ui.theme.NexusInter)) {
         // A fixed height (owner, 13/12): the panel no longer grows with a two-line name and pushes the shelf around.
         Row(Modifier.fillMaxWidth().height(256.dp * k)) {
             // Left: the disc in its tray, the two memory card slots under it; on "Ver todos" there is no disc.
@@ -248,17 +250,21 @@ internal fun ConsoleSlab(
                     val pill = RoundedCornerShape(14.dp * k)
                     val keySrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     val down by keySrc.collectIsPressedAsState()
-                    val sink by androidx.compose.animation.core.animateDpAsState(if (down) 4.dp * k else 0.dp, tween(80), label = "key")
+                    val press by androidx.compose.animation.core.animateFloatAsState(if (down) 1f else 0f, tween(80), label = "key")
                     Row(
                         focus.weight(1f).height(56.dp * k)
+                            // A key seated in an even recess of the shell (owner, 14/12: centred, not lifted): dark well,
+                            // light lower lip; the cap sinks (scales down a hair and darkens) when pressed.
                             .drawBehind {
-                                val base = 5.dp.toPx() * k
-                                drawRoundRect(Color(0xFF060C1A), Offset(-3.dp.toPx(), -3.dp.toPx()), Size(size.width + 6.dp.toPx(), size.height + 6.dp.toPx()), CornerRadius(17.dp.toPx() * k))
-                                drawRoundRect(Color(0xFF4B5878), Offset(0f, base), Size(size.width, size.height - base), CornerRadius(14.dp.toPx() * k))
+                                drawRoundRect(Color(0xFF04080F), cornerRadius = CornerRadius(17.dp.toPx() * k))
+                                drawRoundRect(Color(0xFFAAC8FF).copy(alpha = 0.14f), Offset(2f, 2f), Size(size.width - 4f, size.height - 4f), CornerRadius(16.dp.toPx() * k), style = Stroke(1f))
                             }
-                            .padding(top = sink, bottom = 5.dp * k - sink)
+                            .padding(4.dp * k)
+                            .graphicsLayer { val s = 1f - 0.03f * press; scaleX = s; scaleY = s }
+                            .shadow((3f * (1f - press)).dp, pill, ambientColor = Color.Black, spotColor = Color.Black)
                             .padFocusRing(pill).clip(pill)
                             .background(Brush.verticalGradient(listOf(Color(0xFFF4F8FF), Color(0xFFD7E2F3), Color(0xFFC3D1E8))))
+                            .drawWithContent { drawContent(); if (press > 0f) drawRect(Color.Black.copy(alpha = 0.12f * press)) }
                             .clickable(interactionSource = keySrc, indication = null) {
                                 com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                                 when {
@@ -287,6 +293,7 @@ internal fun ConsoleSlab(
             }
         }
     }
+  }
 }
 
 /** The inserted game's disc in a recessed tray; turns slowly and brakes to a stop while a game runs. */
@@ -366,7 +373,14 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
                 .drawBehind {
                     // Only the opening, cut into the shell (owner, editor v36: no box around it): a dark slit with
                     // shadow inside and a lit lower lip.
-                    val x = 7.dp.toPx() * k; val y = 8.dp.toPx() * k; val w = size.width - 14.dp.toPx() * k; val h = 7.dp.toPx() * k
+                    val x = 6.dp.toPx() * k; val y = 7.dp.toPx() * k; val w = size.width - 12.dp.toPx() * k; val h = 9.dp.toPx() * k
+                    if (present) {
+                        // Contact shadow of the card on the shell, and a soft one under its body.
+                        val cy = 46.dp.toPx() * k; val rw = 27.dp.toPx() * k; val rh = 6.dp.toPx() * k
+                        withTransform({ scale(1f, rh / rw, pivot = Offset(size.width / 2f, cy)) }) {
+                            drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.75f), Color.Transparent), center = Offset(size.width / 2f, cy), radius = rw), rw, Offset(size.width / 2f, cy))
+                        }
+                    }
                     drawRoundRect(Color(0xFF050A16), Offset(x - 1f, y - 1f), Size(w + 2f, h + 2f), CornerRadius(3.dp.toPx()))
                     drawRoundRect(Brush.verticalGradient(listOf(Color.Black, Color(0xFF03060E)), startY = y, endY = y + h), Offset(x, y), Size(w, h), CornerRadius(3.dp.toPx()))
                     drawLine(Color(0xFFAAC8FF).copy(alpha = 0.22f), Offset(x + 2f, y + h + 1f), Offset(x + w - 2f, y + h + 1f), 1.dp.toPx())
@@ -462,7 +476,7 @@ private fun ClockVisor(k: Float) {
     ) {
         Text(
             time, fontSize = (36 * k).sp, lineHeight = (38 * k).sp, fontWeight = FontWeight.Light, letterSpacing = (1 * k).sp, color = Color(0xFFCFE3FF), maxLines = 1, softWrap = false,
-            style = TextStyle(shadow = Shadow(Color(0xFF78B4FF).copy(alpha = 0.75f), Offset.Zero, 14f)), modifier = Modifier.weight(1f),
+            style = TextStyle(fontFamily = com.armsx2.ui.theme.NexusInter, shadow = Shadow(Color(0xFF78B4FF).copy(alpha = 0.75f), Offset.Zero, 14f)), modifier = Modifier.weight(1f),
         )
         Column(horizontalAlignment = Alignment.End) {
             Text(date, fontSize = (10.5f * k).sp, letterSpacing = (1.2f * k).sp, fontWeight = FontWeight.SemiBold, color = Blue, maxLines = 1, softWrap = false)
