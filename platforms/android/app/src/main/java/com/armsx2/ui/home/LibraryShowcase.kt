@@ -32,6 +32,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.drawWithContent
@@ -649,7 +650,13 @@ internal fun YearGridLibrary(
     val favLabel = str("nexus.library.favorites")
     fun label(y: Int?) = when (y) { null -> allLabel; 0 -> noYearLabel; STOP_RECENT -> recentLabel; STOP_FAVORITES -> favLabel; else -> y.toString() }
     val sortLabel = str(when (sort) { HomeSort.RecentlyPlayed -> "nexus.lib.sort.recent"; HomeSort.PlayTime -> "nexus.lib.sort.played"; else -> "nexus.lib.sort.title" })
-    Column(modifier.fillMaxSize().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)) {
+    // Clear of the status bar and of the camera cutout (owner, 16/12: the Poco X7 Pro's notch sat on "Biblioteca";
+    // with the status bar hidden its inset is zero, so the cutout inset is what counts).
+    val topInset = maxOf(
+        androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding(),
+        androidx.compose.foundation.layout.WindowInsets.displayCutout.asPaddingValues().calculateTopPadding(),
+    )
+    Column(modifier.fillMaxSize().padding(top = topInset)) {
         // Header: the N, BIBLIOTECA, how many of the pool are shown and the order (tap to change), search and sort.
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF0B0F1C)), contentAlignment = Alignment.Center) {
