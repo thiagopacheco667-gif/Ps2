@@ -863,7 +863,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                 val sc = p.p * (1f - 0.18f * minOf(ak, 2.2f))
                                 scaleX = sc; scaleY = sc
                                 rotationY = minOf(maxOf(k, -2.2f), 2.2f) * 25f
-                                cameraDistance = 420f / 192f * wPx
+                                cameraDistance = 420f / 192f * wPx / 72f
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, coverHPx / size.height)
                                 // The far ones fade (their slivers sat in Android's back-gesture edge), never above 60 %.
                                 alpha = (if (ak > 1.5f) minOf(0.6f, (2f - ak) * 2f) else 1f).coerceIn(0f, 1f)
