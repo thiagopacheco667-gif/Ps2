@@ -220,6 +220,9 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
         // Smaller bubble (owner, editor v94): 32 dp at rest, a 24 dp point of light in flight; on landing it grows to
         // 35 and settles back to 32 — the pulse confirms the tap. The bubble box is 35 dp; scale never goes above 1.
         val rest = 32f / 35f; val flight = 24f / 35f
+        // The bubble and its notch follow the screen width as the Home does (owner, 16/12): sized for the editor's
+        // 443 dp phone, smaller on narrower ones (407 dp read 8.4 % of the width instead of 7 %).
+        val kn = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 443f).coerceIn(0.8f, 1f)
         fun frame(t: Float, x0: Float, x1: Float, seat: Float, high: Float): F {
             if (from == to || t >= 1f) return F(x1, seat, x1, 1f, rest, 1f, 1f, 0f)
             return when {
@@ -242,7 +245,7 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
             val u = density.density
             val W = size.width; val H = size.height
             val f = frame(prog.value, slot(W, from), slot(W, to), 10f * u, -17f * u)
-            val top = 14f * u; val R = (H - top) / 2f; val dip = 20f * u * f.d; val w = 29f * u; val x = f.nx
+            val top = 14f * u; val R = (H - top) / 2f; val dip = 20f * u * kn * f.d; val w = 29f * u * kn; val x = f.nx
             val a = maxOf(R + 2f * u, x - w - 10f * u); val b = minOf(W - R - 2f * u, x + w + 10f * u)
             val path = Path().apply {
                 moveTo(R, top); lineTo(a, top)
@@ -297,7 +300,7 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
                     val fr = frame(prog.value, slot(wPx, from), slot(wPx, to), 10f * u, -17f * u)
                     translationX = fr.bx - 17.5f * u
                     translationY = fr.by
-                    scaleX = fr.sc; scaleY = fr.sc
+                    scaleX = fr.sc * kn; scaleY = fr.sc * kn
                 }
                 .shadow(6.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(CircleShape)
