@@ -590,6 +590,16 @@ fun HomeScreen(
                         onDetails = { menuGame = it },
                         filters = {},
                         modifier = Modifier.weight(1f),
+                        years = state.years,
+                        hasNoYear = state.hasNoYear,
+                        yearFilter = state.yearFilter,
+                        poolCount = state.poolCount,
+                        onYear = { viewModel.setYearFilter(it) },
+                        onSearch = { LibraryKeyboard.open(viewModel.state.value.query, viewModel::setQuery, searchPlaceholder) },
+                        onSort = {
+                            val entries = HomeSort.entries
+                            viewModel.setSort(entries[(viewModel.state.value.sort.ordinal + 1) % entries.size])
+                        },
                     )
                 }
             } else {
@@ -2676,13 +2686,16 @@ object HomeInputController {
      *  the touch-only toolbar toggle. */
     fun cycleLayout(): Boolean {
         val viewModel = owner ?: return false
-        viewModel.toggleLayout()
+        // The library is the year grid now (owner, 16/12): R1 moves the rail's light to the next year.
+        viewModel.stepYear(+1)
         return true
     }
 
     /** Cycle the library sort order (bound to L1). */
     fun cycleSort(): Boolean {
         val viewModel = owner ?: return false
+        // L1: the previous year on the rail (owner, 16/12); sorting has its own button in the header.
+        if (viewModel.state.value.layout == LibraryLayout.Showcase) { viewModel.stepYear(-1); return true }
         val entries = HomeSort.entries
         val next = entries[(viewModel.state.value.sort.ordinal + 1) % entries.size]
         viewModel.setSort(next)

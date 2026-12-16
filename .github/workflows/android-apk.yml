@@ -62,15 +62,26 @@ jobs:
           key: ccache-arm64-${{ github.run_id }}
           restore-keys: ccache-arm64-
 
+      - name: Cache Gradle downloads
+        # Nexus2: every run downloaded all of Gradle's dependencies from Maven Central again, and Central
+        # now answers runners with 429 (Too Many Requests), failing builds before they start. Keep them.
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ hashFiles('platforms/android/**/*.gradle*', 'platforms/android/gradle/libs.versions.toml', 'platforms/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-deps-
+
       - name: Resolve Gradle plugins (retries on download hiccups)
         # Nexus2: the foojay toolchain plugin download from the Gradle plugin portal fails now and
         # then ("Plugin ... was not found"), which failed the whole build in under a minute. Resolve
         # the plugins first, up to three tries; once cached, the real build below doesn't fetch them.
         run: |
-          for i in 1 2 3; do
+          for i in 1 2 3 4 5; do
             ./gradlew help -q && exit 0
-            echo "Gradle plugin resolution failed (try $i of 3); retrying in 20 s"
-            sleep 20
+            echo "Gradle dependency resolution failed (try $i of 5); retrying in $((i * 45)) s"
+            sleep $((i * 45))
           done
           exit 1
 

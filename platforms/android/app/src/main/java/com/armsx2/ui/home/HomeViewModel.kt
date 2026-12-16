@@ -45,6 +45,12 @@ data class HomeUiState(
     val scanning: Boolean = false,
     val error: String? = null,
     val selectedIndex: Int = 0,
+    /** Nexus2 library year rail (owner, 16/12): null = every year, 0 = "no year", else that year. */
+    val yearFilter: Int? = null,
+    val years: List<Int> = emptyList(),
+    val hasNoYear: Boolean = false,
+    /** How many games the rail's choice is taken from (the "9 of 48"). */
+    val poolCount: Int = 0,
     val initialized: Boolean = false,
 )
 
@@ -205,6 +211,20 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         state.value = buildState(state.value.copy(filter = LibraryFilter.All, regionFilter = value))
     }
 
+    /** Nexus2: the library's year rail; null = all years, 0 = games with no known year. */
+    fun setYearFilter(value: Int?) {
+        state.value = buildState(state.value.copy(yearFilter = value, selectedIndex = 0))
+    }
+
+    /** L1/R1 on the year rail: the previous/next stop (Todos, the years, Sem ano), clamped at the ends. */
+    fun stepYear(delta: Int) {
+        val s = state.value
+        val stops = listOf<Int?>(null) + s.years + (if (s.hasNoYear) listOf<Int?>(0) else emptyList())
+        val at = stops.indexOf(s.yearFilter).coerceAtLeast(0)
+        val next = stops[(at + delta).coerceIn(0, stops.lastIndex)]
+        if (next != s.yearFilter) setYearFilter(next)
+    }
+
     /** Nexus2: the ⋮ menu's "Favourites only" toggle. */
     fun setFavoritesOnly(value: Boolean) {
         state.value = buildState(state.value.copy(favoritesOnly = value, duplicatesOnly = if (value) false else state.value.duplicatesOnly))
@@ -259,7 +279,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val regions = base.allGames.mapNotNull { it.region }.groupingBy { it }.eachCount()
             .entries.sortedByDescending { it.value }.map { it.key }
         val activeRegion = base.regionFilter?.takeIf { it in regions }
-        val filtered = base.allGames.filter { game ->
+        val pooled = base.allGames.filter { game ->
             val query = base.query.trim()
             (!base.favoritesOnly || com.armsx2.Favorites.isFavorite(game)) &&
             when (base.filter) {
@@ -283,6 +303,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     game.serial?.contains(query, ignoreCase = true) == true ||
                     game.extension.contains(query, ignoreCase = true))
         }
+        // The year rail (owner, 16/12): the years the current pool has, and that pool narrowed to the chosen one.
+        val app = getApplication<Application>()
+        val yearOf = pooled.associateWith { com.armsx2.ui.nexus.GameGenre.yearOf(app, it.serial) }
+        val years = yearOf.values.filterNotNull().distinct().sorted()
+        val hasNoYear = yearOf.values.any { it == null }
+        val activeYear = base.yearFilter?.takeIf { (it == 0 && hasNoYear) || it in years }
+        val pool = pooled.size
+        val filtered = if (activeYear == null) pooled else pooled.filter { (yearOf[it] ?: 0) == activeYear }
         // sortKey(), not the displayed title: a Japanese title sorts by its kana reading
         // (GameDB name-sort), because sorting the kanji sorts by codepoint — which is the
         // "sort by name-sort" half of issue #338.
@@ -305,6 +333,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             duplicateCount = duplicateKeys.size,
             regions = regions,
             regionFilter = activeRegion,
+            yearFilter = activeYear,
+            years = years,
+            hasNoYear = hasNoYear,
+            poolCount = pool,
             selectedIndex = base.selectedIndex.coerceIn(0, (sorted.size - 1).coerceAtLeast(0)),
         )
     }
