@@ -2851,5 +2851,8 @@
  "nexus.library.countOf": "{n} de {total} jogos",
  "nexus.library.allYears": "Todos",
  "nexus.library.noYear": "Sem ano",
- "nexus.library.sort": "Ordenar"
+ "nexus.library.sort": "Ordenar",
+ "nexus.library.recent": "Recentes",
+ "nexus.library.favorites": "★ Favoritos",
+ "nexus.lib.sort.played": "Tempo jogado"
 }

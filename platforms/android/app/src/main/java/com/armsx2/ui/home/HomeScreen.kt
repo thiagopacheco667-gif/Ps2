@@ -85,6 +85,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
@@ -565,10 +566,11 @@ fun HomeScreen(
                     Modifier.fillMaxSize().background(
                         // As laid out by the owner: the game's colour at the top, a third of it at 45%,
                         // night blue at the bottom.
+                        // Kept, but contained (design review, 16/12): less saturated, night blue sooner.
                         Brush.verticalGradient(
-                            0f to tone,
-                            0.30f to tone,
-                            0.75f to Color(0xFF050B1C),
+                            0f to tone.copy(alpha = 0.6f).compositeOver(Color(0xFF050B1C)),
+                            0.25f to tone.copy(alpha = 0.3f).compositeOver(Color(0xFF050B1C)),
+                            0.65f to Color(0xFF050B1C),
                         ),
                     ),
                 )
@@ -594,11 +596,14 @@ fun HomeScreen(
                         hasNoYear = state.hasNoYear,
                         yearFilter = state.yearFilter,
                         poolCount = state.poolCount,
+                        stopCounts = state.stopCounts,
                         onYear = { viewModel.setYearFilter(it) },
                         onSearch = { LibraryKeyboard.open(viewModel.state.value.query, viewModel::setQuery, searchPlaceholder) },
+                        sort = state.sort,
                         onSort = {
-                            val entries = HomeSort.entries
-                            viewModel.setSort(entries[(viewModel.state.value.sort.ordinal + 1) % entries.size])
+                            // Name → recently played → time played (owner's editor, 16/12).
+                            val cycle = listOf(HomeSort.Title, HomeSort.RecentlyPlayed, HomeSort.PlayTime)
+                            viewModel.setSort(cycle[(cycle.indexOf(viewModel.state.value.sort) + 1).mod(cycle.size)])
                         },
                     )
                 }

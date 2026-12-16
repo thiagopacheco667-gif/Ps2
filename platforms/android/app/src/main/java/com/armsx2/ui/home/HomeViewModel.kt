@@ -13,7 +13,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import androidx.core.content.edit
 
-enum class HomeSort { Title, RecentlyPlayed, Compatibility }
+enum class HomeSort { Title, RecentlyPlayed, Compatibility, PlayTime }
+
+/** Library rail stops before the years (owner, 16/12): recently played and favourites. */
+internal const val STOP_RECENT = -1
+internal const val STOP_FAVORITES = -2
 
 /** Showcase (Vitrine): the selected game presented large, its year/genre/region and the collection
  *  of covers below to pick from (owner's reference, 11/12). Grid, List and Shelf as before. */
@@ -51,6 +55,8 @@ data class HomeUiState(
     val hasNoYear: Boolean = false,
     /** How many games the rail's choice is taken from (the "9 of 48"). */
     val poolCount: Int = 0,
+    /** Games per rail stop (year, 0 = no year, STOP_RECENT, STOP_FAVORITES). */
+    val stopCounts: Map<Int, Int> = emptyMap(),
     val initialized: Boolean = false,
 )
 
@@ -91,6 +97,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // Library-wide RetroAchievements progress. Hooked here because this is where the game
             // list lives, and the sync needs paths to hash. No-op unless a web API key is set.
             if (nativeReady) com.armsx2.RaLibrary.onLibraryLoaded(state.value.allGames)
+            learnDiscYears()
             if (nativeReady && pendingInitialScan) refresh()
         } else if (nativeReady && pendingInitialScan) {
             refresh()
@@ -135,6 +142,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                     state.value.copy(allGames = games, scanning = false, initialized = true),
                 )
                 com.armsx2.RaLibrary.onLibraryLoaded(games)
+                learnDiscYears()
                 if (chime) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.LOADED)
             }.onFailure { failure ->
                 pendingInitialScan = false
@@ -211,15 +219,30 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         state.value = buildState(state.value.copy(filter = LibraryFilter.All, regionFilter = value))
     }
 
+    /** Games with no known year: read the disc's mastering year (plain .iso), then rebuild the rail. */
+    private fun learnDiscYears() {
+        val games = state.value.allGames
+        scope.launch {
+            val learnt = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                runCatching { com.armsx2.ui.nexus.GameGenre.learnDiscYears(getApplication<Application>(), games) }.getOrDefault(false)
+            }
+            if (learnt) state.value = buildState(state.value)
+        }
+    }
+
     /** Nexus2: the library's year rail; null = all years, 0 = games with no known year. */
     fun setYearFilter(value: Int?) {
-        state.value = buildState(state.value.copy(yearFilter = value, selectedIndex = 0))
+        // The picked game stays picked when the new stop has it (design review, 16/12); else the first.
+        val keep = state.value.visibleGames.getOrNull(state.value.selectedIndex)
+        val next = buildState(state.value.copy(yearFilter = value, selectedIndex = 0))
+        val at = keep?.let { k -> next.visibleGames.indexOfFirst { it.uri == k.uri } } ?: -1
+        state.value = if (at > 0) next.copy(selectedIndex = at) else next
     }
 
     /** L1/R1 on the year rail: the previous/next stop (Todos, the years, Sem ano), clamped at the ends. */
     fun stepYear(delta: Int) {
         val s = state.value
-        val stops = listOf<Int?>(null) + s.years + (if (s.hasNoYear) listOf<Int?>(0) else emptyList())
+        val stops = listOf<Int?>(STOP_RECENT, STOP_FAVORITES, null) + s.years + (if (s.hasNoYear) listOf<Int?>(0) else emptyList())
         val at = stops.indexOf(s.yearFilter).coerceAtLeast(0)
         val next = stops[(at + delta).coerceIn(0, stops.lastIndex)]
         if (next != s.yearFilter) setYearFilter(next)
@@ -308,9 +331,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val yearOf = pooled.associateWith { com.armsx2.ui.nexus.GameGenre.yearOf(app, it.serial) }
         val years = yearOf.values.filterNotNull().distinct().sorted()
         val hasNoYear = yearOf.values.any { it == null }
-        val activeYear = base.yearFilter?.takeIf { (it == 0 && hasNoYear) || it in years }
+        val activeYear = base.yearFilter?.takeIf { (it == 0 && hasNoYear) || it in years || it == STOP_RECENT || it == STOP_FAVORITES }
         val pool = pooled.size
-        val filtered = if (activeYear == null) pooled else pooled.filter { (yearOf[it] ?: 0) == activeYear }
+        val stopCounts = HashMap<Int, Int>().apply {
+            yearOf.values.forEach { y -> val k = y ?: 0; this[k] = (this[k] ?: 0) + 1 }
+            put(STOP_RECENT, pooled.count { recentOrder.containsKey(it.uri.toString()) })
+            put(STOP_FAVORITES, pooled.count { com.armsx2.Favorites.isFavorite(it) })
+        }
+        val filtered = when (activeYear) {
+            null -> pooled
+            STOP_RECENT -> pooled.filter { recentOrder.containsKey(it.uri.toString()) }
+            STOP_FAVORITES -> pooled.filter { com.armsx2.Favorites.isFavorite(it) }
+            else -> pooled.filter { (yearOf[it] ?: 0) == activeYear }
+        }
         // sortKey(), not the displayed title: a Japanese title sorts by its kana reading
         // (GameDB name-sort), because sorting the kanji sorts by codepoint — which is the
         // "sort by name-sort" half of issue #338.
@@ -320,6 +353,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             HomeSort.Title -> filtered.sortedBy { it.sortKey(forceEn).lowercase() }
             HomeSort.RecentlyPlayed -> filtered.sortedWith(
                 compareBy<GameInfo> { recentOrder[it.uri.toString()] ?: Int.MAX_VALUE }
+                    .thenBy { it.sortKey(forceEn).lowercase() },
+            )
+            HomeSort.PlayTime -> filtered.sortedWith(
+                compareByDescending<GameInfo> { it.serial?.let { s -> com.armsx2.PlayTime.playedSeconds(s) } ?: 0L }
                     .thenBy { it.sortKey(forceEn).lowercase() },
             )
             HomeSort.Compatibility -> filtered.sortedWith(
@@ -337,6 +374,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             years = years,
             hasNoYear = hasNoYear,
             poolCount = pool,
+            stopCounts = stopCounts,
             selectedIndex = base.selectedIndex.coerceIn(0, (sorted.size - 1).coerceAtLeast(0)),
         )
     }
