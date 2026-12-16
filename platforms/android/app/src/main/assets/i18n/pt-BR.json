@@ -2854,5 +2854,9 @@
  "nexus.library.sort": "Ordenar",
  "nexus.library.recent": "Recentes",
  "nexus.library.favorites": "★ Favoritos",
- "nexus.lib.sort.played": "Tempo jogado"
+ "nexus.lib.sort.played": "Tempo jogado",
+ "nexus.library.releasedIn": "lançados em {year}",
+ "nexus.library.releaseYear": "Ano de lançamento",
+ "nexus.library.gameOne": "{n} jogo",
+ "nexus.library.gameMany": "{n} jogos"
 }

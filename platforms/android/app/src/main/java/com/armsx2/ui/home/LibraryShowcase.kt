@@ -657,7 +657,7 @@ internal fun YearGridLibrary(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         str("nexus.library.countOf").replace("{n}", games.size.toString()).replace("{total}", poolCount.toString()) +
-                            (if (yearFilter != null) " · " + label(yearFilter) else ""),
+                            (if (yearFilter == null) "" else if (yearFilter > 0) " · " + str("nexus.library.releasedIn").replace("{year}", yearFilter.toString()) else " · " + label(yearFilter)),
                         fontSize = 11.sp, letterSpacing = 0.4.sp, color = Ink2, maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusInter,
                     )
                     // The order, capitalised, with a drawn chevron (Inter has no "▾": it showed as a dot on the phone).
@@ -686,13 +686,8 @@ internal fun YearGridLibrary(
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp).padding(top = 8.dp).height(60.dp), verticalAlignment = Alignment.Top) {
-            PadChip("L1", Modifier.padding(top = 9.dp))
-            Spacer(Modifier.width(6.dp))
-            YearRail(stops, yearFilter, ::label, stopCounts, onYear, Modifier.weight(1f).fillMaxHeight())
-            Spacer(Modifier.width(6.dp))
-            PadChip("R1", Modifier.padding(top = 9.dp))
-        }
+        // The light ruler (owner's choice, editor v102): no pad hints (owner, 16/12).
+        YearRuler(years, hasNoYear, yearFilter, stopCounts, onYear, Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 8.dp).height(62.dp))
         // The covers, on a reflecting floor.
         val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
         LaunchedEffect(Unit) { HomeInputController.setColumnCount(3) }
@@ -744,14 +739,6 @@ internal fun YearGridLibrary(
 }
 
 @Composable
-private fun PadChip(text: String, modifier: Modifier = Modifier) {
-    Box(
-        modifier.height(16.dp).widthIn(min = 22.dp).clip(RoundedCornerShape(5.dp)).border(1.dp, Blue.copy(alpha = 0.35f), RoundedCornerShape(5.dp)).padding(horizontal = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) { Text(text, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = Ink2, maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusInter) }
-}
-
-@Composable
 private fun RoundTool(label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
         Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF0C1730).copy(alpha = 0.5f))
@@ -759,74 +746,6 @@ private fun RoundTool(label: String, onClick: () -> Unit, content: @Composable (
             .clickable(onClickLabel = label) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onClick() },
         contentAlignment = Alignment.Center,
     ) { content() }
-}
-
-/** The stops on a fine line; the point of light runs to the chosen one; a count under each; ends fade when it scrolls. */
-@Composable
-private fun YearRail(stops: List<Int?>, chosen: Int?, label: (Int?) -> String, counts: Map<Int, Int>, onYear: (Int?) -> Unit, modifier: Modifier) {
-    val centres = remember { androidx.compose.runtime.mutableStateMapOf<Int, Float>() }
-    val at = stops.indexOf(chosen).coerceAtLeast(0)
-    val lightX = remember { androidx.compose.animation.core.Animatable(Float.NaN) }
-    val target = centres[at]
-    LaunchedEffect(target) {
-        if (target == null) return@LaunchedEffect
-        if (lightX.value.isNaN()) lightX.snapTo(target) else lightX.animateTo(target, tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-    }
-    val scroll = androidx.compose.foundation.rememberScrollState()
-    val total = counts.filterKeys { it >= 0 }.values.sum()
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val e = 16.dp.toPx() / size.width
-                drawRect(Brush.horizontalGradient(0f to Color.Transparent, e to Color.Black, 1f - e to Color.Black, 1f to Color.Transparent),
-                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-            },
-    ) {
-        val viewport = constraints.maxWidth.toFloat()
-        LaunchedEffect(target, viewport) { if (target != null) runCatching { scroll.animateScrollTo((target - viewport / 2f).toInt().coerceAtLeast(0)) } }
-        Row(
-            Modifier.horizontalScroll(scroll).widthIn(min = maxWidth).fillMaxHeight().padding(horizontal = 16.dp)
-                .drawBehind {
-                    val y = 34.dp.toPx(); val h = 1.dp.toPx()
-                    drawRect(Brush.horizontalGradient(0f to Color(0xFF7FB3FF).copy(alpha = 0f), 0.12f to Color(0xFF7FB3FF).copy(alpha = 0.28f), 0.88f to Color(0xFF7FB3FF).copy(alpha = 0.28f), 1f to Color(0xFF7FB3FF).copy(alpha = 0f)),
-                        Offset(0f, y - h / 2f), androidx.compose.ui.geometry.Size(size.width, h))
-                    val x = lightX.value
-                    if (!x.isNaN()) {
-                        val c = Offset(x, y)
-                        val r = 18.dp.toPx()
-                        withTransform({ scale(1f, 0.5f, pivot = c) }) {
-                            drawCircle(Brush.radialGradient(listOf(Blue.copy(alpha = 0.45f), Color.Transparent), center = c, radius = r), r, c)
-                        }
-                        val s = 9.dp.toPx()
-                        withTransform({ scale(1f, 4f / 18f, pivot = c) }) {
-                            drawCircle(Brush.radialGradient(0f to Ink, 0.6f to Blue.copy(alpha = 0.6f), 1f to Color.Transparent, center = c, radius = s), s, c)
-                        }
-                    }
-                },
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            stops.forEachIndexed { i, y ->
-                val on = i == at
-                // "Sem ano" and the first year stand apart from what comes before them.
-                if (y == 0 || y == null) Box(Modifier.padding(top = 8.dp).width(1.dp).height(18.dp).background(Blue.copy(alpha = 0.2f)))
-                Box(
-                    Modifier.fillMaxHeight().widthIn(min = 30.dp)
-                        .onGloballyPositionedCompat { cx -> centres[i] = cx }
-                        .clickable(onClickLabel = label(y)) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onYear(y) },
-                    contentAlignment = Alignment.TopCenter,
-                ) {
-                    Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
-                        Text(label(y), fontSize = if (on) 13.5.sp else 12.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
-                            letterSpacing = 0.5.sp, color = if (on) Ink else Color(0xFF7686A6), maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusInter)
-                    }
-                    val n = if (y == null) total else counts[y] ?: 0
-                    Text(n.toString(), fontSize = 10.sp, fontWeight = FontWeight.Medium, color = Color(0xFF7FB3FF).copy(alpha = 0.6f), maxLines = 1,
-                        fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(top = 39.dp))
-                }
-            }
-        }
-    }
 }
 
 /** Reports the element's horizontal centre in its parent. */
@@ -962,13 +881,136 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
                 .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // The pad's A, as a hint.
-            Box(Modifier.size(16.dp).border(1.dp, Color(0xFF0A1430), CircleShape), contentAlignment = Alignment.Center) {
-                Text("A", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF0A1430), maxLines = 1)
+            androidx.compose.foundation.Canvas(Modifier.size(12.dp)) {
+                val u = size.width / 24f
+                drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(7f * u, 4f * u); lineTo(20f * u, 12f * u); lineTo(7f * u, 20f * u); close() }, Color(0xFF0A1430))
             }
             Spacer(Modifier.width(7.dp))
             Text(str("nexus.home.playNow").uppercase(), fontSize = 13.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0A1430), maxLines = 1,
                 fontFamily = com.armsx2.ui.theme.NexusInter)
+        }
+    }
+}
+
+/** Clock and star, drawn (no icon font): Recentes and Favoritos on the ruler. */
+@Composable
+private fun RulerIcon(fav: Boolean, tint: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(12.dp)) {
+        val u = size.width / 24f
+        if (fav) {
+            drawPath(androidx.compose.ui.graphics.Path().apply {
+                moveTo(12f * u, 3f * u); lineTo(14.7f * u, 8.6f * u); lineTo(20.8f * u, 9.5f * u); lineTo(16.4f * u, 13.8f * u); lineTo(17.4f * u, 19.9f * u)
+                lineTo(12f * u, 17f * u); lineTo(6.6f * u, 19.9f * u); lineTo(7.6f * u, 13.8f * u); lineTo(3.2f * u, 9.5f * u); lineTo(9.3f * u, 8.6f * u); close()
+            }, tint)
+        } else {
+            val st = androidx.compose.ui.graphics.drawscope.Stroke(2f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(tint, 9f * u, center, style = st)
+            drawLine(tint, Offset(12f * u, 7f * u), Offset(12f * u, 12f * u), 2f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(tint, Offset(12f * u, 12f * u), Offset(15f * u, 14f * u), 2f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+}
+
+/**
+ * The light ruler (owner's choice, editor v102): Recentes, Favoritos and Todos as small shortcuts at the left; then
+ * "ANO DE LANÇAMENTO" over the logo's optical line, every year from one before the first to one after the last
+ * (years with no game are dimmed and can't be picked), the count under each ("2 jogos"), and the point of light on
+ * the chosen year; "Sem ano" at the right. Many years scroll, the chosen one kept in view.
+ */
+@Composable
+private fun YearRuler(years: List<Int>, hasNoYear: Boolean, chosen: Int?, counts: Map<Int, Int>, onYear: (Int?) -> Unit, modifier: Modifier) {
+    val pick: (Int?) -> Unit = { y -> com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onYear(y) }
+    Row(modifier, verticalAlignment = Alignment.Top) {
+        // Shortcuts.
+        Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            for (k in listOf(STOP_RECENT, STOP_FAVORITES, null)) {
+                val on = chosen == k
+                val tint = if (on) Ink else Color(0xFF8A9BBD)
+                Row(
+                    Modifier.clickable(onClickLabel = str(when (k) { STOP_RECENT -> "nexus.library.recent"; STOP_FAVORITES -> "nexus.library.favorites"; else -> "nexus.library.allYears" })) { pick(k) }
+                        .drawBehind { if (on) drawLine(Blue, Offset(0f, size.height), Offset(size.width, size.height), 1.5f.dp.toPx()) }
+                        .padding(vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    when (k) {
+                        STOP_RECENT -> RulerIcon(false, tint)
+                        STOP_FAVORITES -> RulerIcon(true, tint)
+                        else -> Text(str("nexus.library.allYears"), fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = tint, maxLines = 1,
+                            fontFamily = com.armsx2.ui.theme.NexusInter)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        // The ruler.
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+            val span = if (years.isEmpty()) emptyList() else ((years.first() - 1)..(years.last() + 1)).toList()
+            val slot = 46.dp
+            val inner = maxOf(maxWidth, slot * span.size)
+            val scroll = androidx.compose.foundation.rememberScrollState()
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val slotPx = with(density) { (inner / maxOf(1, span.size)).toPx() }
+            val at = span.indexOf(chosen)
+            val target = if (at >= 0) slotPx * (at + 0.5f) else Float.NaN
+            val lightX = remember { androidx.compose.animation.core.Animatable(Float.NaN) }
+            LaunchedEffect(target) {
+                if (target.isNaN()) return@LaunchedEffect
+                if (lightX.value.isNaN()) lightX.snapTo(target) else lightX.animateTo(target, tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                val vp = with(density) { maxWidth.toPx() }
+                runCatching { scroll.animateScrollTo((target - vp / 2f).toInt().coerceAtLeast(0)) }
+            }
+            Text(str("nexus.library.releaseYear").uppercase(), fontSize = 8.5.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold,
+                color = Blue.copy(alpha = 0.75f), maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusInter)
+            Box(
+                Modifier.horizontalScroll(scroll).width(inner).fillMaxHeight()
+                    .drawBehind {
+                        val y = 34.dp.toPx(); val h = 1.4f.dp.toPx()
+                        drawRect(Brush.horizontalGradient(0f to Color(0xFF2878FF).copy(alpha = 0f), 0.15f to Color(0xFF3C8CFF).copy(alpha = 0.6f), 0.85f to Color(0xFF3C8CFF).copy(alpha = 0.6f), 1f to Color(0xFF2878FF).copy(alpha = 0f)),
+                            Offset(0f, y - h / 2f), androidx.compose.ui.geometry.Size(size.width, h))
+                        val x = lightX.value
+                        if (!x.isNaN() && chosen != null && chosen > 0) {
+                            val c = Offset(x, y)
+                            val r = 45.dp.toPx()
+                            withTransform({ scale(1f, 1f / 3f, pivot = c) }) {
+                                drawCircle(Brush.radialGradient(listOf(Color(0xFF3C8CFF).copy(alpha = 0.5f), Color.Transparent), center = c, radius = r), r, c)
+                            }
+                            val sp = 17.dp.toPx()
+                            withTransform({ scale(1f, 2f / 17f, pivot = c) }) {
+                                drawCircle(Brush.radialGradient(0f to Color.White, 0.4f to Color(0xFFBFE0FF), 1f to Color.Transparent, center = c, radius = sp), sp, c)
+                            }
+                        }
+                    },
+            ) {
+                Row(Modifier.fillMaxSize()) {
+                    for (y in span) {
+                        val has = y in years
+                        val on = y == chosen
+                        val n = counts[y] ?: 0
+                        Column(
+                            Modifier.weight(1f).fillMaxHeight().then(if (has) Modifier.clickable(onClickLabel = y.toString()) { pick(y) } else Modifier).padding(top = 13.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(y.toString(), fontSize = if (on) 13.sp else 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (on) Ink else if (has) Ink2 else Color(0xFF3E4C68), maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusInter)
+                            Spacer(Modifier.height(if (on) 6.dp else 8.dp))
+                            if (has) Text(
+                                str(if (n == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", n.toString()),
+                                fontSize = 9.sp, fontWeight = FontWeight.Medium, color = Color(0xFF7FB3FF).copy(alpha = 0.65f), maxLines = 1, softWrap = false,
+                                fontFamily = com.armsx2.ui.theme.NexusInter,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (hasNoYear) {
+            Spacer(Modifier.width(10.dp))
+            val on = chosen == 0
+            Row(Modifier.padding(top = 22.dp).clickable(onClickLabel = str("nexus.library.noYear")) { pick(0) }, verticalAlignment = Alignment.CenterVertically) {
+                Text(str("nexus.library.noYear"), fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (on) Ink else Color(0xFF7686A6), maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusInter)
+                Text(" " + (counts[0] ?: 0), fontSize = 9.sp, color = Color(0xFF7FB3FF).copy(alpha = 0.6f), maxLines = 1)
+            }
         }
     }
 }
