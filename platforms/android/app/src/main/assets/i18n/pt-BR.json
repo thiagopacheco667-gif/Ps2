@@ -2858,5 +2858,6 @@
  "nexus.library.releasedIn": "lançados em {year}",
  "nexus.library.releaseYear": "Ano de lançamento",
  "nexus.library.gameOne": "{n} jogo",
- "nexus.library.gameMany": "{n} jogos"
+ "nexus.library.gameMany": "{n} jogos",
+ "nexus.library.playedFor": "{time} de jogo"
 }

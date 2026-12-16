@@ -172,6 +172,7 @@ private val BASE_EN: Map<String, String> = mapOf(
     "nexus.library.allYears" to "All",
     "nexus.library.noYear" to "No year",
     "nexus.library.sort" to "Sort",
+    "nexus.library.playedFor" to "{time} played",
     "nexus.library.releasedIn" to "released in {year}",
     "nexus.library.releaseYear" to "Release year",
     "nexus.library.gameOne" to "{n} game",
