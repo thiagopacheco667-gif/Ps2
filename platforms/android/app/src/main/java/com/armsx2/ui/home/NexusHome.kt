@@ -805,17 +805,16 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                     // "Chão de vidro" (owner's choice): a soft blue glow on the floor from the covers' base.
                     .drawBehind {
                         val cy = topOffPx + coverHPx
-                        val rx = size.width * 1.2f * 0.55f
-                        val ry = 60f * ePx
-                        withTransform({ scale(1f, ry / rx, pivot = Offset(size.width / 2f, cy)) }) {
-                            drawCircle(
-                                Brush.radialGradient(
-                                    0f to Color(0xFF7FB3FF).copy(alpha = 0.13f), 0.7f to Color.Transparent,
-                                    center = Offset(size.width / 2f, cy), radius = rx,
-                                ),
-                                radius = rx, center = Offset(size.width / 2f, cy),
-                            )
+                        // Floor (owner, 16/12: no drawn ring): a soft glow under the front case…
+                        val rx = 150f / 192f * (coverHPx * 0.7f)
+                        withTransform({ scale(1f, 0.18f, pivot = Offset(size.width / 2f, cy)) }) {
+                            drawCircle(Brush.radialGradient(0f to Color(0xFF7FB3FF).copy(alpha = 0.10f), 0.5f to Color(0xFF7FB3FF).copy(alpha = 0.04f), 1f to Color.Transparent,
+                                center = Offset(size.width / 2f, cy), radius = rx), radius = rx, center = Offset(size.width / 2f, cy))
                         }
+                        // …and a faint horizon band where the far cases stand.
+                        val hy = cy + ringProj(2f, coverHPx * 0.7f).y
+                        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color(0xFF0C1730).copy(alpha = 0.55f), 1f to Color.Transparent,
+                            startY = hy - 30f * ePx, endY = hy + 10f * ePx), Offset(0f, hy - 30f * ePx), androidx.compose.ui.geometry.Size(size.width, 40f * ePx))
                     }
                     .pointerInput(count) {
                         detectHorizontalDragGestures(
@@ -845,40 +844,52 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                     // blur and darken with how far past it they sit — out of reach, not selectable.
                     val at = pos.value + k
                     val beyond = maxOf(at - maxRight, -maxLeft - at, 0f).coerceAtMost(1f)
-                    val dim = (ak * 0.42f + 0.45f * beyond).coerceIn(0f, 0.85f)
+                    // Haze by distance (design review): darker as they go back, a night-blue veil past one place.
+                    val dim = ((1f - maxOf(0.4f, 1f - 0.34f * ak)) * 0.9f + 0.3f * maxOf(0f, ak - 1f) + 0.45f * beyond).coerceIn(0f, 0.85f)
                     Box(
                         Modifier.zIndex(100f - ak * 20f).align(Alignment.TopCenter).offset(y = topOff)
                             .width(itemW).height(coverH + e * 4f + reflH)
                             .graphicsLayer {
                                 // CSS: translate3d(tx, 14·min(k,1), −60k) rotateY(−26°·k) scale(s), seen through
                                 // perspective 900 from the stage's centre: z shrinks and pulls toward the centre.
-                                val f = 900f / (900f + 60f * ak)
-                                val tx = sgn * (minOf(ak, 1f) * widthPx * near + maxOf(0f, ak - 1f) * widthPx * step)
-                                val ty = minOf(ak, 1f) * 14f * ePx
-                                val cy = topOffPx + coverHPx / 2f
-                                val pcy = stageHPx / 2f
-                                translationX = tx * f
-                                translationY = pcy + (cy + ty - pcy) * f - cy
-                                val sc = (if (ak < 1f) 1f - 0.3f * ak else 0.7f - 0.08f * (ak - 1f)) * f
+                                // A real carousel (owner's editor v98, after the design review): the cases stand on a ring
+                                // (R 340, 36° a case, camera 420, in the editor's 192-wide case units) seen from slightly
+                                // above; one projection for every case, all on the same floor, the far ones higher and
+                                // smaller; the side cases turn outward with the ring.
+                                val wPx = size.width
+                                val p = ringProj(k, wPx)
+                                translationX = p.x
+                                translationY = p.y
+                                val sc = p.p * (1f - 0.18f * minOf(ak, 2.2f))
                                 scaleX = sc; scaleY = sc
-                                rotationY = -sgn * minOf(ak, 1f) * 26f
-                                cameraDistance = 12.5f * ePx
-                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, (coverHPx / 2f) / size.height)
-                                // Covers two places away fade out: their slivers sat in Android's back-gesture edge.
-                                alpha = (if (ak > 1.5f) (2f - ak) * 2f else 1f).coerceIn(0f, 1f)
+                                rotationY = minOf(maxOf(k, -2.2f), 2.2f) * 25f
+                                cameraDistance = 420f / 192f * wPx
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, coverHPx / size.height)
+                                // The far ones fade (their slivers sat in Android's back-gesture edge), never above 60 %.
+                                alpha = (if (ak > 1.5f) minOf(0.6f, (2f - ak) * 2f) else 1f).coerceIn(0f, 1f)
                             },
                     ) {
-                        // Contact shadow (owner, 13/12: the old oval didn't read as a shadow): a soft dark band hugging the
-                        // case's base, a little wider than the case, densest at its foot — a box resting on glass.
+                        // Contact shadow in two layers (design review): a dark core hugging the base and a wide soft
+                        // penumbra; both fade with distance.
+                        val shA = (1f - 0.4f * ak).coerceIn(0f, 1f)
+                        val cu = coverH / 274f
                         Box(
-                            Modifier.align(Alignment.TopCenter).offset(y = coverH - e * 12f).fillMaxWidth().height(e * 22f)
-                                .graphicsLayer { scaleX = 1.06f }
+                            Modifier.align(Alignment.TopCenter).offset(y = cu * 265f).fillMaxWidth().height(cu * 18f)
+                                .graphicsLayer { scaleX = 1.10f; alpha = shA }
                                 .drawBehind {
                                     withTransform({ scale(1f, size.height / size.width, pivot = center) }) {
-                                        drawCircle(Brush.radialGradient(
-                                            0f to Color.Black.copy(alpha = 0.65f), 0.55f to Color.Black.copy(alpha = 0.25f), 1f to Color.Transparent,
-                                            center = center, radius = size.width / 2f,
-                                        ), radius = size.width / 2f, center = center)
+                                        drawCircle(Brush.radialGradient(0f to Color(0xFF020612).copy(alpha = 0.5f), 1f to Color.Transparent, center = center, radius = size.width / 2f),
+                                            radius = size.width / 2f, center = center)
+                                    }
+                                },
+                        )
+                        Box(
+                            Modifier.align(Alignment.TopCenter).offset(y = cu * 270f).fillMaxWidth(0.7f).height(cu * 8f)
+                                .graphicsLayer { alpha = shA }
+                                .drawBehind {
+                                    withTransform({ scale(1f, size.height / size.width, pivot = center) }) {
+                                        drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = 0.85f), 0.6f to Color.Black.copy(alpha = 0.5f), 1f to Color.Transparent, center = center, radius = size.width / 2f),
+                                            radius = size.width / 2f, center = center)
                                     }
                                 },
                         )
@@ -887,10 +898,10 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                         Box(
                             Modifier.align(Alignment.TopCenter).offset(y = coverH + e * 2f).fillMaxWidth().height(reflH)
                                 .clip(shape)
-                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.20f }
+                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.18f * (1f - 0.5f * ak).coerceIn(0f, 1f) }
                                 .drawWithContent {
                                     drawContent()
-                                    drawRect(Brush.verticalGradient(0f to Color.Black, 0.30f to Color.Black.copy(alpha = 0.55f), 0.62f to Color.Black.copy(alpha = 0.18f), 0.92f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                                    drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.9f), 0.25f to Color.Black.copy(alpha = 0.35f), 0.70f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                                 },
                         ) {
                             // The face mirrored at its base and squashed to 85 %: its bottom edge meets the floor.
@@ -912,7 +923,8 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             // Unbounded: the blur fades into nothing at the edges (the default clamps the cover's last row of pixels
                             // and smears it into a thin light line at the bottom).
                             Box(Modifier.fillMaxSize().then(if (beyond > 0.01f) Modifier.blur(4.dp * beyond, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)) { CarouselFace(order[i], all, e, glint = i == centre) }
-                            if (dim > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFF050B1C).copy(alpha = dim)))
+                            if (dim > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFF0C1730).copy(alpha = dim)))
+                            if (ak < 0.5f) Box(Modifier.fillMaxSize().border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.35f * (1f - ak * 2f)), shape))
                         }
                     }
                 }
@@ -1042,6 +1054,17 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                 color = Color(0xFFA9BBDA), maxLines = 1, textAlign = TextAlign.Center)
         }
     }
+}
+
+/** One point of the carousel's ring (design review, 16/12), for a case [k] places from the front, in px of a case
+ *  [caseW] wide: R 340, 36° a case, camera 420 (editor units of a 192-wide case). [y] is negative (higher) behind. */
+private class RingPoint(val x: Float, val y: Float, val p: Float)
+private fun ringProj(k: Float, caseW: Float): RingPoint {
+    val u = caseW / 192f
+    val th = k * 36f * (Math.PI.toFloat() / 180f)
+    val d = 340f * (1f - kotlin.math.cos(th))
+    val p = 420f / (420f + d)
+    return RingPoint(340f * u * kotlin.math.sin(th) * p, -56f * u * (1f - kotlin.math.cos(th)) * p, p)
 }
 
 /** The carousel stage's height per cover width: 8 + cover (1/0.7) + 34 of reflection, in editor units of 132. */

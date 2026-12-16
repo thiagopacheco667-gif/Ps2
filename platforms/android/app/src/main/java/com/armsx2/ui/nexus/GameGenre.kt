@@ -57,7 +57,51 @@ object GameGenre {
             }
             years = m
         }
-        return map[key]
+        return map[key] ?: discYears(context)[key]
+    }
+
+    // Owner, 16/12: every game should show its year. When the index has none, the year the disc was mastered
+    // (ISO 9660 primary volume descriptor, "volume creation date") stands in — read once per game from plain
+    // .iso files, off the main thread, and kept in the app's preferences.
+    @Volatile private var discYearMap: MutableMap<String, Int>? = null
+    private const val DISC_YEARS = "nexus.discYears"
+
+    private fun discYears(context: Context): MutableMap<String, Int> {
+        discYearMap?.let { return it }
+        val m = java.util.concurrent.ConcurrentHashMap<String, Int>()
+        runCatching {
+            context.getSharedPreferences("ARMSX2", Context.MODE_PRIVATE).getString(DISC_YEARS, "").orEmpty()
+                .split(';').forEach { e -> val p = e.split(':'); if (p.size == 2) p[1].toIntOrNull()?.let { m[p[0]] = it } }
+        }
+        discYearMap = m
+        return m
+    }
+
+    /** Reads the mastering year of every plain .iso in [games] that has no year yet. Returns true when any was learnt. */
+    fun learnDiscYears(context: Context, games: List<com.armsx2.GameInfo>): Boolean {
+        val known = discYears(context)
+        var learnt = false
+        for (g in games) {
+            val m = g.serial?.let { serialRx.find(it) } ?: continue
+            val key = m.groupValues[1].uppercase() + m.groupValues[2] + m.groupValues[3]
+            if (yearOf(context, g.serial) != null) continue
+            if (!g.extension.equals("ISO", ignoreCase = true)) continue
+            val y = runCatching {
+                context.contentResolver.openInputStream(g.uri)?.use { input ->
+                    var skip = 0x8000L + 813L
+                    while (skip > 0) { val n = input.skip(skip); if (n <= 0) break; skip -= n }
+                    val b = ByteArray(4); var off = 0
+                    while (off < 4) { val n = input.read(b, off, 4 - off); if (n <= 0) break; off += n }
+                    String(b, Charsets.US_ASCII).toIntOrNull()
+                }
+            }.getOrNull()
+            if (y != null && y in 1999..2014) { known[key] = y; learnt = true }
+        }
+        if (learnt) runCatching {
+            context.getSharedPreferences("ARMSX2", Context.MODE_PRIVATE).edit()
+                .putString(DISC_YEARS, known.entries.joinToString(";") { "${it.key}:${it.value}" }).apply()
+        }
+        return learnt
     }
 
     /** The genre family of [serial], or null when the index has none. Reads the asset on first use. */
