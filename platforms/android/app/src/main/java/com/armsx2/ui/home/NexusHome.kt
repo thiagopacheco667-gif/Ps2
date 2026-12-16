@@ -1004,9 +1004,8 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                                 start = Offset(c.x - dir.x * band, c.y - dir.y * band), end = Offset(c.x + dir.x * band, c.y + dir.y * band)))
                         }
                     }
-                    drawRoundRect(Color.White.copy(alpha = 0.08f), topLeft = Offset(ex / 2f, ex / 2f), size = androidx.compose.ui.geometry.Size(w - ex, h - ex), cornerRadius = cr,
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(ex))
-                    drawRoundRect(Color(0xFFC8E1FF).copy(alpha = 0.20f), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(ex * 0.5f))
+                    // One fine edge only (owner, 16/12: two lines on the same edge added up, ~1.35× the editor's light).
+                    drawRoundRect(Color(0xFFC8E1FF).copy(alpha = 0.14f), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(ex * 0.75f))
                 }
                 .padding(start = e * 3f, top = e * 2f, end = e * 5f, bottom = e * 2f)
                 .clip(RoundedCornerShape(e * 2f)),
