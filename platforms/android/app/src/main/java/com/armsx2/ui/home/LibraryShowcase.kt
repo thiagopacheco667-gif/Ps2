@@ -660,8 +660,17 @@ internal fun YearGridLibrary(
                             (if (yearFilter != null) " · " + label(yearFilter) else ""),
                         fontSize = 11.sp, letterSpacing = 0.4.sp, color = Ink2, maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusInter,
                     )
-                    Text(" · $sortLabel ▾", fontSize = 11.sp, letterSpacing = 0.4.sp, color = Blue, maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusInter,
-                        modifier = Modifier.clickable(onClickLabel = str("nexus.library.sort")) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onSort() })
+                    // The order, capitalised, with a drawn chevron (Inter has no "▾": it showed as a dot on the phone).
+                    Row(
+                        Modifier.clickable(onClickLabel = str("nexus.library.sort")) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onSort() },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(" · " + sortLabel.replaceFirstChar { it.uppercase() }, fontSize = 11.sp, letterSpacing = 0.4.sp, color = Blue, maxLines = 1,
+                            fontFamily = com.armsx2.ui.theme.NexusInter)
+                        androidx.compose.foundation.Canvas(Modifier.padding(start = 3.dp).size(7.dp, 5.dp)) {
+                            drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width / 2f, size.height); close() }, Blue)
+                        }
+                    }
                 }
             }
             RoundTool(str("games.search.placeholder"), onSearch) {
@@ -926,7 +935,8 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
                 }
                 game.region?.let { rg ->
                     Spacer(Modifier.width(6.dp))
-                    Text(regionName(rg), fontSize = 9.sp, letterSpacing = 0.7.sp, fontWeight = FontWeight.SemiBold, color = Ink2, maxLines = 1,
+                    // Short code so the genre is never cut ("Europa" → "EUR").
+                    Text(regionName(rg).let { if (it.length > 4) it.take(3).uppercase() else it }, fontSize = 9.sp, letterSpacing = 0.7.sp, fontWeight = FontWeight.SemiBold, color = Ink2, maxLines = 1,
                         fontFamily = com.armsx2.ui.theme.NexusInter,
                         modifier = Modifier.border(1.dp, Blue.copy(alpha = 0.3f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
                 }
