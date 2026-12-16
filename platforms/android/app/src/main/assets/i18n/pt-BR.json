@@ -2847,5 +2847,9 @@
  "nexus.home.greet.morning": "Bom dia",
  "nexus.home.greet.afternoon": "Boa tarde",
  "nexus.home.greet.evening": "Boa noite",
- "nexus.home.ready": "Pronto para jogar?"
+ "nexus.home.ready": "Pronto para jogar?",
+ "nexus.library.countOf": "{n} de {total} jogos",
+ "nexus.library.allYears": "Todos",
+ "nexus.library.noYear": "Sem ano",
+ "nexus.library.sort": "Ordenar"
 }
