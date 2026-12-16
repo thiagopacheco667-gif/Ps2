@@ -798,7 +798,8 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
         val stageHPx = with(dens) { stageH.toPx() }
         val coverHPx = with(dens) { coverH.toPx() }
         val topOffPx = with(dens) { topOff.toPx() }
-        Column {
+        // The carousel sits 20 px (editor) higher, closer to the phrase, as in the editor (design review, 16/12).
+        Column(Modifier.offset(y = (-20).dp * u)) {
             Box(
                 // Not clipped: the reflection fades out on its own (a clip cut it in a hard line, owner 12/12).
                 Modifier.fillMaxWidth().height(stageH)
@@ -907,7 +908,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             // The face mirrored at its base and squashed to 85 %: its bottom edge meets the floor.
                             Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(coverH)
                                 .graphicsLayer { scaleY = -0.85f; translationY = coverHPx * 0.85f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) }) {
-                                CarouselFace(order[i], all, e, glint = i == centre)
+                                CarouselFace(order[i], all, e, glint = false) // the reflection shows no glint (editor)
                             }
                         }
                         Box(
