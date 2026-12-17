@@ -292,7 +292,7 @@ internal fun ConsoleSlab(
             .padding(16.dp * k),
     ) {
       // The app's own face (Inter) everywhere on the console, never the phone's system font (owner, 14/12).
-      androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = com.armsx2.ui.theme.NexusInter)) {
+      androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = com.armsx2.ui.theme.NexusInter, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)) {
         // A fixed height (owner, 13/12): the panel no longer grows with a two-line name and pushes the shelf around.
         // No empty room (owner, 17/12, hp): 226 with the play-time line.
         Row(Modifier.fillMaxWidth().height(226.dp * k)) {
@@ -347,6 +347,8 @@ internal fun ConsoleSlab(
             })
             // Right: visor, the inserted game, the action at the bottom.
             Column(Modifier.weight(1f).fillMaxHeight()) {
+              // The key is measured first and always whole; the texts above take what is left.
+              Column(Modifier.weight(1f).fillMaxWidth()) {
                 ClockVisor(k)
                 // Tighter so the key fits whole in the 226 panel (owner's video, 17/12: it was cut at the bottom).
                 Spacer(Modifier.height(10.dp * k))
@@ -368,7 +370,8 @@ internal fun ConsoleSlab(
                 if (game == null) Text(str(if (library.size == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", library.size.toString()),
                     fontSize = (11 * k).sp, color = CountBlue, maxLines = 1, modifier = Modifier.padding(top = 4.dp * k).heightIn(min = 14.dp * k))
                 else PlayTimeLine(PlayTime.playedSeconds(game.serial), Modifier.padding(top = 4.dp * k), k)
-                Spacer(Modifier.weight(1f).heightIn(min = 6.dp * k))
+              }
+                Spacer(Modifier.height(6.dp * k))
                 // The graphite key, the Library's too (owner, 17/12, pj4/pk1/pk2): 52 dp, a 13 dp play icon, sinks 2 dp.
                 GraphiteKey(
                     when {
