@@ -307,7 +307,11 @@ internal fun DesignText(content: @Composable () -> Unit) {
     val base = androidx.compose.ui.platform.LocalDensity.current
     val system = androidx.compose.ui.platform.LocalConfiguration.current.fontScale.takeIf { it > 0f } ?: 1f
     val fs = (base.fontScale / system).coerceAtLeast(0.5f)
+    // Lines at the type's own height (owner's photo, 17/12): the theme's default text style carries a 24 sp line
+    // height, so every small text without its own took 24 sp — the panel's lines spread and squeezed the key.
+    val style = androidx.compose.material3.LocalTextStyle.current.copy(lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, fs),
+        androidx.compose.material3.LocalTextStyle provides style,
     ) { content() }
 }
