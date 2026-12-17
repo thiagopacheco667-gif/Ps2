@@ -368,7 +368,7 @@ internal fun ConsoleSlab(
                 if (game == null) Text(str(if (library.size == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", library.size.toString()),
                     fontSize = (11 * k).sp, color = CountBlue, maxLines = 1, modifier = Modifier.padding(top = 4.dp * k).heightIn(min = 14.dp * k))
                 else PlayTimeLine(PlayTime.playedSeconds(game.serial), Modifier.padding(top = 4.dp * k), k)
-                Spacer(Modifier.weight(1f).heightIn(min = 10.dp * k))
+                Spacer(Modifier.weight(1f).heightIn(min = 6.dp * k))
                 // The graphite key, the Library's too (owner, 17/12, pj4/pk1/pk2): 52 dp, a 13 dp play icon, sinks 2 dp.
                 GraphiteKey(
                     when {
@@ -608,7 +608,7 @@ private fun ClockVisor(k: Float) {
                 drawRect(Brush.linearGradient(0f to Color.Transparent, 0.5f to Color.White.copy(alpha = 0.045f), 1f to Color.Transparent, start = Offset(size.width * 0.05f, 0f), end = Offset(size.width * 0.32f, size.height)))
                 drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent), endY = 8.dp.toPx()))
             }
-            .padding(horizontal = 12.dp * k, vertical = 8.dp * k),
+            .padding(horizontal = 12.dp * k, vertical = 4.dp * k),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

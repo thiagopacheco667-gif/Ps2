@@ -113,7 +113,8 @@ fun HomeDashboard(viewModel: HomeViewModel = viewModel()) {
 
     // Nexus2: the console-style Home (NexusHome.kt). The older sections below stay in this file for
     // the screens that reuse them (SystemStatusSection in Sistema e ferramentas).
-    NexusHome(viewModel, shown, recents, state.initialized, forceEn, firstFocus)
+    // Text at the editor's size (owner's video, 17/12): the console screens are drawn to the editor's measures.
+    DesignText { NexusHome(viewModel, shown, recents, state.initialized, forceEn, firstFocus) }
 }
 
 @Composable

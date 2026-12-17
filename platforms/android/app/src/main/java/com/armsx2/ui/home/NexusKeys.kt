@@ -296,3 +296,18 @@ internal fun PlayTimeLine(seconds: Long, modifier: Modifier = Modifier, k: Float
         )
     }
 }
+
+/**
+ * The console screens (Início, Biblioteca) are drawn to the editor's measures, so their text stays at the editor's
+ * size whatever the phone's font size (owner's video, 17/12: with a larger system font the Continuar key was squeezed
+ * and the panel lines spread apart). The app's own text-size slider (Sistema) still applies.
+ */
+@Composable
+internal fun DesignText(content: @Composable () -> Unit) {
+    val base = androidx.compose.ui.platform.LocalDensity.current
+    val system = androidx.compose.ui.platform.LocalConfiguration.current.fontScale.takeIf { it > 0f } ?: 1f
+    val fs = (base.fontScale / system).coerceAtLeast(0.5f)
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, fs),
+    ) { content() }
+}
