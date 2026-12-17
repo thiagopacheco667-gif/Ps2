@@ -91,6 +91,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.armsx2.CoverArtStyle
@@ -562,17 +563,20 @@ fun HomeScreen(
                     androidx.compose.ui.graphics.lerp(rememberCoverColour(picked) ?: Color(0xFF285096), Color.Black, 0.38f),
                     androidx.compose.animation.core.tween(600), label = "showcase-tone",
                 )
+                // The cover's colour pulled toward the night blue (owner, 17/12, co1): the gradient at 55% over the
+                // night, with a navy wash in "Color" blend that keeps its light and turns its hue to blue.
+                Box(Modifier.fillMaxSize().background(Color(0xFF050B1C)))
                 Box(
-                    Modifier.fillMaxSize().background(
-                        // As laid out by the owner: the game's colour at the top, a third of it at 45%,
-                        // night blue at the bottom.
-                        // Kept, but contained (design review, 16/12): less saturated, night blue sooner.
-                        Brush.verticalGradient(
-                            0f to tone.copy(alpha = 0.6f).compositeOver(Color(0xFF050B1C)),
-                            0.25f to tone.copy(alpha = 0.3f).compositeOver(Color(0xFF050B1C)),
-                            0.65f to Color(0xFF050B1C),
-                        ),
-                    ),
+                    Modifier.fillMaxSize()
+                        .graphicsLayer { alpha = 0.55f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                        .drawBehind {
+                            drawRect(Brush.verticalGradient(
+                                0f to tone.copy(alpha = 0.6f).compositeOver(Color(0xFF050B1C)),
+                                0.25f to tone.copy(alpha = 0.3f).compositeOver(Color(0xFF050B1C)),
+                                0.65f to Color(0xFF050B1C),
+                            ))
+                            drawRect(Color(0xFF2A4C8C).copy(alpha = 0.5f), blendMode = androidx.compose.ui.graphics.BlendMode.Color)
+                        },
                 )
                 // No tools on the Vitrine (owner's choice, 11/12): the pad's toolbar zone has nothing to fire.
                 LaunchedEffect(Unit) { HomeInputController.setToolbarActions(emptyList()) }

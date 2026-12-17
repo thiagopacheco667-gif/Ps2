@@ -280,7 +280,7 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painterResource(spec.thin), contentDescription = str(spec.labelKey), tint = Color(0xFF7F8FB0),
+                        painterResource(spec.thin), contentDescription = str(spec.labelKey), tint = Color(0xFF8A9BBD), // one grey (owner, 17/12, co4)
                         modifier = Modifier.size(23.dp).graphicsLayer {
                             alpha = when {
                                 from == to || prog.value >= 1f -> if (i == to) 0f else 1f

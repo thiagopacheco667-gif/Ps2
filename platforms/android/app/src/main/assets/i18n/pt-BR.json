@@ -2859,5 +2859,9 @@
  "nexus.library.releaseYear": "Ano de lançamento",
  "nexus.library.gameOne": "{n} jogo",
  "nexus.library.gameMany": "{n} jogos",
- "nexus.library.playedFor": "{time} de jogo"
+ "nexus.library.playedFor": "{time} de jogo",
+ "nexus.library.nOfTotal": "{n} de {total}",
+ "nexus.library.sortNote.title": "Em ordem alfabética",
+ "nexus.library.sortNote.recent": "Mais recentes primeiro",
+ "nexus.library.sortNote.played": "Mais jogados primeiro"
 }

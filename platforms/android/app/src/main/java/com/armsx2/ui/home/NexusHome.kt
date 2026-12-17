@@ -226,7 +226,8 @@ internal fun NexusHome(
                             focus = Modifier.focusRequester(firstFocus), onPlay = { viewModel.launch(it) }, library = carousel,
                         )
                     }
-                    Spacer(Modifier.height(26.dp * k))
+                    // Same place as the Library panel (owner, 17/12, pj1): 110 dp from the bottom.
+                    Spacer(Modifier.height(14.dp * k))
                 }
             }
         }
@@ -485,12 +486,18 @@ private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false, minim
             maxLines = 1,
         )
         Row(
-            Modifier.clip(RoundedCornerShape(50)).background(PanelFill)
+            if (minimal) Modifier else Modifier.clip(RoundedCornerShape(50)).background(PanelFill)
                 .border(1.dp, PanelEdge, RoundedCornerShape(50))
                 .padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            HeaderIcon(R.drawable.ic_nx_search, str("nexus.home.search")) {
+            // The Library's graphite search key (owner, 17/12, co5), 44 dp.
+            if (minimal) RoundGraphiteKey(44.dp, str("nexus.home.search"), {
+                UiNavigator.selectTab(MainTab.Library)
+                LibraryKeyboard.open(viewModel.state.value.query, viewModel::setQuery, placeholder)
+            }, touch = 48.dp) {
+                Icon(painterResource(R.drawable.ic_nx_search), contentDescription = null, tint = GraphiteInk, modifier = Modifier.size(19.dp))
+            } else HeaderIcon(R.drawable.ic_nx_search, str("nexus.home.search")) {
                 UiNavigator.selectTab(MainTab.Library)
                 LibraryKeyboard.open(viewModel.state.value.query, viewModel::setQuery, placeholder)
             }
@@ -870,29 +877,13 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                 alpha = (if (ak > 1.5f) minOf(0.6f, (2f - ak) * 2f) else 1f).coerceIn(0f, 1f)
                             },
                     ) {
-                        // Contact shadow in two layers (design review): a dark core hugging the base and a wide soft
-                        // penumbra; both fade with distance.
+                        // Contact shadow like the Library's (owner, 17/12, cq4): one light, soft ellipse under the base.
                         val shA = (1f - 0.4f * ak).coerceIn(0f, 1f)
                         val cu = coverH / 274f
                         Box(
-                            Modifier.align(Alignment.TopCenter).offset(y = cu * 265f).fillMaxWidth().height(cu * 18f)
-                                .graphicsLayer { scaleX = 1.10f; alpha = shA }
-                                .drawBehind {
-                                    withTransform({ scale(1f, size.height / size.width, pivot = center) }) {
-                                        drawCircle(Brush.radialGradient(0f to Color(0xFF020612).copy(alpha = 0.5f), 1f to Color.Transparent, center = center, radius = size.width / 2f),
-                                            radius = size.width / 2f, center = center)
-                                    }
-                                },
-                        )
-                        Box(
-                            Modifier.align(Alignment.TopCenter).offset(y = cu * 270f).fillMaxWidth(0.7f).height(cu * 8f)
+                            Modifier.align(Alignment.TopCenter).offset(y = cu * 268f).fillMaxWidth(0.86f).height(cu * 12f)
                                 .graphicsLayer { alpha = shA }
-                                .drawBehind {
-                                    withTransform({ scale(1f, size.height / size.width, pivot = center) }) {
-                                        drawCircle(Brush.radialGradient(0f to Color.Black.copy(alpha = 0.85f), 0.6f to Color.Black.copy(alpha = 0.5f), 1f to Color.Transparent, center = center, radius = size.width / 2f),
-                                            radius = size.width / 2f, center = center)
-                                    }
-                                },
+                                .drawBehind { softShadow(0f, 0f, size.width, size.height, size.height / 2f, 5.dp.toPx(), Color(0xFF020612).copy(alpha = 0.32f)) },
                         )
                         if (beyond < 0.5f) // "Chão de vidro" reflection: 2 under the cover, 34 % of its height, 13 %, squashed to 85 %
                         // and fading to nothing by 85 % of its height — no hard edge anywhere.
@@ -913,6 +904,16 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                         }
                         Box(
                             Modifier.align(Alignment.TopCenter).fillMaxWidth().height(coverH)
+                                // The case's delicate shadow, the Library's (cq4); a fine light edge, a little brighter in front.
+                                .drawBehind {
+                                    val d = 1.dp.toPx(); val rr = 6f * e.toPx(); val front = (1f - ak * 2f).coerceIn(0f, 1f)
+                                    softShadow(0f, d, size.width, size.height + d, rr, 2f * d, Color.Black.copy(alpha = 0.35f))
+                                    softShadow(8f * d, 16f * d, size.width - 8f * d, size.height, rr, 14f * d, Color.Black.copy(alpha = 0.30f))
+                                    if (front > 0f) softShadow(0f, 0f, size.width, size.height, rr, 22f * d, Color(0xFF7FB3FF).copy(alpha = 0.08f * front))
+                                    drawRoundRect(androidx.compose.ui.graphics.lerp(Color(0xFFC8E1FF).copy(alpha = 0.20f), Color(0xFFD7EAFF).copy(alpha = 0.34f), front),
+                                        Offset(-0.25f * d, -0.25f * d), androidx.compose.ui.geometry.Size(size.width + 0.5f * d, size.height + 0.5f * d),
+                                        androidx.compose.ui.geometry.CornerRadius(rr + 0.25f * d), style = androidx.compose.ui.graphics.drawscope.Stroke(0.5f * d))
+                                }
                                 .padFocusRing(shape)
                                 .clip(shape)
                                 .clickable {
@@ -925,7 +926,6 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             // and smears it into a thin light line at the bottom).
                             Box(Modifier.fillMaxSize().then(if (beyond > 0.01f) Modifier.blur(4.dp * beyond, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)) { CarouselFace(order[i], all, e, glint = i == centre) }
                             if (dim > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFF0C1730).copy(alpha = dim)))
-                            if (ak < 0.5f) Box(Modifier.fillMaxSize().border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.35f * (1f - ak * 2f)), shape))
                         }
                     }
                 }
@@ -963,9 +963,7 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
         // spot at the corner, and now and then a faint glint running across the rim — one of three movements per game,
         // each on its own rhythm, so they never flash together. The floor reflection draws this same face, so the
         // glass and its glint are mirrored too.
-        val pattern = ((game.uri.hashCode() % 3) + 3) % 3
-        val period = intArrayOf(6400, 8100, 7200)[pattern]
-        val offset = floatArrayOf(0.05f, 0.27f, 0.57f)[pattern]
+        val period = 7000
         val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "glass")
         val clock = tr.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(period, easing = androidx.compose.animation.core.LinearEasing)), label = "glint")
         // Glass integrated into the case (owner, editor v89–93): one block — no separate rim, no gap, no dark plates.
@@ -993,28 +991,27 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                     val ex = e.toPx(); val w = size.width; val h = size.height; val cr = androidx.compose.ui.geometry.CornerRadius(6f * ex)
                     val block = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, cr)) }
                     clipPath(block) {
-                        // Sheen over glass and art alike: a soft top light and one faint diagonal (118°).
-                        drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = 0.10f), 0.10f to Color.White.copy(alpha = 0.02f), 0.20f to Color.Transparent))
-                        drawRect(Brush.linearGradient(0.30f to Color.Transparent, 0.37f to Color.White.copy(alpha = 0.05f), 0.46f to Color.Transparent,
-                            start = Offset(0f, 0f), end = Offset(w * 0.88f, h * 0.47f)))
+                        // The film, the Library's (owner, 17/12, cq2): a short top light and one sharp line at 118° instead of a haze.
+                        drawCoverFilm()
                         // Fine edges of the glass block: a lit top lip, a faint line all round, a soft lower lip.
                         drawRect(Color.White.copy(alpha = 0.28f), size = androidx.compose.ui.geometry.Size(w, ex))
                         drawRect(Color.White.copy(alpha = 0.06f), Offset(0f, h - ex), androidx.compose.ui.geometry.Size(w, ex))
-                        // The glint, only on the case in front: it lights up, crosses the whole block and fades out.
-                        val v = (clock.value + offset) % 1f
-                        if (glint && v in 0.58f..0.94f) {
-                            val q = (v - 0.58f) / 0.36f
-                            val p = if (q < 0.5f) 2f * q * q else 1f - (-2f * q + 2f).let { it * it } / 2f
-                            val env = when { q < 0.17f -> q / 0.17f; q > 0.83f -> (1f - q) / 0.17f; else -> 1f }
-                            val band = w * 0.12f
-                            val (c, dir) = when (pattern) {
-                                0 -> Offset(w * (1.3f - 1.6f * p), h * 0.5f) to Offset(0.906f, 0.423f)
-                                1 -> Offset(w * (-0.3f + 1.6f * p), h * 0.5f) to Offset(0.906f, -0.423f)
-                                else -> Offset(w * 0.5f, h * (1.25f - 1.5f * p)) to Offset(0f, 1f)
+                        // The glint, only on the case in front (cq3): a sharp line along the panel's light (118°) crosses the
+                        // block once every 7 s (idle ~4.5 s, a ~1.5 s pass), fading in and out.
+                        if (glint) {
+                            val v = ((clock.value * 7000f - 300f) / 7000f).let { it - kotlin.math.floor(it) }
+                            if (v in 0.64f..0.86f) {
+                                val q = (v - 0.64f) / 0.22f
+                                val p = if (q < 0.5f) 2f * q * q else 1f - (-2f * q + 2f).let { it * it } / 2f
+                                val env = when { v < 0.69f -> (v - 0.64f) / 0.05f; v > 0.81f -> (0.86f - v) / 0.05f; else -> 1f } * 0.55f
+                                val w3 = 3f * w
+                                val sx = 0.8829f; val sy = 0.4695f
+                                val half = (w3 * sx + h * sy) / 2f
+                                val cx = -2f * w + 2f * w * p + w3 / 2f; val cy = h / 2f
+                                drawRect(Brush.linearGradient(0.43f to Color.Transparent, 0.465f to Color.White.copy(alpha = 0.10f * env), 0.475f to Color.White.copy(alpha = 0.26f * env),
+                                    0.485f to Color.White.copy(alpha = 0.10f * env), 0.52f to Color.Transparent,
+                                    start = Offset(cx - sx * half, cy - sy * half), end = Offset(cx + sx * half, cy + sy * half)))
                             }
-                            val a = floatArrayOf(0.28f, 0.24f, 0.22f)[pattern] * env * 0.5f
-                            drawRect(Brush.linearGradient(0f to Color.Transparent, 0.5f to Color.White.copy(alpha = a), 1f to Color.Transparent,
-                                start = Offset(c.x - dir.x * band, c.y - dir.y * band), end = Offset(c.x + dir.x * band, c.y + dir.y * band)))
                         }
                     }
                     // One fine edge only (owner, 16/12: two lines on the same edge added up, ~1.35× the editor's light).
