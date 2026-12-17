@@ -680,13 +680,16 @@ internal fun YearGridLibrary(
             sortNote = null
         }
         Box(Modifier.fillMaxWidth()) {
-            Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 6.dp).height(57.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Fitted to the phone's width (owner's video, 17/12: on a phone narrower than the editor's the word ran
+            // under the search key and the count was cut).
+            val fit = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 443f).coerceIn(0.72f, 1f)
+            Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 6.dp).heightIn(min = 57.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LibraryEmblem(Modifier.size(22.dp))
                         Spacer(Modifier.width(10.dp))
                         Box(contentAlignment = Alignment.BottomCenter) {
-                            Text(str("games.section.library").uppercase(), fontSize = 24.sp, lineHeight = 24.sp, letterSpacing = (24 * 0.32f).sp, fontWeight = FontWeight.ExtraLight,
+                            Text(str("games.section.library").uppercase(), fontSize = (24 * fit).sp, lineHeight = (26 * fit).sp, letterSpacing = (24 * 0.32f * fit).sp, fontWeight = FontWeight.ExtraLight,
                                 maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 4.dp),
                                 style = androidx.compose.ui.text.TextStyle(fontFamily = com.armsx2.ui.theme.NexusInter,
                                     brush = Brush.verticalGradient(listOf(Color(0xFFF2F6FF), Color(0xFFAFC2E2)))))
@@ -701,7 +704,7 @@ internal fun YearGridLibrary(
                         (if (games.size == total) str(if (total == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", total.toString())
                         else str("nexus.library.nOfTotal").replace("{n}", games.size.toString()).replace("{total}", total.toString())).uppercase(),
                         fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF7FB3FF), maxLines = 1,
-                        fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(start = 32.dp, top = 12.dp),
+                        fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(start = 32.dp, top = 9.dp),
                     )
                 }
                 RoundGraphiteKey(40.dp, str("games.search.placeholder"), onSearch, touch = 48.dp) {
@@ -871,6 +874,8 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
     // A short crossfade when the game changes (editor v105, 180 ms).
     val fade = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(game.uri) { fade.snapTo(0f); fade.animateTo(1f, tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    // Fitted to the phone's width like the Home's panel (owner's video, 17/12: the genre had no room left).
+    val fit = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 443f).coerceIn(0.72f, 1f)
     Row(
         modifier.fillMaxWidth().heightIn(min = 116.dp)
             // 0 -6px 16px rgba(0,0,0,.55): the shadow rises over the covers; 1 px dark ring.
@@ -890,11 +895,11 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The tray, lit from above like the Home's (ps2), with a fixed highlight over the turning disc.
-        Box(Modifier.size(88.dp).drawBehind { drawTopLitWell() }, contentAlignment = Alignment.Center) {
-            Box(Modifier.graphicsLayer { alpha = fade.value }) { com.armsx2.ui.nexus.NexusDisc(game, 80.dp, { spin.value }, trayStyle = true) }
+        Box(Modifier.size(88.dp * fit).drawBehind { drawTopLitWell() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.graphicsLayer { alpha = fade.value }) { com.armsx2.ui.nexus.NexusDisc(game, 80.dp * fit, { spin.value }, trayStyle = true) }
             Box(Modifier.matchParentSize().drawBehind { drawTopLitHighlight(4.dp.toPx()) })
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(12.dp * fit))
         Column(Modifier.weight(1f).graphicsLayer { alpha = fade.value }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             // The name in the Home's lettering (rv7), two lines' room always (rv4).
             Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.BottomStart) {
@@ -909,12 +914,13 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
                 if (year != null) Text(year.toString(), fontSize = 11.sp, color = Ink2, maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusInter)
                 if (fam != null) {
                     if (year != null) Text(" · ", fontSize = 11.sp, color = Ink2, maxLines = 1)
-                    Text(str(fam.labelKey), fontSize = 11.sp, color = Ink2, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.weight(1f, fill = false))
+                    Text(str(fam.labelKey), fontSize = 11.sp, color = Ink2, maxLines = 1, softWrap = false,
+                        fontFamily = com.armsx2.ui.theme.NexusInter)
                 }
                 game.region?.let { rg ->
                     Spacer(Modifier.width(6.dp))
-                    Box(Modifier.heightIn(min = 16.dp).border(1.dp, Blue.copy(alpha = 0.3f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
+                    // The badge gives way first when there is no room (the genre stays whole).
+                    Box(Modifier.weight(1f, fill = false).heightIn(min = 16.dp).border(1.dp, Blue.copy(alpha = 0.3f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
                         Text(regionCode(rg), fontSize = 9.sp, letterSpacing = 0.7.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFA9BBDA), maxLines = 1,
                             fontFamily = com.armsx2.ui.theme.NexusInter)
                     }
@@ -923,7 +929,7 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
             PlayTimeLine(played)
         }
         Spacer(Modifier.width(10.dp))
-        GraphiteKey(str("nexus.home.playNow"), showPlay = true, onClick = { onPlay(game) }, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 3.dp))
+        GraphiteKey(str("nexus.home.playNow"), showPlay = true, onClick = { onPlay(game) }, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 3.dp), k = fit)
     }
 }
 
