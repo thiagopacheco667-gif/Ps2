@@ -348,7 +348,8 @@ internal fun ConsoleSlab(
             // Right: visor, the inserted game, the action at the bottom.
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 ClockVisor(k)
-                Spacer(Modifier.height(14.dp * k))
+                // Tighter so the key fits whole in the 226 panel (owner's video, 17/12: it was cut at the bottom).
+                Spacer(Modifier.height(10.dp * k))
                 Text(
                     (if (game == null) str("nexus.home.collectionBand") else if (isLast) str("nexus.home.continue") else str("nexus.home.onShelf")).uppercase(),
                     fontSize = (11 * k).sp, letterSpacing = (2.75f * k).sp, fontWeight = FontWeight.SemiBold, color = SecondaryGrey, maxLines = 1,
@@ -358,7 +359,7 @@ internal fun ConsoleSlab(
                     (game?.displayTitle(forceEn) ?: str("nexus.home.library.count").replace("{n}", library.size.toString())).uppercase(),
                     // Silk-screened on the shell: caps, wide tracking, ink with a faint grain and a lip of shadow.
                     // Printed in IBM Plex Sans Condensed (owner's choice in editor v66): medium, moderate tracking, light grey ink.
-                    fontSize = (20 * k).sp, lineHeight = (24 * k).sp, fontWeight = FontWeight.Medium, letterSpacing = (1.2f * k).sp, color = Color(0xFFE3E9F3),
+                    fontSize = (20 * k).sp, lineHeight = (21 * k).sp, fontWeight = FontWeight.Medium, letterSpacing = (1.2f * k).sp, color = Color(0xFFE3E9F3),
                     style = Printed.copy(fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, -1f), 0f)),
                     maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp * k),
                 )
@@ -367,7 +368,7 @@ internal fun ConsoleSlab(
                 if (game == null) Text(str(if (library.size == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", library.size.toString()),
                     fontSize = (11 * k).sp, color = CountBlue, maxLines = 1, modifier = Modifier.padding(top = 4.dp * k).heightIn(min = 14.dp * k))
                 else PlayTimeLine(PlayTime.playedSeconds(game.serial), Modifier.padding(top = 4.dp * k), k)
-                Spacer(Modifier.weight(1f).heightIn(min = 14.dp * k))
+                Spacer(Modifier.weight(1f).heightIn(min = 10.dp * k))
                 // The graphite key, the Library's too (owner, 17/12, pj4/pk1/pk2): 52 dp, a 13 dp play icon, sinks 2 dp.
                 GraphiteKey(
                     when {
