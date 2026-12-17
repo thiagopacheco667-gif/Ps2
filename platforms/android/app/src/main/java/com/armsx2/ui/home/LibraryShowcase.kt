@@ -159,7 +159,7 @@ internal fun LibraryShowcase(
             }
         } else {
             // The approved phone layout (owner, 16/12): year rail, three-column grid, console panel.
-            YearGridLibrary(games, sel, years, hasNoYear, yearFilter, poolCount, stopCounts, sort, onYear, onSelect, onOpen, onPlay, onDetails, onSearch, onSort)
+            DesignText { YearGridLibrary(games, sel, years, hasNoYear, yearFilter, poolCount, stopCounts, sort, onYear, onSelect, onOpen, onPlay, onDetails, onSearch, onSort) }
 
         }
     }
