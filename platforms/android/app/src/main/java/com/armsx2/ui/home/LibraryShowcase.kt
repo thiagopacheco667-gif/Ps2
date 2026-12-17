@@ -1005,14 +1005,15 @@ private fun VitrineRail(years: List<Int>, chosen: Int?, counts: Map<Int, Int>, o
         Spacer(Modifier.width(6.dp))
         // The tray.
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).height(60.dp)) {
+            val trayW = maxWidth
             val n = years.size
-            val keyW = if (n == 0) maxWidth else maxOf(46.dp, maxWidth / n)
+            val keyW = if (n == 0) trayW else maxOf(46.dp, trayW / n)
             val inner = keyW * maxOf(1, n)
-            val scrolls = inner > maxWidth + 0.5.dp
+            val scrolls = inner > trayW + 0.5.dp
             val scroll = androidx.compose.foundation.rememberScrollState()
             val density = androidx.compose.ui.platform.LocalDensity.current
             val keyPx = with(density) { keyW.toPx() }
-            val vpPx = with(density) { maxWidth.toPx() }
+            val vpPx = with(density) { trayW.toPx() }
             val at = years.indexOf(chosen)
             LaunchedEffect(at, keyPx, n) {
                 if (at >= 0 && scrolls) runCatching { scroll.animateScrollTo((keyPx * (at + 0.5f) - vpPx / 2f).toInt().coerceAtLeast(0)) }
@@ -1026,13 +1027,13 @@ private fun VitrineRail(years: List<Int>, chosen: Int?, counts: Map<Int, Int>, o
                 }
             }
             // The line of light under the tray (B_line), 4 dp past its ends.
-            Box(Modifier.offset(x = (-4).dp, y = 40.dp - 0.7.dp).width(maxWidth + 8.dp).height(1.4.dp).drawBehind {
+            Box(Modifier.offset(x = (-4).dp, y = 40.dp - 0.7.dp).width(trayW + 8.dp).height(1.4.dp).drawBehind {
                 val g = Brush.horizontalGradient(0f to Color(0xFF1E5AFF).copy(alpha = 0f), 0.12f to Color(0xFF3C8CFF).copy(alpha = 0.6f), 0.88f to Color(0xFF3C8CFF).copy(alpha = 0.6f), 1f to Color(0xFF1E5AFF).copy(alpha = 0f))
                 softShadow(0f, 0f, size.width, size.height, size.height / 2f, 4.dp.toPx(), Color(0xFF2878FF).copy(alpha = 0.55f))
                 drawRect(g)
             })
             // The tray and its keys.
-            Box(Modifier.offset(y = 6.dp).width(maxWidth).height(34.dp)) {
+            Box(Modifier.offset(y = 6.dp).width(trayW).height(34.dp)) {
                 TrayShell()
                 Box(Modifier.matchParentSize().then(fadeEnds).clip(RoundedCornerShape(12.dp))) {
                     Row(Modifier.horizontalScroll(scroll, enabled = scrolls).width(inner).fillMaxHeight()) {
@@ -1040,7 +1041,7 @@ private fun VitrineRail(years: List<Int>, chosen: Int?, counts: Map<Int, Int>, o
                     }
                 }
             }
-            if (at >= 0) Box(Modifier.width(maxWidth).height(60.dp).clipToBounds()) {
+            if (at >= 0) Box(Modifier.width(trayW).height(60.dp).clipToBounds()) {
                 val sparkW = keyW.coerceIn(30.dp, 56.dp).let { minOf(it, maxOf(30.dp, keyW - 10.dp)) }
                 Box(
                     Modifier.offset { androidx.compose.ui.unit.IntOffset((keyPx * (at + 0.5f) - scroll.value - sparkW.toPx() / 2f).toInt(), (40.7.dp - 2.dp).roundToPx()) }
@@ -1057,14 +1058,14 @@ private fun VitrineRail(years: List<Int>, chosen: Int?, counts: Map<Int, Int>, o
             }
             // The floor: the tray mirrored under its line, faint (.14), fading out; not tappable, scrolls with it.
             Box(
-                Modifier.offset(y = 41.4.dp).width(maxWidth).height(18.6.dp).clipToBounds()
+                Modifier.offset(y = 41.4.dp).width(trayW).height(18.6.dp).clipToBounds()
                     .graphicsLayer { alpha = 0.14f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
                         drawRect(Brush.verticalGradient(0f to Color.Black, 0.85f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                     },
             ) {
-                Box(Modifier.offset(y = (-1.4).dp).width(maxWidth).height(34.dp).graphicsLayer { scaleY = -1f }) {
+                Box(Modifier.offset(y = (-1.4).dp).width(trayW).height(34.dp).graphicsLayer { scaleY = -1f }) {
                     TrayShell()
                     Box(Modifier.matchParentSize().clip(RoundedCornerShape(12.dp))) {
                         Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(inner).fillMaxHeight()
