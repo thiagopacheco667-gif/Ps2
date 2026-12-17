@@ -42,7 +42,7 @@ jobs:
           echo "RUN_ID=$id" >> "$GITHUB_ENV"
 
       - name: Download the build's APK
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: nexus2-android-arm64
           run-id: ${{ env.RUN_ID }}
