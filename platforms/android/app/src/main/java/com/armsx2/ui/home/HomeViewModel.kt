@@ -242,7 +242,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /** L1/R1 on the year rail: the previous/next stop (Todos, the years, Sem ano), clamped at the ends. */
     fun stepYear(delta: Int) {
         val s = state.value
-        val stops = listOf<Int?>(STOP_RECENT, STOP_FAVORITES, null) + s.years + (if (s.hasNoYear) listOf<Int?>(0) else emptyList())
+        // No "Sem ano" stop (owner, 17/12): games without a year live under Todos.
+        val stops = listOf<Int?>(STOP_RECENT, STOP_FAVORITES, null) + s.years
         val at = stops.indexOf(s.yearFilter).coerceAtLeast(0)
         val next = stops[(at + delta).coerceIn(0, stops.lastIndex)]
         if (next != s.yearFilter) setYearFilter(next)
