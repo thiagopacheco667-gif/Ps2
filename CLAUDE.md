@@ -49,6 +49,17 @@ App Android de emulação de PS2 ("Nexus2"), fork do ARMSX2 (derivado do PCSX2, 
   - Revisar o diff inteiro (`git diff --stat` + trechos) antes do commit. Push nunca é teste de compilação "para ver se passa".
 - Falha no CI: só as linhas de erro — `gh api repos/thiagopacheco667-gif/Ps2/actions/jobs/<id>/logs | grep -E " e: |What went wrong" -A2 | head -30`. `gh run view` não funciona aqui (só `gh api` REST). Erro de download (foojay) = `rerun-failed-jobs`, não é código.
 
+## Só com certeza (regra do dono, 17/12)
+Mudança visual só vai para o GitHub com prova de que o app vai ficar igual ao editor:
+1. Medir antes de mexer: comparar foto/vídeo do app com o editor e medir a diferença; não chutar a causa.
+2. Reproduzir o defeito numa prévia com as medidas exatas do código do app (dp, sp, alturas de linha do tema); a prévia tem que bater com a foto.
+3. Mostrar a correção na mesma prévia, com números (ex.: "botão 48 de 48"); merge só com aprovação do dono e check verde.
+4. Peças essenciais (botões) com tamanho garantido no código: medidas antes dos textos, nunca espremidas.
+- Lição do botão Continuar: o LocalTextStyle do tema tem lineHeight 24 sp; texto pequeno sem lineHeight próprio herda isso (usar DesignText / lineHeight Unspecified).
+
+## Skills de design
+- genjutsu 4.4.4 (MIT) em .claude/skills/ (cast, paint, bunshin, _jutsu). Módulos Compose em _jutsu/compose-*. Aplicar sempre a regra "Só com certeza" e o fluxo editor-primeiro.
+
 ## Execução econômica
 - Localizar com Grep/Glob, ler só os trechos necessários, não reler arquivo inalterado.
 - Tarefa com 3+ arquivos ou lógica crítica: plano curto (3–6 itens) antes de editar.
