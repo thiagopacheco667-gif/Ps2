@@ -63,6 +63,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -445,8 +447,8 @@ private fun DiscWithLid(game: GameInfo, size: Dp, lid: CdLid) {
     LidTray(game, size, lid, { angle.floatValue })
 }
 
-/** Two memory card slots (MC1/MC2). A card sits in a slot when its file exists; it drops in when the Home
- *  opens and rises out of the slot when tapped, then the Memory Card screen opens. */
+/** Two memory card slots (MC1/MC2). A card sits in a slot when its file exists; tapped, the Memory Card screen opens
+ *  over the Home with the card flying into it (McOverlay). */
 @Composable
 private fun MemoryBay(k: Float) {
     val context = LocalContext.current
@@ -472,31 +474,46 @@ private fun MemoryBay(k: Float) {
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp * k)) {
-        for (i in 0..1) SlotTile(i + 1, present[i], k)
+        for (i in 0..1) SlotTile(i + 1, present[i], k, present)
     }
 }
 
 @Composable
-private fun SlotTile(n: Int, present: Boolean, k: Float) {
-    val scope = rememberCoroutineScope()
+private fun SlotTile(n: Int, present: Boolean, k: Float, presentAll: List<Boolean>) {
     // Vector PS2 memory card in a slot cut into the shell (owner, editor v46): seen in perspective, narrow where it
     // enters the slot and wide at the front; chamfered front-left corner, grip ridges, the "PS2 · MEMORY CARD" label
     // going in, a thickness band at the front. The mouth is wider than the card, so its side walls show; the upper
-    // rim covers the card's back and shades it. Tapped, the card slides out a little and the Memory Card screen opens.
-    val out = remember { Animatable(0f) }
+    // rim covers the card's back and shades it. Tapped, the card flies into the Memory Card screen (owner, 18/12 and
+    // 19/12: the Giro no ar), and when it comes back it seats: 3 down and back, and the slot gives 1 px.
+    val seat = remember { Animatable(0f) }
+    val shake = remember { Animatable(0f) }
+    val seatEvent = com.armsx2.ui.memorycards.McOverlay.seat.value
+    LaunchedEffect(seatEvent) {
+        if (seatEvent.slot != n) return@LaunchedEffect
+        launch { shake.snapTo(0f); shake.animateTo(1f, tween(180, easing = androidx.compose.animation.core.CubicBezierEasing(0f, 0f, 0.58f, 1f))); shake.snapTo(0f) }
+        seat.snapTo(0f)
+        seat.animateTo(3f, tween(84, easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0.2f, 1f)))
+        seat.animateTo(0f, tween(156, easing = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.4f, 1f)))
+    }
     val tm = androidx.compose.ui.text.rememberTextMeasurer()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         val shape = RoundedCornerShape(8.dp * k)
         Canvas(
-            Modifier.width(58.dp * k).height(52.dp * k).homeFocusRing(8.dp * k)
+            Modifier.width(58.dp * k).height(52.dp * k)
+                .onGloballyPositioned { com.armsx2.ui.memorycards.McOverlay.slotBounds[n - 1] = it.boundsInRoot() }
+                .graphicsLayer {
+                    val p = shake.value
+                    translationY = when {
+                        p <= 0f || p >= 1f -> 0f
+                        p < 0.35f -> p / 0.35f
+                        p < 0.70f -> 1f - 1.4f * (p - 0.35f) / 0.35f
+                        else -> -0.4f + 0.4f * (p - 0.70f) / 0.30f
+                    } * density
+                }
+                .homeFocusRing(8.dp * k)
                 .clickable {
                     com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
-                    scope.launch {
-                        if (present) out.animateTo(1f, tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                        delay(60)
-                        UiNavigator.openFrom(AppRoute.MemoryCardManager())
-                        if (present) out.animateTo(0f, tween(220))
-                    }
+                    com.armsx2.ui.memorycards.McOverlay.open(n, presentAll)
                 },
         ) {
             val u = size.width / 58f            // one editor unit
@@ -508,47 +525,11 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
             drawLine(Color(0xFF8CC0FF).copy(alpha = 0.24f), p(6.2f, 7f), p(51.8f, 7f), 0.7f * u)
             drawLine(Color(0xFF8A9BBD).copy(alpha = 0.12f), p(6.3f, 2.4f), p(6.3f, 6.4f), 0.8f * u)
             drawLine(Color(0xFF8A9BBD).copy(alpha = 0.12f), p(51.7f, 2.4f), p(51.7f, 6.4f), 0.8f * u)
-            if (present) {
-                // At rest the card stands out of the slot; tapped it slides in, then back out.
-                val dy = (-12f + 12f * out.value) * u
-                val face = Path().apply { moveTo(10f * u, 3.6f * u); lineTo(48f * u, 3.6f * u); lineTo(48f * u, 40.5f * u); lineTo(12.6f * u, 40.5f * u); lineTo(10f * u, 37.9f * u); close() }
-                clipRect(top = 3.6f * u) { translate(top = dy) {
-                    // The shadow is the card's own outline, 1.3 down and softened: it moves with the card.
-                    drawIntoCanvas { c ->
-                        val sp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                            color = android.graphics.Color.argb((0.42f * 255).toInt(), 0, 0, 0)
-                            maskFilter = android.graphics.BlurMaskFilter(1.2f * u, android.graphics.BlurMaskFilter.Blur.NORMAL)
-                        }
-                        c.nativeCanvas.save(); c.nativeCanvas.translate(0f, 1.3f * u)
-                        c.nativeCanvas.drawPath(face.asAndroidPath(), sp)
-                        c.nativeCanvas.restore()
-                    }
-                    drawPath(face, Brush.verticalGradient(listOf(Color(0xFF2B2E35), Color(0xFF1D2025)), startY = 3.6f * u, endY = 40.5f * u))
-                    clipPath(face) {
-                        drawRect(Brush.linearGradient(0.25f to Color.Transparent, 0.42f to Color.White.copy(alpha = 0.05f), 0.60f to Color.Transparent,
-                            start = p(10f, 3.6f), end = p(48f, 40.5f)))
-                        var gs = 4271L
-                        fun g(): Float { gs = gs * 16807L % 2147483647L; return gs / 2147483647f }
-                        repeat(400) { drawRect(Color.Black.copy(alpha = 0.03f + g() * 0.03f), p(10f + g() * 38f, 3.6f + g() * 37f), Size((0.15f + g() * 0.15f) * u, (0.15f + g() * 0.15f) * u)) }
-                    }
-                    drawPath(face, Color.White.copy(alpha = 0.06f), style = Stroke(0.4f * u))
-                    drawLine(Color.White.copy(alpha = 0.10f), p(10f, 3.6f), p(48f, 3.6f), 0.4f * u)
-                    // Label recess in the body's colour, lightly bevelled.
-                    drawRect(Color(0xFF1A1D22), p(13.4f, 8f), Size(31.2f * u, 13f * u))
-                    drawLine(Color.Black.copy(alpha = 0.55f), p(13.4f, 8f), p(44.6f, 8f), 0.4f * u)
-                    drawLine(Color.White.copy(alpha = 0.08f), p(13.4f, 21f), p(44.6f, 21f), 0.4f * u)
-                    val t1 = tm.measure("PS2", TextStyle(fontSize = (5.4f * u / density).sp, fontWeight = FontWeight.SemiBold, letterSpacing = (0.5f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.80f), fontFamily = com.armsx2.ui.theme.NexusSaira))
-                    drawText(t1, topLeft = Offset(29f * u - t1.size.width / 2f, 16.6f * u - t1.size.height * 0.78f))
-                    val t2 = tm.measure("MEMORY CARD", TextStyle(fontSize = (1.7f * u / density).sp, fontWeight = FontWeight.Bold, letterSpacing = (0.25f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.40f), fontFamily = com.armsx2.ui.theme.NexusSaira))
-                    drawText(t2, topLeft = Offset(29f * u - t2.size.width / 2f, 19.7f * u - t2.size.height * 0.8f))
-                    for (r in 0..5) {
-                        val y = 25.5f + r * 2.1f
-                        drawLine(Brush.horizontalGradient(0f to Color.Transparent, 0.15f to Color.White.copy(alpha = 0.08f), 0.85f to Color.White.copy(alpha = 0.08f), 1f to Color.Transparent, startX = 15.2f * u, endX = 42.8f * u),
-                            p(15.2f, y), p(42.8f, y), 0.6f * u)
-                        drawLine(Brush.horizontalGradient(0f to Color.Transparent, 0.15f to Color.Black.copy(alpha = 0.25f), 0.85f to Color.Black.copy(alpha = 0.25f), 1f to Color.Transparent, startX = 15.2f * u, endX = 42.8f * u),
-                            p(15.2f, y + 0.6f), p(42.8f, y + 0.6f), 0.5f * u)
-                    }
-                } }
+            // While its Memory Card screen is open the card is away from the slot (editor data-mcout).
+            if (present && com.armsx2.ui.memorycards.McOverlay.homeOut.intValue != n) {
+                // At rest the card stands out of the slot; when it seats it goes 3 in and back.
+                val dy = (-12f + seat.value) * u
+                clipRect(top = 3.6f * u) { translate(top = dy) { drawHomeMcCard(u, tm, shadow = true) } }
                 // Inside the slot: the rim's shadow on the card, then the rim itself.
                 drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.7f), 1f to Color.Transparent, startY = 3.4f * u, endY = 6.8f * u), p(10f, 3.4f), Size(38f * u, 3.4f * u))
                 drawRoundRect(Color.Black, p(5.8f, 1.8f), Size(46.4f * u, 1.8f * u), CornerRadius(0.8f * u))
@@ -568,6 +549,54 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
     }
 }
 
+/** The Home memory card's outline (units of the 58-wide slot canvas, card at rest before it is raised). */
+internal fun homeMcCardFace(u: Float): Path = Path().apply {
+    moveTo(10f * u, 3.6f * u); lineTo(48f * u, 3.6f * u); lineTo(48f * u, 40.5f * u); lineTo(12.6f * u, 40.5f * u); lineTo(10f * u, 37.9f * u); close()
+}
+
+/**
+ * The Home memory card itself (graphite body, grain, label recess with PS2 · MEMORY CARD, six ridges), in units of the
+ * 58-wide slot canvas. The Home slot draws it, and the Memory Card screen's flying card is this same drawing.
+ */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHomeMcCard(u: Float, tm: androidx.compose.ui.text.TextMeasurer, shadow: Boolean) {
+    fun p(x: Float, y: Float) = Offset(x * u, y * u)
+    val face = homeMcCardFace(u)
+    // The shadow is the card's own outline, 1.3 down and softened: it moves with the card (only in the slot).
+    if (shadow) drawIntoCanvas { c ->
+        val sp = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb((0.42f * 255).toInt(), 0, 0, 0)
+            maskFilter = android.graphics.BlurMaskFilter(1.2f * u, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        c.nativeCanvas.save(); c.nativeCanvas.translate(0f, 1.3f * u)
+        c.nativeCanvas.drawPath(face.asAndroidPath(), sp)
+        c.nativeCanvas.restore()
+    }
+    drawPath(face, Brush.verticalGradient(listOf(Color(0xFF2B2E35), Color(0xFF1D2025)), startY = 3.6f * u, endY = 40.5f * u))
+    clipPath(face) {
+        drawRect(Brush.linearGradient(0.25f to Color.Transparent, 0.42f to Color.White.copy(alpha = 0.05f), 0.60f to Color.Transparent,
+            start = p(10f, 3.6f), end = p(48f, 40.5f)))
+        var gs = 4271L
+        fun g(): Float { gs = gs * 16807L % 2147483647L; return gs / 2147483647f }
+        repeat(400) { drawRect(Color.Black.copy(alpha = 0.03f + g() * 0.03f), p(10f + g() * 38f, 3.6f + g() * 37f), Size((0.15f + g() * 0.15f) * u, (0.15f + g() * 0.15f) * u)) }
+    }
+    drawPath(face, Color.White.copy(alpha = 0.06f), style = Stroke(0.4f * u))
+    drawLine(Color.White.copy(alpha = 0.10f), p(10f, 3.6f), p(48f, 3.6f), 0.4f * u)
+    // Label recess in the body's colour, lightly bevelled.
+    drawRect(Color(0xFF1A1D22), p(13.4f, 8f), Size(31.2f * u, 13f * u))
+    drawLine(Color.Black.copy(alpha = 0.55f), p(13.4f, 8f), p(44.6f, 8f), 0.4f * u)
+    drawLine(Color.White.copy(alpha = 0.08f), p(13.4f, 21f), p(44.6f, 21f), 0.4f * u)
+    val t1 = tm.measure("PS2", TextStyle(fontSize = (5.4f * u / density).sp, fontWeight = FontWeight.SemiBold, letterSpacing = (0.5f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.80f), fontFamily = com.armsx2.ui.theme.NexusSaira))
+    drawText(t1, topLeft = Offset(29f * u - t1.size.width / 2f, 16.6f * u - t1.size.height * 0.78f))
+    val t2 = tm.measure("MEMORY CARD", TextStyle(fontSize = (1.7f * u / density).sp, fontWeight = FontWeight.Bold, letterSpacing = (0.25f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.40f), fontFamily = com.armsx2.ui.theme.NexusSaira))
+    drawText(t2, topLeft = Offset(29f * u - t2.size.width / 2f, 19.7f * u - t2.size.height * 0.8f))
+    for (r in 0..5) {
+        val y = 25.5f + r * 2.1f
+        drawLine(Brush.horizontalGradient(0f to Color.Transparent, 0.15f to Color.White.copy(alpha = 0.08f), 0.85f to Color.White.copy(alpha = 0.08f), 1f to Color.Transparent, startX = 15.2f * u, endX = 42.8f * u),
+            p(15.2f, y), p(42.8f, y), 0.6f * u)
+        drawLine(Brush.horizontalGradient(0f to Color.Transparent, 0.15f to Color.Black.copy(alpha = 0.25f), 0.85f to Color.Black.copy(alpha = 0.25f), 1f to Color.Transparent, startX = 15.2f * u, endX = 42.8f * u),
+            p(15.2f, y + 0.6f), p(42.8f, y + 0.6f), 0.5f * u)
+    }
+}
 
 /** The PS2 memory card, drawn (same shape as the library's): black body, ribbed top, PS2 label, LED. */
 @Composable
