@@ -698,12 +698,13 @@ internal fun YearGridLibrary(
                         Spacer(Modifier.width(10.dp))
                         Box(contentAlignment = Alignment.BottomCenter) {
                             // Printed on the console, so in Saira (owner, 19/12, item 2), capitals kept (item 1).
-                            Text(str("games.section.library").uppercase(), fontSize = (24 * fit).sp, lineHeight = (26 * fit).sp, letterSpacing = (24 * 0.32f * fit).sp, fontWeight = FontWeight.ExtraLight,
+                            // The editor's line is 1 (24 px), the letters centred in it like CSS's half-leading.
+                            Text(str("games.section.library").uppercase(), fontSize = (24 * fit).sp, lineHeight = (24 * fit).sp, letterSpacing = (24 * 0.32f * fit).sp, fontWeight = FontWeight.ExtraLight,
                                 maxLines = 1, softWrap = false,
                                 modifier = Modifier.padding(bottom = 4.dp)
                                     .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                                     .drawWithContent { drawContent(); if (!reduced) drawTitleWave(entry.value, wave.value) },
-                                style = androidx.compose.ui.text.TextStyle(fontFamily = com.armsx2.ui.theme.NexusSaira,
+                                style = androidx.compose.ui.text.TextStyle(fontFamily = com.armsx2.ui.theme.NexusSaira, lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
                                     brush = Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFF8CC0FF)))))
                             // The light under the word: once per entry, nothing left after it (no reflection, lt).
                             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize()) {
@@ -716,8 +717,10 @@ internal fun YearGridLibrary(
                     Text(
                         if (games.size == total) str(if (total == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", total.toString())
                         else str("nexus.library.nOfTotal").replace("{n}", games.size.toString()).replace("{total}", total.toString()),
-                        fontSize = 11.sp, letterSpacing = 0.11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8CC0FF), maxLines = 1,
-                        fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, modifier = Modifier.padding(start = 32.dp, top = 9.dp),
+                        fontSize = 11.sp, lineHeight = 14.3.sp, letterSpacing = 0.11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8CC0FF), maxLines = 1,
+                        fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, style = androidx.compose.ui.text.TextStyle(lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)),
+                        // 12 dp under the word (the editor's 9 + 3), the line Plex's normal 1.3.
+                        modifier = Modifier.padding(start = 32.dp, top = 12.dp),
                     )
                 }
                 RoundGraphiteKey(40.dp, str("games.search.placeholder"), onSearch, touch = 48.dp) {
@@ -959,11 +962,12 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
             PlayTimeLine(played)
         }
         Spacer(Modifier.width(10.dp))
-        // The approved press (owner, 17/12, item 7, "luz que apaga"), the interface face, and the game opens only once the
+        // The approved press (owner, 17/12, item 7, "luz que apaga"), and the game opens only once the
         // lid has closed (about half a second, as on the Home).
         GraphiteKey(str("nexus.home.playNow"), showPlay = true, onClick = { scope.launch { lid.closeAndWait(); onPlay(game) } },
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 3.dp), k = fit,
-            focus = Modifier.homeFocusRing(12.dp * fit), lightPress = true, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
+            // The editor keeps this key in Inter (its pj4 rule outweighs the interface face here).
+            focus = Modifier.homeFocusRing(12.dp * fit), lightPress = true)
     }
 }
 
@@ -1072,7 +1076,8 @@ private fun VitrineRail(years: List<Int>, chosen: Int?, counts: Map<Int, Int>, o
                 drawContent()
                 // The LED, 5 dp under the button.
                 val c = Offset(size.width / 2f, size.height / 2f + 16.dp.toPx() + 7.dp.toPx())
-                if (led > 0f) drawCircle(Brush.radialGradient(listOf(Color(0xFF8CC0FF).copy(alpha = 0.9f * led), Color.Transparent), center = c, radius = 6.dp.toPx()), 6.dp.toPx(), c)
+                // A 4 dp dot with the editor's 6 px glow (0 0 6px rgba(140,192,255,.9)).
+                if (led > 0f) drawCircle(Brush.radialGradient(listOf(Color(0xFF8CC0FF).copy(alpha = 0.7f * led), Color.Transparent), center = c, radius = 5.dp.toPx()), 5.dp.toPx(), c)
                 drawCircle(androidx.compose.ui.graphics.lerp(Color(0xFF8CC0FF).copy(alpha = 0.16f), Color(0xFF8CC0FF), led), 2.dp.toPx(), c)
             }) {
                 RoundGraphiteKey(32.dp, label, { pick(k) }, width = if (k == null) 52.dp else 32.dp, ringAlpha = 0.14f, selected = on, touch = 48.dp, touchWidth = 44.dp) {
@@ -1238,12 +1243,13 @@ private fun TrayKey(year: Int, i: Int, n: Int, w: androidx.compose.ui.unit.Dp, o
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(year.toString(), fontSize = if (on) 12.5.sp else 11.sp, lineHeight = 13.sp, letterSpacing = 0.2.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (on) Ink else Ink2, maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
+        // Lines of 1 as in the editor (11/1 and 12.5/1), so the year and its count sit 3 dp apart in the middle of the key.
+        Text(year.toString(), fontSize = if (on) 12.5.sp else 11.sp, lineHeight = if (on) 12.5.sp else 11.sp, letterSpacing = 0.2.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (on) Ink else Ink2, maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, style = androidx.compose.ui.text.TextStyle(lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
         Spacer(Modifier.height(3.dp))
         // 11 sp at least, and the faint blue becomes the readable grey (owner, 19/12, item 6).
         Text(str(if (count == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", count.toString()),
             fontSize = 11.sp, lineHeight = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = if (on) Color(0xFF8CC0FF) else SecondaryGrey,
-            maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
+            maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, style = androidx.compose.ui.text.TextStyle(lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
     }
 }
