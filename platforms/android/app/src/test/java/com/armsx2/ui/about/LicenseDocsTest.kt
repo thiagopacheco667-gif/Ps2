@@ -45,7 +45,7 @@ class LicenseDocsTest {
     @Test
     fun theAndroidListEndsWithTheApacheLicense() {
         val entries = LicenseDocs.parse(android.readText())
-        assertEquals(21, entries.size)
+        assertEquals(26, entries.size)
         assertEquals(entries.size, entries.map { it.id }.toSet().size)
         assertTrue(entries.all { it.preformatted && it.text.isNotBlank() })
         val apache = entries.last()
