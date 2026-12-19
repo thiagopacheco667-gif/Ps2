@@ -7,7 +7,10 @@ here). It opens on the Início with every approved choice on. The repository is 
 and the video frame embedded in the editor were replaced with a plain navy tile (the art belongs to the games'
 publishers); the app's picture shows its empty cases too, so the two sides compare the same thing.
 
-Usage: capture_editor.py OUT.png      (needs: pip install playwright; Google Chrome installed)
+Usage: capture_editor.py OUT.png [--bib]      (needs: pip install playwright; Google Chrome installed)
+--bib photographs the Biblioteca instead (second stage, 19/12): the editor is switched to it the way its own "Ver a luz
+de novo" button does, and the picture is taken 7.7 s later, when the entrance light is over, the lid has settled and the
+slow wave over BIBLIOTECA is between two passes (it passes every 5.2 s from 4.15 s on).
 """
 import pathlib, sys
 from playwright.sync_api import sync_playwright
@@ -15,17 +18,22 @@ from playwright.sync_api import sync_playwright
 HERE = pathlib.Path(__file__).resolve().parent
 
 
-def main(out):
+def main(out, bib=False):
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome')
         pg = b.new_page(viewport={'width': 1200, 'height': 1150}, device_scale_factor=3)
         pg.goto((HERE / 'editor-inicio.html').as_uri(), wait_until='load', timeout=120_000)
         pg.evaluate('document.fonts.ready')
-        # The entrance, the light over NEXUS2 and the lid's spring are over after a few seconds.
-        pg.wait_for_timeout(6_000)
+        if bib:
+            pg.wait_for_timeout(1_000)
+            pg.evaluate("document.getElementById('reentb').click()")
+            pg.wait_for_timeout(7_700)
+        else:
+            # The entrance, the light over NEXUS2 and the lid's spring are over after a few seconds.
+            pg.wait_for_timeout(6_000)
         pg.locator('#phone').screenshot(path=out, animations='allow')
         b.close()
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(sys.argv[1], '--bib' in sys.argv)

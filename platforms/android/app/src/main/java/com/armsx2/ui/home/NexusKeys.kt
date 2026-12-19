@@ -356,13 +356,14 @@ internal fun PlayTimeLine(seconds: Long, modifier: Modifier = Modifier, k: Float
         Canvas(Modifier.size(10.dp * k)) {
             val u = size.width / 24f
             val st = Stroke(2.4f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            drawCircle(CountBlue, 9f * u, center, style = st)
-            drawPath(Path().apply { moveTo(12f * u, 7f * u); lineTo(12f * u, 12f * u); lineTo(15f * u, 14f * u) }, CountBlue, style = st)
+            // The faint blue reads as the grey at this size (owner, 19/12, item 6); the interface face (item 2).
+            drawCircle(SecondaryGrey, 9f * u, center, style = st)
+            drawPath(Path().apply { moveTo(12f * u, 7f * u); lineTo(12f * u, 12f * u); lineTo(15f * u, 14f * u) }, SecondaryGrey, style = st)
         }
         Spacer(Modifier.width(4.dp * k))
         Text(
             if (seconds > 0) com.armsx2.i18n.str("nexus.library.playedFor").replace("{time}", panelTime(seconds)) else com.armsx2.i18n.str("nexus.home.notPlayed"),
-            fontSize = (11 * k).sp, color = CountBlue, maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusInter,
+            fontSize = (11 * k).sp, color = SecondaryGrey, maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed,
         )
     }
 }
