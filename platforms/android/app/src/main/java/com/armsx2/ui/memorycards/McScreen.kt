@@ -267,9 +267,11 @@ internal fun McScreenContent(
             })
 
             // The empty slot says so under the console (editor .mempty).
+            // Both slots empty: each label keeps to its own slot (they are 70 dp apart), so they never overlap.
+            val lw = if (present.none { it }) 68f else 120f
             for (i in 0..1) if (!present[i]) {
                 Column(
-                    Modifier.offset(x = (g.slotX(i) - 60f).dp, y = (g.top + 258f).dp).width(120.dp),
+                    Modifier.offset(x = (g.slotX(i) - lw / 2f).dp, y = (g.top + 258f).dp).width(lw.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     val st = TextStyle(fontFamily = NexusInter, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 15.4.sp, textAlign = TextAlign.Center)
@@ -481,7 +483,7 @@ private fun McPanel(slot: Int, card: MemoryCardItem?, data: McCardData?, last: C
                     Text(title.uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = TextStyle(fontFamily = NexusInter, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, letterSpacing = 0.04.em, color = McInkC))
                     Text(str("memcard.lastSave.when").replace("{t}", mcWhen(last.modified)), maxLines = 1,
-                        style = TextStyle(fontFamily = NexusInter, fontSize = 11.5.sp, color = McInk2C))
+                        style = TextStyle(fontFamily = NexusInter, fontSize = 11.5.sp, lineHeight = 19.4.sp, color = McInk2C))
                 }
             }
         }
@@ -541,8 +543,9 @@ private fun McSaveGrid(file: java.io.File, list: List<CardSave>, library: Map<St
                 Text(game?.displayTitle(english)?.takeIf { it.isNotBlank() } ?: sv.title.replace('\n', ' '), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = TextStyle(fontFamily = NexusInter, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, color = McInkC, textAlign = TextAlign.Center),
                     modifier = Modifier.fillMaxWidth())
+                // An inline span in the editor: its line is the screen's 16 px line (Inter "normal" = 1.21), 19.4 tall.
                 Text(listOf(mcWhen(sv.modified, capital = true), mcSize(sv.size)).filter { it.isNotEmpty() }.joinToString(" · "),
-                    style = TextStyle(fontFamily = NexusInter, fontSize = 10.5.sp, color = McMuteC, textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth())
+                    style = TextStyle(fontFamily = NexusInter, fontSize = 10.5.sp, lineHeight = 19.4.sp, color = McMuteC, textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth())
             }
         }
     }
