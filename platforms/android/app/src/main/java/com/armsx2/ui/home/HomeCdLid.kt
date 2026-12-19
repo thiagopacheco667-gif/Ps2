@@ -199,6 +199,39 @@ internal fun LidTray(game: GameInfo, size: Dp, lid: CdLid, angle: () -> Float, m
     }
 }
 
+/**
+ * The Library's lid (owner, 18/12, items 13 and 14): the same hinge and glass lid as the Home's, over the panel's own well
+ * and disc, scaled to the well (the editor draws the 99-unit tray at 2.128 % inside the 88 px well: 0.851). [size] is the
+ * well's size. A tap on the lid, the hinge or the disc closes it; another tap opens it. Nothing else answers.
+ */
+@Composable
+internal fun LidOverlay(size: Dp, lid: CdLid, modifier: Modifier = Modifier) {
+    val res = LocalContext.current.resources
+    val hinge = ImageBitmap.imageResource(R.drawable.home_cd_hinge)
+    val tray = size * (1f - 2f * 0.02128f)
+    val u = tray / 99f
+    val dx = u * (LID_X + LID_W / 2f - 49.5f)
+    val dy = u * (LID_Y + LID_H / 2f - 49.5f)
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(
+            Modifier.requiredSize(u * LID_W, u * LID_H).offset(dx, dy).pointerInput(lid) {
+                detectTapGestures { p ->
+                    val ux = p.x / this.size.width * LID_W + LID_X
+                    val uy = p.y / this.size.height * LID_H + LID_Y
+                    val onDisc = (ux - 49.5f) * (ux - 49.5f) + (uy - 49.5f) * (uy - 49.5f) <= 47f * 47f
+                    if (onDisc || opaque(hinge, p, this.size) || opaque(LidFrameCache.get(res, lid.frame), p, this.size)) {
+                        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+                        lid.open = !lid.open
+                    }
+                }
+            },
+        ) {
+            drawLayer(hinge)
+            drawLayer(LidFrameCache.get(res, lid.frame))
+        }
+    }
+}
+
 private fun DrawScope.drawLayer(img: ImageBitmap) {
     drawImage(img, srcOffset = IntOffset.Zero, srcSize = IntSize(img.width, img.height), dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
 }

@@ -663,11 +663,19 @@ internal fun YearGridLibrary(
         // Header (owner, 17/12, hd + sb): the three-case emblem and BIBLIOTECA in a thin lettering lit from above, a
         // point of light crossing under it once on each entry; under it only the count. Search and sort are round
         // graphite keys; the order shows in a short note when it changes.
-        val entry = remember { androidx.compose.animation.core.Animatable(0f) }
-        LaunchedEffect(Unit) {
+        // The light wave over BIBLIOTECA (owner, 19/12): on each entry the brightness runs over the letters with the point of
+        // light under them (same time, same curve, same rise and fall); then a slower wave passes over the letters every
+        // 5.2 s, from 4.15 s on, like the Home's "Pronto para jogar?". With the phone's reduced animations, neither.
+        val reduced = rememberReducedMotion()
+        val entry = remember { androidx.compose.animation.core.Animatable(if (reduced) 1f else 0f) }
+        val wave = remember { androidx.compose.animation.core.Animatable(1f) }
+        LaunchedEffect(reduced) {
+            if (reduced) { entry.snapTo(1f); return@LaunchedEffect }
             entry.snapTo(0f)
             delay(350)
             entry.animateTo(1f, tween(3200, easing = androidx.compose.animation.core.LinearEasing))
+            delay(600)
+            while (true) { wave.snapTo(0f); wave.animateTo(1f, tween(5200, easing = androidx.compose.animation.core.LinearEasing)) }
         }
         var sortNote by remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
         var lastSort by remember { androidx.compose.runtime.mutableStateOf(sort) }
@@ -689,10 +697,14 @@ internal fun YearGridLibrary(
                         LibraryEmblem(Modifier.size(22.dp))
                         Spacer(Modifier.width(10.dp))
                         Box(contentAlignment = Alignment.BottomCenter) {
+                            // Printed on the console, so in Saira (owner, 19/12, item 2), capitals kept (item 1).
                             Text(str("games.section.library").uppercase(), fontSize = (24 * fit).sp, lineHeight = (26 * fit).sp, letterSpacing = (24 * 0.32f * fit).sp, fontWeight = FontWeight.ExtraLight,
-                                maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 4.dp),
-                                style = androidx.compose.ui.text.TextStyle(fontFamily = com.armsx2.ui.theme.NexusInter,
-                                    brush = Brush.verticalGradient(listOf(Color(0xFFF2F6FF), Color(0xFFAFC2E2)))))
+                                maxLines = 1, softWrap = false,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                                    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                                    .drawWithContent { drawContent(); if (!reduced) drawTitleWave(entry.value, wave.value) },
+                                style = androidx.compose.ui.text.TextStyle(fontFamily = com.armsx2.ui.theme.NexusSaira,
+                                    brush = Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFF8CC0FF)))))
                             // The light under the word: once per entry, nothing left after it (no reflection, lt).
                             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize()) {
                                 OpticalSweep({ entry.value }, maxWidth, Modifier.align(Alignment.BottomCenter).offset(y = 5.dp))
@@ -700,11 +712,12 @@ internal fun YearGridLibrary(
                         }
                     }
                     val total = poolCount
+                    // As the approved editor shows it (19/12, items 1 and 6): written normally, .01em, 11 sp.
                     Text(
-                        (if (games.size == total) str(if (total == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", total.toString())
-                        else str("nexus.library.nOfTotal").replace("{n}", games.size.toString()).replace("{total}", total.toString())).uppercase(),
-                        fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF7FB3FF), maxLines = 1,
-                        fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(start = 32.dp, top = 9.dp),
+                        if (games.size == total) str(if (total == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", total.toString())
+                        else str("nexus.library.nOfTotal").replace("{n}", games.size.toString()).replace("{total}", total.toString()),
+                        fontSize = 11.sp, letterSpacing = 0.11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8CC0FF), maxLines = 1,
+                        fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, modifier = Modifier.padding(start = 32.dp, top = 9.dp),
                     )
                 }
                 RoundGraphiteKey(40.dp, str("games.search.placeholder"), onSearch, touch = 48.dp) {
@@ -729,15 +742,15 @@ internal fun YearGridLibrary(
                 Box(
                     Modifier.height(26.dp)
                         .drawBehind { softShadow(0f, 6.dp.toPx(), size.width, size.height + 6.dp.toPx(), 13.dp.toPx(), 14.dp.toPx(), Color(0xFF00020A).copy(alpha = 0.5f)) }
-                        .clip(RoundedCornerShape(13.dp)).background(Color(0xFF0C1730).copy(alpha = 0.88f))
+                        .clip(RoundedCornerShape(13.dp)).background(Color(0xFF0A1430).copy(alpha = 0.88f))
                         .border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.35f), RoundedCornerShape(13.dp))
                         .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(sortNote ?: "", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Ink, maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusInter) }
+                ) { Text(sortNote ?: "", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = Ink, maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed) }
             }
         }
         // The years in a glass display tray, reflected on the floor (owner, 17/12, tl): only the years the games have.
-        VitrineRail(years, yearFilter, stopCounts, onYear, Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp).height(60.dp))
+        VitrineRail(years, yearFilter, stopCounts, onYear, Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 7.dp).height(60.dp))
         // The covers (no floor reflection, owner 17/12).
         val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
         LaunchedEffect(Unit) { HomeInputController.setColumnCount(3) }
@@ -752,7 +765,8 @@ internal fun YearGridLibrary(
                 state = gridState,
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(22.dp),
-                contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 28.dp),
+                // The editor's grid starts 6 dp above the rail's bottom with 24 dp of padding: the cases 18 dp under the rail.
+                contentPadding = PaddingValues(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 28.dp),
                 modifier = Modifier.fillMaxSize()
                     .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                     .drawWithContent {
@@ -774,7 +788,7 @@ internal fun YearGridLibrary(
 @Composable
 private fun RoundTool(label: String, onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(
-        Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF0C1730).copy(alpha = 0.5f))
+        Modifier.size(44.dp).clip(CircleShape).background(Color(0xFF0A1430).copy(alpha = 0.5f))
             .border(1.dp, Blue.copy(alpha = 0.18f), CircleShape)
             .clickable(onClickLabel = label) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onClick() },
         contentAlignment = Alignment.Center,
@@ -811,29 +825,29 @@ private fun LibraryCase(g: GameInfo, on: Boolean, onClick: () -> Unit, onLongCli
             .drawBehind {
                 val d = 1.dp.toPx(); val w = size.width; val h = size.height; val r = 6f * d
                 // Contact shadow on the shelf: light, soft.
-                softShadow(w * 0.06f, h - 5f * d, w * 0.94f, h + 5f * d, 5f * d, 5f * d, Color(0xFF020612).copy(alpha = 0.32f))
+                softShadow(w * 0.06f, h - 5f * d, w * 0.94f, h + 5f * d, 5f * d, 5f * d, Color(0xFF01030A).copy(alpha = 0.32f))
                 // Thickness, lit from above: it shows mostly at the bottom.
                 drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF151A24), Color(0xFF080A10)), startY = 3f * d, endY = h + 3f * d),
                     Offset(1f * d, 3f * d), size, androidx.compose.ui.geometry.CornerRadius(r))
-                drawRect(Color(0xFF8CAADC).copy(alpha = 0.06f), Offset(1f * d + r, h + 2f * d), androidx.compose.ui.geometry.Size(w - 2f * r, d))
+                drawRect(Color(0xFF8A9BBD).copy(alpha = 0.06f), Offset(1f * d + r, h + 2f * d), androidx.compose.ui.geometry.Size(w - 2f * r, d))
                 // The case's delicate drop shadow: 0 1px 2px .35 and 0 8px 14px -8px .30.
                 softShadow(0f, 1f * d, w, h + 1f * d, r, 2f * d, Color.Black.copy(alpha = 0.35f))
                 softShadow(8f * d, 16f * d, w - 8f * d, h, r, 14f * d, Color.Black.copy(alpha = 0.30f))
-                if (k > 0f) softShadow(0f, 0f, w, h, r, 14f * d, Color(0xFF7FB3FF).copy(alpha = 0.30f * k))
+                if (k > 0f) softShadow(0f, 0f, w, h, r, 14f * d, Color(0xFF8CC0FF).copy(alpha = 0.30f * k))
             },
     ) {
         Box(
             Modifier.fillMaxSize()
                 .graphicsLayer { alpha = 0.88f + 0.12f * k }
                 .clip(shape)
-                .background(Color(0xFF0A0F1C))
-                .background(Brush.verticalGradient(0f to Color(0xFFCDE1FF).copy(alpha = 0.12f), 0.28f to Color(0xFFCDE1FF).copy(alpha = 0.03f), 1f to Color(0xFFCDE1FF).copy(alpha = 0.05f)))
+                .background(Color(0xFF050B1C))
+                .background(Brush.verticalGradient(0f to Color(0xFFC8DCFF).copy(alpha = 0.12f), 0.28f to Color(0xFFC8DCFF).copy(alpha = 0.03f), 1f to Color(0xFFC8DCFF).copy(alpha = 0.05f)))
                 .drawWithContent {
                     drawContent()
                     val px = 1.dp.toPx()
-                    drawRoundRect(Color(0xFFC8E1FF).copy(alpha = 0.10f), Offset(px / 2f, px / 2f), androidx.compose.ui.geometry.Size(size.width - px, size.height - px),
+                    drawRoundRect(Color(0xFFC8DCFF).copy(alpha = 0.10f), Offset(px / 2f, px / 2f), androidx.compose.ui.geometry.Size(size.width - px, size.height - px),
                         androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(px))
-                    drawRect(Color(0xFFF0F7FF).copy(alpha = 0.26f), Offset(4.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(size.width - 8.dp.toPx(), px))
+                    drawRect(Color(0xFFEAF2FF).copy(alpha = 0.26f), Offset(4.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(size.width - 8.dp.toPx(), px))
                     drawRect(Color.Black.copy(alpha = 0.35f), Offset(4.dp.toPx(), size.height - px), androidx.compose.ui.geometry.Size(size.width - 8.dp.toPx(), px))
                 }
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -848,6 +862,12 @@ private fun LibraryCase(g: GameInfo, on: Boolean, onClick: () -> Unit, onLongCli
             val px = 1.5f.dp.toPx()
             drawRoundRect(Blue.copy(alpha = 0.75f * k), Offset(-px / 2f, -px / 2f), androidx.compose.ui.geometry.Size(size.width + px, size.height + px),
                 androidx.compose.ui.geometry.CornerRadius(6.dp.toPx() + px / 2f), style = androidx.compose.ui.graphics.drawscope.Stroke(px))
+            // The one visible focus for the controller (owner, 19/12, item 3): #8CC0FF, 2 dp, 3 dp away.
+            if (on && com.armsx2.ui.common.PadInput.active.value) {
+                val gap = 3.dp.toPx(); val w = 2.dp.toPx(); val o = gap + w / 2f
+                drawRoundRect(Color(0xFF8CC0FF), Offset(-o, -o), androidx.compose.ui.geometry.Size(size.width + 2f * o, size.height + 2f * o),
+                    androidx.compose.ui.geometry.CornerRadius(6.dp.toPx() + o), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+            }
         })
     }
 }
@@ -871,9 +891,16 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
     val played = com.armsx2.PlayTime.playedSeconds(game.serial)
     val spinT = androidx.compose.animation.core.rememberInfiniteTransition(label = "panel-disc")
     val spin = spinT.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween(9000, easing = androidx.compose.animation.core.LinearEasing)), label = "spin")
-    // A short crossfade when the game changes (editor v105, 180 ms).
+    // A short crossfade when the game changes (editor v105, 180 ms); none with the phone's reduced animations.
+    val reduced = rememberReducedMotion()
     val fade = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(game.uri) { fade.snapTo(0f); fade.animateTo(1f, tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    LaunchedEffect(game.uri) { if (reduced) return@LaunchedEffect; fade.snapTo(0f); fade.animateTo(1f, tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    // The Home's glass lid on this disc too (owner, 18/12, items 13 and 14): ajar while choosing, closed by Jogar (the game
+    // opens once it has closed), open again when another game is chosen; a tap on it or on the disc closes and opens it.
+    val lid = remember { CdLid() }
+    CdLidMotion(lid, reduced)
+    LaunchedEffect(game.uri) { lid.open = true }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Fitted to the phone's width like the Home's panel (owner's video, 17/12: the genre had no room left).
     val fit = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 443f).coerceIn(0.72f, 1f)
     Row(
@@ -881,14 +908,14 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
             // 0 -6px 16px rgba(0,0,0,.55): the shadow rises over the covers; 1 px dark ring.
             .drawBehind {
                 softShadow(0f, -6.dp.toPx(), size.width, size.height - 6.dp.toPx(), 20.dp.toPx(), 16.dp.toPx(), Color.Black.copy(alpha = 0.55f))
-                drawRoundRect(Color(0xFF050A16), Offset(-1.dp.toPx(), -1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 2.dp.toPx(), size.height + 2.dp.toPx()),
+                drawRoundRect(Color(0xFF050B1C), Offset(-1.dp.toPx(), -1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width + 2.dp.toPx(), size.height + 2.dp.toPx()),
                     androidx.compose.ui.geometry.CornerRadius(21.dp.toPx()))
             }
             .clip(shape)
-            .background(Brush.verticalGradient(0f to Color(0xFF121D38), 0.6f to Color(0xFF0A1328), 1f to Color(0xFF08101F)))
+            .background(Brush.verticalGradient(0f to Color(0xFF121E3E), 0.6f to Color(0xFF0A1430), 1f to Color(0xFF050B1C)))
             .drawBehind {
-                drawRect(Brush.radialGradient(listOf(Color(0xFF8CAADC).copy(alpha = 0.10f), Color.Transparent), center = Offset(size.width * 0.3f, 0f), radius = size.width * 0.7f))
-                drawRect(Color(0xFFAAC8FF).copy(alpha = 0.16f), Offset.Zero, androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+                drawRect(Brush.radialGradient(listOf(Color(0xFF8A9BBD).copy(alpha = 0.10f), Color.Transparent), center = Offset(size.width * 0.3f, 0f), radius = size.width * 0.7f))
+                drawRect(Color(0xFF8CC0FF).copy(alpha = 0.16f), Offset.Zero, androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
                 drawRect(Color.Black.copy(alpha = 0.55f), Offset(0f, size.height - 2.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 2.dp.toPx()))
             }
             .padding(horizontal = 12.dp, vertical = 14.dp),
@@ -898,12 +925,13 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
         Box(Modifier.size(88.dp * fit).drawBehind { drawTopLitWell() }, contentAlignment = Alignment.Center) {
             Box(Modifier.graphicsLayer { alpha = fade.value }) { com.armsx2.ui.nexus.NexusDisc(game, 80.dp * fit, { spin.value }, trayStyle = true) }
             Box(Modifier.matchParentSize().drawBehind { drawTopLitHighlight(4.dp.toPx()) })
+            LidOverlay(88.dp * fit, lid)
         }
         Spacer(Modifier.width(12.dp * fit))
         Column(Modifier.weight(1f).graphicsLayer { alpha = fade.value }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
             // The name in the Home's lettering (rv7), two lines' room always (rv4).
             Box(Modifier.heightIn(min = 40.dp), contentAlignment = Alignment.BottomStart) {
-                Text(game.title.uppercase(), fontSize = 16.sp, lineHeight = 20.sp, letterSpacing = (16 * 0.06f).sp, color = Color(0xFFE3E9F3),
+                Text(game.title.uppercase(), fontSize = 16.sp, lineHeight = 20.sp, letterSpacing = (16 * 0.06f).sp, color = Color(0xFFEAF2FF),
                     style = androidx.compose.ui.text.TextStyle(fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, fontWeight = FontWeight.Medium,
                         shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, -1f), 0f)),
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -911,25 +939,31 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
             // Facts without "Sem ano": the genre's colour only on the dot, the word in grey (co2).
             Row(Modifier.heightIn(min = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (fam != null) { Box(Modifier.size(7.dp).clip(CircleShape).background(fam.color)); Spacer(Modifier.width(6.dp)) }
-                if (year != null) Text(year.toString(), fontSize = 11.sp, color = Ink2, maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusInter)
+                if (year != null) Text(year.toString(), fontSize = 11.sp, color = Ink2, maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
                 if (fam != null) {
-                    if (year != null) Text(" · ", fontSize = 11.sp, color = Ink2, maxLines = 1)
+                    // 6 dp on each side of the dot, as the editor's row of facts.
+                    if (year != null) { Spacer(Modifier.width(6.dp)); Text("·", fontSize = 11.sp, color = Ink2, maxLines = 1, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed); Spacer(Modifier.width(6.dp)) }
                     Text(str(fam.labelKey), fontSize = 11.sp, color = Ink2, maxLines = 1, softWrap = false,
-                        fontFamily = com.armsx2.ui.theme.NexusInter)
+                        fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
                 }
                 game.region?.let { rg ->
                     Spacer(Modifier.width(6.dp))
                     // The badge gives way first when there is no room (the genre stays whole).
                     Box(Modifier.weight(1f, fill = false).heightIn(min = 16.dp).border(1.dp, Blue.copy(alpha = 0.3f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp), contentAlignment = Alignment.Center) {
-                        Text(regionCode(rg), fontSize = 9.sp, letterSpacing = 0.7.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFA9BBDA), maxLines = 1,
-                            fontFamily = com.armsx2.ui.theme.NexusInter)
+                        // Capitals at 12 sp at least (owner, 19/12, item 6).
+                        Text(regionCode(rg), fontSize = 12.sp, lineHeight = 14.sp, letterSpacing = (12 * 0.08f).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFA9BBDA), maxLines = 1,
+                            fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
                     }
                 }
             }
             PlayTimeLine(played)
         }
         Spacer(Modifier.width(10.dp))
-        GraphiteKey(str("nexus.home.playNow"), showPlay = true, onClick = { onPlay(game) }, modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 3.dp), k = fit)
+        // The approved press (owner, 17/12, item 7, "luz que apaga"), the interface face, and the game opens only once the
+        // lid has closed (about half a second, as on the Home).
+        GraphiteKey(str("nexus.home.playNow"), showPlay = true, onClick = { scope.launch { lid.closeAndWait(); onPlay(game) } },
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 3.dp), k = fit,
+            focus = Modifier.homeFocusRing(12.dp * fit), lightPress = true, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
     }
 }
 
@@ -958,22 +992,65 @@ private fun RulerIcon(fav: Boolean, tint: Color) {
  * (years with no game are dimmed and can't be picked), the count under each ("2 jogos"), and the point of light on
  * the chosen year; "Sem ano" at the right. Many years scroll, the chosen one kept in view.
  */
-/** The three-case emblem by the title (hd): two dim cases and a lit one on a shelf of light. */
+/** The three-case emblem by the title (hd), with the sharper drawing chosen on 17/12 (item 4): a little more air between
+ *  the cases, a fine edge on each, the side ones at .62, a lighter glow; in the 12 tones (19/12, item 9). */
 @Composable
 private fun LibraryEmblem(modifier: Modifier) {
     androidx.compose.foundation.Canvas(modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawBehind {
-        val r = size.maxDimension * 0.75f
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF5096FF).copy(alpha = 0.30f), Color.Transparent), radius = r), r)
+        val r = size.maxDimension * 0.62f
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF3C8CFF).copy(alpha = 0.26f), Color.Transparent), radius = r), r)
     }) {
         val u = size.width / 24f
         val cr = androidx.compose.ui.geometry.CornerRadius(1f * u)
-        drawRoundRect(Color(0xFF7FB3FF).copy(alpha = 0.45f), Offset(3.5f * u, 6f * u), androidx.compose.ui.geometry.Size(4.6f * u, 13f * u), cr)
-        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFF7FB3FF)), startY = 4f * u, endY = 19f * u), Offset(9.7f * u, 4f * u), androidx.compose.ui.geometry.Size(4.6f * u, 15f * u), cr)
-        withTransform({ rotate(8f, Offset(18.2f * u, 19f * u)) }) {
-            drawRoundRect(Color(0xFF7FB3FF).copy(alpha = 0.45f), Offset(15.9f * u, 7f * u), androidx.compose.ui.geometry.Size(4.6f * u, 12f * u), cr)
+        val edge = androidx.compose.ui.graphics.drawscope.Stroke(0.55f * u)
+        val tip = androidx.compose.ui.graphics.drawscope.Stroke(0.6f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        fun side(x: Float, y: Float, h: Float) {
+            drawRoundRect(Color(0xFF8CC0FF).copy(alpha = 0.62f), Offset(x * u, y * u), androidx.compose.ui.geometry.Size(4.5f * u, h * u), cr)
+            drawRoundRect(Color(0xFFC8DCFF).copy(alpha = 0.55f), Offset(x * u, y * u), androidx.compose.ui.geometry.Size(4.5f * u, h * u), cr, style = edge)
+            drawLine(Color(0xFFEAF2FF).copy(alpha = 0.75f), Offset((x + 1f) * u, (y + 0.75f) * u), Offset((x + 3.5f) * u, (y + 0.75f) * u), tip.width, tip.cap)
         }
+        side(3.2f, 6f, 13f)
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFF8CC0FF)), startY = 4f * u, endY = 19f * u), Offset(9.75f * u, 4f * u), androidx.compose.ui.geometry.Size(4.5f * u, 15f * u), cr)
+        drawRoundRect(Color(0xFFEAF2FF).copy(alpha = 0.7f), Offset(9.75f * u, 4f * u), androidx.compose.ui.geometry.Size(4.5f * u, 15f * u), cr, style = edge)
+        withTransform({ rotate(8f, Offset(18.55f * u, 19f * u)) }) { side(16.3f, 7f, 12f) }
         drawRoundRect(Color(0xFF3C8CFF), Offset(2f * u, 20.2f * u), androidx.compose.ui.geometry.Size(20f * u, 1.4f * u), androidx.compose.ui.geometry.CornerRadius(0.7f * u))
     }
+}
+
+/**
+ * The light wave over BIBLIOTECA (owner, 19/12; the editor's .bwv1 and .bwv2): a white band (rgba(191,224,255,.6) at its
+ * sides) a quarter of the word wide on each side of its centre, drawn over the letters only. On the entry ([entry] 0 → 1,
+ * 3.2 s) it follows the point of light of [OpticalSweep] under the word, with the same curve and the same rise and fall;
+ * afterwards [wave] runs a pass every 5.2 s: left to right in the first 55 %, then off the word until the next pass.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawTitleWave(entry: Float, wave: Float) {
+    fun ease(x: Float) = if (x < 0.5f) 2f * x * x else 1f - (-2f * x + 2f).let { it * it } / 2f
+    fun lerp(k0: FloatArray, vv: FloatArray, t: Float): Float {
+        if (t <= k0[0]) return vv[0]
+        for (i in 1 until k0.size) if (t <= k0[i]) return vv[i - 1] + (vv[i] - vv[i - 1]) * (t - k0[i - 1]) / (k0[i] - k0[i - 1])
+        return vv.last()
+    }
+    val w = size.width
+    val cx: Float
+    val a: Float
+    if (entry < 1f) {
+        cx = (0.04f + 0.86f * ease((entry / 0.74f).coerceAtMost(1f))) * w
+        a = lerp(floatArrayOf(0f, 0.12f, 0.38f, 0.62f, 0.76f, 0.82f), floatArrayOf(0f, 0.4f, 1f, 0.45f, 0.08f, 0f), entry)
+    } else {
+        if (wave >= 0.55f) return
+        cx = (-0.25f + 1.5f * ease(wave / 0.55f)) * w
+        a = 1f
+    }
+    if (a <= 0.005f) return
+    val half = 0.25f * w
+    drawRect(
+        Brush.horizontalGradient(
+            0f to Color.Transparent, 0.3f to Color(0xFFBFE0FF).copy(alpha = 0.6f * a), 0.5f to Color.White.copy(alpha = a),
+            0.7f to Color(0xFFBFE0FF).copy(alpha = 0.6f * a), 1f to Color.Transparent,
+            startX = cx - half, endX = cx + half,
+        ),
+        blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop,
+    )
 }
 
 /**
@@ -985,7 +1062,8 @@ private fun LibraryEmblem(modifier: Modifier) {
 @Composable
 private fun VitrineRail(years: List<Int>, chosen: Int?, counts: Map<Int, Int>, onYear: (Int?) -> Unit, modifier: Modifier) {
     val pick: (Int?) -> Unit = { y -> onYear(y) }
-    Row(modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.Top) {
+    // The keys' own 6 dp touch margin gives the left inset, so the first key starts 22 dp in, as in the editor (19/12).
+    Row(modifier.padding(end = 6.dp), verticalAlignment = Alignment.Top) {
         for (k in listOf(STOP_RECENT, STOP_FAVORITES, null)) {
             val on = chosen == k
             val label = str(when (k) { STOP_RECENT -> "nexus.library.recent"; STOP_FAVORITES -> "nexus.library.favorites"; else -> "nexus.library.allYears" })
@@ -995,15 +1073,15 @@ private fun VitrineRail(years: List<Int>, chosen: Int?, counts: Map<Int, Int>, o
                 // The LED, 5 dp under the button.
                 val c = Offset(size.width / 2f, size.height / 2f + 16.dp.toPx() + 7.dp.toPx())
                 if (led > 0f) drawCircle(Brush.radialGradient(listOf(Color(0xFF8CC0FF).copy(alpha = 0.9f * led), Color.Transparent), center = c, radius = 6.dp.toPx()), 6.dp.toPx(), c)
-                drawCircle(androidx.compose.ui.graphics.lerp(Color(0xFF7FB3FF).copy(alpha = 0.16f), Color(0xFF8CC0FF), led), 2.dp.toPx(), c)
+                drawCircle(androidx.compose.ui.graphics.lerp(Color(0xFF8CC0FF).copy(alpha = 0.16f), Color(0xFF8CC0FF), led), 2.dp.toPx(), c)
             }) {
                 RoundGraphiteKey(32.dp, label, { pick(k) }, width = if (k == null) 52.dp else 32.dp, ringAlpha = 0.14f, selected = on, touch = 48.dp, touchWidth = 44.dp) {
                     val tint = if (on) Ink else SecondaryGrey
                     when (k) {
                         STOP_RECENT -> RulerIcon(false, tint)
                         STOP_FAVORITES -> RulerIcon(true, tint)
-                        else -> Text(label, fontSize = 10.5.sp, letterSpacing = 0.2.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = tint,
-                            maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusInter)
+                        else -> Text(label, fontSize = 11.sp, letterSpacing = 0.22.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = tint,
+                            maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
                     }
                 }
             }
@@ -1013,36 +1091,60 @@ private fun VitrineRail(years: List<Int>, chosen: Int?, counts: Map<Int, Int>, o
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).height(60.dp)) {
             val trayW = maxWidth
             val n = years.size
-            val keyW = if (n == 0) trayW else maxOf(46.dp, trayW / n)
-            val inner = keyW * maxOf(1, n)
-            val scrolls = inner > trayW + 0.5.dp
+            // When the years don't fit at 46 dp each, they scroll (owner, 17/12, item 2): whole years only plus a 12 dp edge of
+            // the next one, the scroll stops on each year, and the side that hides more years fades out.
+            val scrolls = n * 46 > trayW.value + 0.5f
+            val keyW = when {
+                n == 0 -> trayW
+                scrolls -> (trayW - 12.dp) / maxOf(1, ((trayW.value - 12f) / 46f).toInt())
+                else -> trayW / n
+            }
+            val inner = keyW * maxOf(1, n) + (if (scrolls) 12.dp else 0.dp)
             val scroll = androidx.compose.foundation.rememberScrollState()
             val density = androidx.compose.ui.platform.LocalDensity.current
             val keyPx = with(density) { keyW.toPx() }
             val vpPx = with(density) { trayW.toPx() }
             val at = years.indexOf(chosen)
             LaunchedEffect(at, keyPx, n) {
-                if (at >= 0 && scrolls) runCatching { scroll.animateScrollTo((keyPx * (at + 0.5f) - vpPx / 2f).toInt().coerceAtLeast(0)) }
+                if (at >= 0 && scrolls) runCatching {
+                    // Centred like the editor, then settled on a year's start, as its scroll snap does.
+                    val c = (keyPx * (at + 0.5f) - vpPx / 2f).coerceAtLeast(0f)
+                    scroll.animateScrollTo((kotlin.math.round(c / keyPx) * keyPx).toInt().coerceIn(0, scroll.maxValue.coerceAtLeast(0)))
+                }
+            }
+            val snap = remember(keyPx, scroll) {
+                object : androidx.compose.foundation.gestures.FlingBehavior {
+                    override suspend fun androidx.compose.foundation.gestures.ScrollScope.performFling(initialVelocity: Float): Float {
+                        val from = scroll.value.toFloat()
+                        val to = (kotlin.math.round((from + initialVelocity * 0.12f) / keyPx) * keyPx).coerceIn(0f, scroll.maxValue.toFloat())
+                        var last = from
+                        androidx.compose.animation.core.animate(from, to, animationSpec = tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { v, _ ->
+                            scrollBy(v - last); last = v
+                        }
+                        return 0f
+                    }
+                }
             }
             val fadeEnds = Modifier.graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }.drawWithContent {
                 drawContent()
                 if (scrolls) {
-                    val f = 12.dp.toPx() / size.width
-                    drawRect(Brush.horizontalGradient(0f to Color.Transparent, f to Color.Black, 1f - f to Color.Black, 1f to Color.Transparent),
-                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                    val l = if (scroll.value > 1) 12.dp.toPx() / size.width else 0f
+                    val r = if (scroll.value < scroll.maxValue - 1) 16.dp.toPx() / size.width else 0f
+                    drawRect(Brush.horizontalGradient(0f to (if (l > 0f) Color.Transparent else Color.Black), l to Color.Black, 1f - r to Color.Black,
+                        1f to (if (r > 0f) Color.Transparent else Color.Black)), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
                 }
             }
             // The line of light under the tray (B_line), 4 dp past its ends.
             Box(Modifier.offset(x = (-4).dp, y = 40.dp - 0.7.dp).width(trayW + 8.dp).height(1.4.dp).drawBehind {
                 val g = Brush.horizontalGradient(0f to Color(0xFF1E5AFF).copy(alpha = 0f), 0.12f to Color(0xFF3C8CFF).copy(alpha = 0.6f), 0.88f to Color(0xFF3C8CFF).copy(alpha = 0.6f), 1f to Color(0xFF1E5AFF).copy(alpha = 0f))
-                softShadow(0f, 0f, size.width, size.height, size.height / 2f, 4.dp.toPx(), Color(0xFF2878FF).copy(alpha = 0.55f))
+                softShadow(0f, 0f, size.width, size.height, size.height / 2f, 4.dp.toPx(), Color(0xFF3C8CFF).copy(alpha = 0.55f))
                 drawRect(g)
             })
             // The tray and its keys.
             Box(Modifier.offset(y = 6.dp).width(trayW).height(34.dp)) {
                 TrayShell()
                 Box(Modifier.matchParentSize().then(fadeEnds).clip(RoundedCornerShape(12.dp))) {
-                    Row(Modifier.horizontalScroll(scroll, enabled = scrolls).width(inner).fillMaxHeight()) {
+                    Row(Modifier.horizontalScroll(scroll, enabled = scrolls, flingBehavior = snap).width(inner).fillMaxHeight()) {
                         years.forEachIndexed { i, y -> TrayKey(y, i, n, keyW, y == chosen, counts[y] ?: 0, counts, years, onClick = { pick(y) }) }
                     }
                 }
@@ -1054,10 +1156,10 @@ private fun VitrineRail(years: List<Int>, chosen: Int?, counts: Map<Int, Int>, o
                         .width(sparkW).height(4.dp)
                         .drawBehind {
                             val c = center
-                            softShadow(c.x - size.width / 4f, 0f, c.x + size.width / 4f, size.height, size.height, 5.dp.toPx(), Color(0xFF6EB4FF).copy(alpha = 0.9f))
+                            softShadow(c.x - size.width / 4f, 0f, c.x + size.width / 4f, size.height, size.height, 5.dp.toPx(), Color(0xFF8CC0FF).copy(alpha = 0.9f))
                             withTransform({ scale(1f, size.height / size.width, pivot = c) }) {
                                 val r = size.width / 2f
-                                drawCircle(Brush.radialGradient(0f to Color.White, 0.35f to Color(0xFFBFE0FF), 0.65f to Color(0xFF3C8CFF).copy(alpha = 0.6f), 1f to Color.Transparent, center = c, radius = r), r, c)
+                                drawCircle(Brush.radialGradient(0f to Color.White, 0.35f to Color(0xFFC8DCFF), 0.65f to Color(0xFF3C8CFF).copy(alpha = 0.6f), 1f to Color.Transparent, center = c, radius = r), r, c)
                             }
                         },
                 )
@@ -1091,7 +1193,7 @@ private fun TrayShell() {
     Box(Modifier.fillMaxSize().drawBehind {
         val r = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx())
         softShadow(0f, 6.dp.toPx(), size.width, size.height + 6.dp.toPx(), 12.dp.toPx(), 14.dp.toPx(), Color(0xFF00020A).copy(alpha = 0.35f))
-        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF121D38).copy(alpha = 0.72f), Color(0xFF08101F).copy(alpha = 0.72f))), cornerRadius = r)
+        drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF121E3E).copy(alpha = 0.72f), Color(0xFF050B1C).copy(alpha = 0.72f))), cornerRadius = r)
         drawRoundRect(Brush.verticalGradient(0.55f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.25f)), cornerRadius = r)
         val px = 1.dp.toPx()
         drawRoundRect(Color(0xFF8CC0FF).copy(alpha = 0.18f), Offset(px / 2f, px / 2f), androidx.compose.ui.geometry.Size(size.width - px, size.height - px), r,
@@ -1137,10 +1239,11 @@ private fun TrayKey(year: Int, i: Int, n: Int, w: androidx.compose.ui.unit.Dp, o
         verticalArrangement = Arrangement.Center,
     ) {
         Text(year.toString(), fontSize = if (on) 12.5.sp else 11.sp, lineHeight = 13.sp, letterSpacing = 0.2.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (on) Ink else Ink2, maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusInter)
+            color = if (on) Ink else Ink2, maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
         Spacer(Modifier.height(3.dp))
+        // 11 sp at least, and the faint blue becomes the readable grey (owner, 19/12, item 6).
         Text(str(if (count == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", count.toString()),
-            fontSize = 9.sp, lineHeight = 9.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = if (on) Color(0xFF8CC0FF) else CountBlue,
-            maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusInter)
+            fontSize = 11.sp, lineHeight = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = if (on) Color(0xFF8CC0FF) else SecondaryGrey,
+            maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
     }
 }
