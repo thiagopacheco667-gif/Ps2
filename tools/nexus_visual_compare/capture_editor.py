@@ -26,7 +26,7 @@ def main(out, bib=False):
         pg.evaluate('document.fonts.ready')
         if bib:
             pg.wait_for_timeout(1_000)
-            pg.evaluate("O.tela='bib';if(O.bapp!=='corrigido')O.bapp='corrigido';syncO();setMode('proposta')")
+            pg.evaluate("document.getElementById('reentb').click()")
             pg.wait_for_timeout(7_700)
         else:
             # The entrance, the light over NEXUS2 and the lid's spring are over after a few seconds.
