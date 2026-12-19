@@ -72,7 +72,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun MemoryCardScreen(
+internal fun MemoryCardScreen(
     onBack: () -> Unit,
     game: GameInfo? = null,
     viewModel: MemoryCardViewModel = viewModel(),
