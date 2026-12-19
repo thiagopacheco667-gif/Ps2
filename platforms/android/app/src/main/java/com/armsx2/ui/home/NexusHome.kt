@@ -213,9 +213,13 @@ internal fun NexusHome(
                         val floor = 58.dp * k                       // room under the centre case for its reflection
                         if (carousel.isNotEmpty()) {
                             val room = (maxHeight - floor + e * 20f - 16.dp * k).coerceAtLeast(120.dp)
-                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = floor - e * 20f).entrance(2, Enter.Zoom)) {
+                            val stageH = minOf(room, itemW * STAGE_PER_W)
+                            // Covers closer to "Pronto para jogar?" (owner, 17/12, item 1): the row goes 40 up, as long as it
+                            // keeps clear of the brand above (the editor's floor at 196).
+                            val lift = minOf(40.dp * k, (maxHeight - (floor - e * 20f) - stageH).coerceAtLeast(0.dp))
+                            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = floor - e * 20f).offset(y = -lift).entrance(2, Enter.Zoom)) {
                                 // A clear gap between the covers (owner, 13/12): the side cases stand apart from the centre one.
-                                CoverCarousel(carousel, forceEn, height = minOf(room, itemW * STAGE_PER_W), showTitle = false, maxItemW = itemW, near = 0.42f, step = 0.16f) {
+                                CoverCarousel(carousel, forceEn, height = stageH, showTitle = false, maxItemW = itemW, near = 0.42f, step = 0.16f) {
                                     centred = it; centreKnown = true
                                 }
                             }

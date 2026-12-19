@@ -30,8 +30,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Draws the portrait Home (Início) on the JVM, the size of the approved editor's phone (443 × 986 dp), so the pull
  * request can show the app and the editor side by side (.github/workflows/android-unit-tests.yml, owner's request 19/12).
- * It checks nothing by itself: the picture is the result, saved to build/outputs/inicio/app.png. Covers and discs come
- * from the internet in the app, so here the cases and the disc show their empty look.
+ * It checks nothing by itself: the picture is the result, saved to build/outputs/inicio/app.png. The games have no
+ * serial, so no cover or disc is fetched and the cases show their empty look.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -46,7 +46,8 @@ class HomeEditorCompareTest {
         MainActivityRuntime.prefs = app.getSharedPreferences("ARMSX2", 0)
         runCatching { I18n.setLanguage(app, "pt-BR") }
         val names = listOf("Bully", "Need for Speed: Most Wanted", "Kuon", "God of War", "Shadow of the Colossus", "Okami")
-        val games = names.mapIndexed { i, t -> GameInfo(Uri.parse("content://nexus2.test/game$i.iso"), t, "SLUS-2000$i") }
+        // No serials: nothing is fetched, so every case and the disc show their empty look, like the editor's copy here.
+        val games = names.mapIndexed { i, t -> GameInfo(Uri.parse("content://nexus2.test/game$i.iso"), t, null) }
         val vm = HomeViewModel(app)
         compose.mainClock.autoAdvance = false
         compose.setContent {
