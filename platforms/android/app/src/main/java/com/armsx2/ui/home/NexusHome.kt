@@ -111,14 +111,14 @@ import java.io.File
 import kotlin.math.abs
 
 // "PS2 clássico" (approved preview): night blue, blue glass, white type, nearly square corners.
-private val Violet = Color(0xFFB4D2FF)
+private val Violet = Color(0xFFC8DCFF)
 private val Blue = Color(0xFF8CC0FF)
 private val Navy = Color(0xFF02060F)
-private val PanelFill = Color(0xFF285096).copy(alpha = 0.22f)
-private val PanelEdge = Color(0xFF96C3FF).copy(alpha = 0.30f)
-private val GlassFill = Color(0xFF78AAFF).copy(alpha = 0.20f)
-private val GlassEdge = Color(0xFFB4D2FF).copy(alpha = 0.70f)
-private val LabelBlue = Color(0xFF8FB6F0)
+private val PanelFill = Color(0xFF4A5E8E).copy(alpha = 0.22f)
+private val PanelEdge = Color(0xFF8CC0FF).copy(alpha = 0.30f)
+private val GlassFill = Color(0xFF8CC0FF).copy(alpha = 0.20f)
+private val GlassEdge = Color(0xFFC8DCFF).copy(alpha = 0.70f)
+private val LabelBlue = Color(0xFF8CC0FF)
 
 /** Portrait Home sizes follow the screen's width like the approved editor (drawn at 390 dp wide):
  *  1 = the editor's size. Landscape keeps 1. */
@@ -154,8 +154,11 @@ internal fun NexusHome(
     // Opening right after the boot logo: the header is where the logo lands, so it stays put.
     val flyIn = remember { com.armsx2.ui.nexus.NexusBoot.active.value }
 
+    // One interface face on the Home, IBM Plex Sans Condensed (owner, 19/12, item 2 of the design improvements).
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)) {
+    val reducedMotion = rememberReducedMotion()
     BoxWithConstraints(Modifier.fillMaxSize().background(Navy)) {
-        androidx.compose.animation.Crossfade(backdrop, animationSpec = androidx.compose.animation.core.tween(450), label = "backdrop") { g ->
+        androidx.compose.animation.Crossfade(backdrop, animationSpec = if (reducedMotion) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(450), label = "backdrop") { g ->
             HomeBackdrop(g, Modifier.fillMaxSize())
         }
         // Landscape (the app's default): the reference layout — continue panel left, covers right,
@@ -232,6 +235,7 @@ internal fun NexusHome(
             }
         }
     }
+    }
 }
 
 /** Portrait CONTINUE PLAYING (layout editor): the cover 147 × 210 at the left, the text centred beside it —
@@ -271,9 +275,9 @@ private fun ContinueHero(game: GameInfo, forceEn: Boolean, k: Float, focus: Modi
                         .padding(horizontal = 24.dp * t),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color(0xFF071330), modifier = Modifier.size(18.dp * t))
+                    Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color(0xFF0A1430), modifier = Modifier.size(18.dp * t))
                     Spacer(Modifier.width(8.dp))
-                    Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = (18 * t).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF071330), maxLines = 1, softWrap = false)
+                    Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = (18 * t).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0A1430), maxLines = 1, softWrap = false)
                 }
                 Spacer(Modifier.width(10.dp * t))
                 Box(
@@ -330,10 +334,10 @@ private fun StatusStrip(game: GameInfo, k: Float) {
                     Brush.sweepGradient(
                         0f to Color.Transparent, 0.08f to Color.Transparent,
                         0.12f to Color(0xFFFF50A0).copy(alpha = 0.30f), 0.16f to Color(0xFFFFE65A).copy(alpha = 0.30f),
-                        0.20f to Color(0xFF50FFB4).copy(alpha = 0.26f), 0.24f to Color(0xFF50A0FF).copy(alpha = 0.30f),
+                        0.20f to Color(0xFF50FFB4).copy(alpha = 0.26f), 0.24f to Color(0xFF3C8CFF).copy(alpha = 0.30f),
                         0.30f to Color.Transparent, 0.58f to Color.Transparent,
                         0.62f to Color(0xFFFF50A0).copy(alpha = 0.24f), 0.66f to Color(0xFFFFE65A).copy(alpha = 0.24f),
-                        0.70f to Color(0xFF50FFB4).copy(alpha = 0.20f), 0.74f to Color(0xFF50A0FF).copy(alpha = 0.24f),
+                        0.70f to Color(0xFF50FFB4).copy(alpha = 0.20f), 0.74f to Color(0xFF3C8CFF).copy(alpha = 0.24f),
                         0.80f to Color.Transparent, 1f to Color.Transparent,
                         center = center,
                     ),
@@ -347,7 +351,7 @@ private fun StatusStrip(game: GameInfo, k: Float) {
         Column(Modifier.weight(1f)) {
             Text(str("nexus.home.disc.ready").uppercase(), fontSize = (11 * k).sp, letterSpacing = (1.3 * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFFA9BBDA), maxLines = 1, softWrap = false)
             Text(game.displayTitle(com.armsx2.EnglishTitles.enabled.value), fontSize = (17 * k).sp, lineHeight = (21 * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FF), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-            Text("PlayStation 2", fontSize = (14.3f * k).sp, color = Color(0xFF7686A6), maxLines = 1, softWrap = false)
+            Text("PlayStation 2", fontSize = (14.3f * k).sp, color = Color(0xFF8A9BBD), maxLines = 1, softWrap = false)
         }
         Box(Modifier.padding(horizontal = 14.dp * k).width(1.dp).height(64.dp * k).background(Color(0xFF8CC0FF).copy(alpha = 0.16f)))
         // The authored dial (clock editor JphUEhiigajRJ2K59AeJXx), battery · temperature beside it.
@@ -375,8 +379,8 @@ private fun BatteryBlock(k: Float) {
     }
     Column(horizontalAlignment = Alignment.End) {
         battery?.let { (pct, c) ->
-            Text("$pct%", fontSize = (14.3f * k).sp, color = Color(0xFF7686A6), maxLines = 1, softWrap = false)
-            Text("$c °C", fontSize = (14.3f * k).sp, color = Color(0xFF7686A6), maxLines = 1, softWrap = false)
+            Text("$pct%", fontSize = (14.3f * k).sp, color = Color(0xFF8A9BBD), maxLines = 1, softWrap = false)
+            Text("$c °C", fontSize = (14.3f * k).sp, color = Color(0xFF8A9BBD), maxLines = 1, softWrap = false)
         }
     }
 }
@@ -405,7 +409,7 @@ private fun ClockBlock(k: Float) {
         Text(time, fontSize = (44 * k).sp, lineHeight = (46 * k).sp, fontWeight = FontWeight.ExtraLight, letterSpacing = (1 * k).sp, color = Color(0xFFEAF2FF), maxLines = 1, softWrap = false)
         Text(date, fontSize = (11.7f * k).sp, letterSpacing = (2.3f * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFFA9BBDA), maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 5.dp * k))
         battery?.let { (pct, c) ->
-            Text("$pct%  ·  $c °C", fontSize = (14.3f * k).sp, color = Color(0xFF7686A6), maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
+            Text("$pct%  ·  $c °C", fontSize = (14.3f * k).sp, color = Color(0xFF8A9BBD), maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
@@ -418,7 +422,10 @@ private enum class Enter { Down, Left, Zoom, Up }
 @Composable
 private fun Modifier.entrance(step: Int, style: Enter): Modifier {
     val a = remember { androidx.compose.animation.core.Animatable(0f) }
+    // Reduced animations on the phone (owner, 19/12, item 8): everything is in place at once.
+    val reduced = rememberReducedMotion()
     LaunchedEffect(Unit) {
+        if (reduced) { a.snapTo(1f); return@LaunchedEffect }
         com.armsx2.ui.nexus.NexusBoot.awaitHome()
         kotlinx.coroutines.delay(60L + step * 120L)
         a.animateTo(1f, tween(if (style == Enter.Zoom) 620 else 520, easing = androidx.compose.animation.core.FastOutSlowInEasing))
@@ -440,13 +447,13 @@ private fun Modifier.entrance(step: Int, style: Enter): Modifier {
  *  the top, fading into it. Static. */
 @Composable
 private fun HomeBackdrop(last: GameInfo?, modifier: Modifier) {
-    Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF0A1F47), Color(0xFF050E24), Color(0xFF02060F))))) {
+    Box(modifier.background(Brush.verticalGradient(listOf(Color(0xFF121E3E), Color(0xFF050B1C), Color(0xFF02060F))))) {
         if (last != null) {
             Box(Modifier.fillMaxWidth().fillMaxHeight(0.55f)) {
                 GameCoverArt(last, Modifier.fillMaxSize().blur(24.dp).graphicsLayer { alpha = 0.55f })
                 Box(
                     Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(listOf(Color(0x66050E24), Color(0xD9050E24), Color(0xFF050E24))),
+                        Brush.verticalGradient(listOf(Color(0x66050B1C), Color(0xD9050B1C), Color(0xFF050B1C))),
                     ),
                 )
             }
@@ -475,12 +482,13 @@ private fun HomeHeader(viewModel: HomeViewModel, compact: Boolean = false, minim
         Spacer(Modifier.width(10.dp))
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(color = Color(0xFFE8ECF7))) { append("NEXUS") }
-                withStyle(SpanStyle(color = Color(0xFF7FB3FF), fontWeight = FontWeight.Medium)) { append("2") }
+                withStyle(SpanStyle(color = Color(0xFFEAF2FF))) { append("NEXUS") }
+                withStyle(SpanStyle(color = Color(0xFF8CC0FF), fontWeight = FontWeight.Medium)) { append("2") }
             },
             fontSize = 18.sp,
             fontWeight = FontWeight.Light,
             letterSpacing = 6.sp,
+            fontFamily = com.armsx2.ui.theme.NexusSaira,
             // Portrait Home (owner, editor v46): the brand lives in the hero under the header, so it is hidden here.
             modifier = Modifier.weight(1f).bootNameTarget().graphicsLayer { alpha = if (minimal) 0f else 1f },
             maxLines = 1,
@@ -525,7 +533,7 @@ private fun HeaderIcon(@DrawableRes icon: Int, label: String, onClick: () -> Uni
             .clickable { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = label, tint = Color(0xFFDDE3F5), modifier = Modifier.size(19.dp))
+        Icon(painterResource(icon), contentDescription = label, tint = Color(0xFFEAF2FF), modifier = Modifier.size(19.dp))
     }
 }
 
@@ -534,7 +542,7 @@ private val LocalWideHome = androidx.compose.runtime.staticCompositionLocalOf { 
 
 /** The continue-playing area: no frame, just a soft glow of blue that fades out downwards. */
 private fun Modifier.softPanel() = this.clip(RoundedCornerShape(18.dp)).background(
-    Brush.verticalGradient(listOf(Color(0xFF3C6EC8).copy(alpha = 0.20f), Color(0xFF285096).copy(alpha = 0.06f), Color.Transparent)),
+    Brush.verticalGradient(listOf(Color(0xFF3C6EC8).copy(alpha = 0.20f), Color(0xFF4A5E8E).copy(alpha = 0.06f), Color.Transparent)),
 )
 
 /** Glass panel: dark, moderately transparent, thin edge. */
@@ -610,9 +618,9 @@ private fun ContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier, onP
                             .padding(horizontal = 20.dp * u),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color(0xFF071330), modifier = Modifier.size(15.dp * u))
+                        Icon(painterResource(R.drawable.ic_nx_play), null, tint = Color(0xFF0A1430), modifier = Modifier.size(15.dp * u))
                         Spacer(Modifier.width(8.dp))
-                        Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = (14 * u).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF071330), maxLines = 1, softWrap = false)
+                        Text(str(if (running) "nexus.home.backToGame" else "nexus.home.continueShort"), fontSize = (14 * u).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF0A1430), maxLines = 1, softWrap = false)
                     }
                     Spacer(Modifier.width(8.dp))
                     Box(
@@ -664,7 +672,7 @@ private fun WideContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier,
                 val bshape = RoundedCornerShape(16.dp)
                 Row(
                     focus.weight(1f).height(38.dp).padFocusRing(bshape).clip(bshape)
-                        .background(Brush.verticalGradient(listOf(Color(0xFF4F86E0).copy(alpha = 0.55f), Color(0xFF2F5CB0).copy(alpha = 0.40f))))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF3C8CFF).copy(alpha = 0.55f), Color(0xFF4A5E8E).copy(alpha = 0.40f))))
                         .clickable {
                             com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                             if (running) com.armsx2.ui.WindowImpl.showLibrary.value = false else onPlay()
@@ -693,10 +701,10 @@ private fun WideContinuePanel(game: GameInfo, forceEn: Boolean, focus: Modifier,
 @Composable
 private fun InfoLine(@DrawableRes icon: Int, text: String, oneLine: Boolean = false) {
     Row(Modifier.padding(vertical = if (oneLine) 1.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), null, tint = Color(0xFF9AA6C8), modifier = Modifier.size(if (oneLine) 12.dp else 14.dp))
+        Icon(painterResource(icon), null, tint = Color(0xFF8A9BBD), modifier = Modifier.size(if (oneLine) 12.dp else 14.dp))
         Spacer(Modifier.width(if (oneLine) 6.dp else 8.dp))
         Text(
-            text, fontSize = if (oneLine) 12.sp else 13.sp, lineHeight = 16.sp, color = Color(0xFFC9D1E8),
+            text, fontSize = if (oneLine) 12.sp else 13.sp, lineHeight = 16.sp, color = Color(0xFFC8DCFF),
             maxLines = if (oneLine) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis,
         )
     }
@@ -721,7 +729,7 @@ private fun EmptyPanel(libraryEmpty: Boolean, focus: Modifier, wide: Boolean = f
         val bshape = RoundedCornerShape(16.dp)
         Text(
             str(if (libraryEmpty) "nexus.home.addGames" else "nexus.home.openLibrary"),
-            modifier = focus.padFocusRing(bshape).clip(bshape).background(Brush.verticalGradient(listOf(Color(0xFF4F86E0).copy(alpha = 0.55f), Color(0xFF2F5CB0).copy(alpha = 0.40f))))
+            modifier = focus.padFocusRing(bshape).clip(bshape).background(Brush.verticalGradient(listOf(Color(0xFF3C8CFF).copy(alpha = 0.55f), Color(0xFF4A5E8E).copy(alpha = 0.40f))))
                 .clickable { UiNavigator.selectTab(MainTab.Library) }.padding(horizontal = 28.dp, vertical = 12.dp),
             fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White,
         )
@@ -816,12 +824,12 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                         // Floor (owner, 16/12: no drawn ring): a soft glow under the front case…
                         val rx = 150f / 192f * (coverHPx * 0.7f)
                         withTransform({ scale(1f, 0.18f, pivot = Offset(size.width / 2f, cy)) }) {
-                            drawCircle(Brush.radialGradient(0f to Color(0xFF7FB3FF).copy(alpha = 0.10f), 0.5f to Color(0xFF7FB3FF).copy(alpha = 0.04f), 1f to Color.Transparent,
+                            drawCircle(Brush.radialGradient(0f to Color(0xFF8CC0FF).copy(alpha = 0.10f), 0.5f to Color(0xFF8CC0FF).copy(alpha = 0.04f), 1f to Color.Transparent,
                                 center = Offset(size.width / 2f, cy), radius = rx), radius = rx, center = Offset(size.width / 2f, cy))
                         }
                         // …and a faint horizon band where the far cases stand.
                         val hy = cy + ringProj(2f, coverHPx * 0.7f).y
-                        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color(0xFF0C1730).copy(alpha = 0.55f), 1f to Color.Transparent,
+                        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color(0xFF0A1430).copy(alpha = 0.55f), 1f to Color.Transparent,
                             startY = hy - 30f * ePx, endY = hy + 10f * ePx), Offset(0f, hy - 30f * ePx), androidx.compose.ui.geometry.Size(size.width, 40f * ePx))
                     }
                     .pointerInput(count) {
@@ -883,7 +891,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                         Box(
                             Modifier.align(Alignment.TopCenter).offset(y = cu * 268f).fillMaxWidth(0.86f).height(cu * 12f)
                                 .graphicsLayer { alpha = shA }
-                                .drawBehind { softShadow(0f, 0f, size.width, size.height, size.height / 2f, 5.dp.toPx(), Color(0xFF020612).copy(alpha = 0.32f)) },
+                                .drawBehind { softShadow(0f, 0f, size.width, size.height, size.height / 2f, 5.dp.toPx(), Color(0xFF01030A).copy(alpha = 0.32f)) },
                         )
                         if (beyond < 0.5f) // "Chão de vidro" reflection: 2 under the cover, 34 % of its height, 13 %, squashed to 85 %
                         // and fading to nothing by 85 % of its height — no hard edge anywhere.
@@ -909,8 +917,8 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                                     val d = 1.dp.toPx(); val rr = 6f * e.toPx(); val front = (1f - ak * 2f).coerceIn(0f, 1f)
                                     softShadow(0f, d, size.width, size.height + d, rr, 2f * d, Color.Black.copy(alpha = 0.35f))
                                     softShadow(8f * d, 16f * d, size.width - 8f * d, size.height, rr, 14f * d, Color.Black.copy(alpha = 0.30f))
-                                    if (front > 0f) softShadow(0f, 0f, size.width, size.height, rr, 22f * d, Color(0xFF7FB3FF).copy(alpha = 0.08f * front))
-                                    drawRoundRect(androidx.compose.ui.graphics.lerp(Color(0xFFC8E1FF).copy(alpha = 0.20f), Color(0xFFD7EAFF).copy(alpha = 0.34f), front),
+                                    if (front > 0f) softShadow(0f, 0f, size.width, size.height, rr, 22f * d, Color(0xFF8CC0FF).copy(alpha = 0.08f * front))
+                                    drawRoundRect(androidx.compose.ui.graphics.lerp(Color(0xFFC8DCFF).copy(alpha = 0.20f), Color(0xFFC8DCFF).copy(alpha = 0.34f), front),
                                         Offset(-0.25f * d, -0.25f * d), androidx.compose.ui.geometry.Size(size.width + 0.5f * d, size.height + 0.5f * d),
                                         androidx.compose.ui.geometry.CornerRadius(rr + 0.25f * d), style = androidx.compose.ui.graphics.drawscope.Stroke(0.5f * d))
                                 }
@@ -925,7 +933,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                             // Unbounded: the blur fades into nothing at the edges (the default clamps the cover's last row of pixels
                             // and smears it into a thin light line at the bottom).
                             Box(Modifier.fillMaxSize().then(if (beyond > 0.01f) Modifier.blur(4.dp * beyond, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)) { CarouselFace(order[i], all, e, glint = i == centre) }
-                            if (dim > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFF0C1730).copy(alpha = dim)))
+                            if (dim > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFF0A1430).copy(alpha = dim)))
                         }
                     }
                 }
@@ -980,9 +988,9 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                     val ex = e.toPx(); val w = size.width; val h = size.height; val cr = androidx.compose.ui.geometry.CornerRadius(6f * ex)
                     // Clear side strips, tinted; brighter at the outer edge.
                     clipPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, cr)) }) {
-                        drawRect(Brush.horizontalGradient(listOf(Color(0xFFE1EEFF).copy(alpha = 0.22f), Color(0xFFC8DEFF).copy(alpha = 0.08f)), startX = 0f, endX = 3f * ex),
+                        drawRect(Brush.horizontalGradient(listOf(Color(0xFFEAF2FF).copy(alpha = 0.22f), Color(0xFFC8DCFF).copy(alpha = 0.08f)), startX = 0f, endX = 3f * ex),
                             size = androidx.compose.ui.geometry.Size(3f * ex, h))
-                        drawRect(Brush.horizontalGradient(listOf(Color(0xFFC8DEFF).copy(alpha = 0.06f), Color(0xFFE1EEFF).copy(alpha = 0.20f)), startX = w - 5f * ex, endX = w),
+                        drawRect(Brush.horizontalGradient(listOf(Color(0xFFC8DCFF).copy(alpha = 0.06f), Color(0xFFEAF2FF).copy(alpha = 0.20f)), startX = w - 5f * ex, endX = w),
                             topLeft = Offset(w - 5f * ex, 0f), size = androidx.compose.ui.geometry.Size(5f * ex, h))
                     }
                 }
@@ -1015,7 +1023,7 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
                         }
                     }
                     // One fine edge only (owner, 16/12: two lines on the same edge added up, ~1.35× the editor's light).
-                    drawRoundRect(Color(0xFFC8E1FF).copy(alpha = 0.14f), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(ex * 0.75f))
+                    drawRoundRect(Color(0xFFC8DCFF).copy(alpha = 0.14f), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(ex * 0.75f))
                 }
                 .padding(start = e * 3f, top = e * 2f, end = e * 5f, bottom = e * 2f)
                 .clip(RoundedCornerShape(e * 2f)),
@@ -1033,7 +1041,7 @@ private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compo
             for (r in 0..2) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(e * 3f)) {
                 for (c in 0..2) {
                     val g = nine.getOrNull(r * 3 + c)
-                    Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(e * 2f)).background(Color(0xFF1B2A4A))) {
+                    Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(e * 2f)).background(Color(0xFF1E2C50))) {
                         if (g != null) GameCoverArt(g, Modifier.fillMaxSize(), whole = false)
                     }
                 }
@@ -1139,9 +1147,9 @@ private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot
                 Modifier.size(30.dp).clip(RoundedCornerShape(6.dp))
                     .background(Color(0xFF6E9CE6).copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center,
-            ) { Icon(painterResource(icon), null, tint = Color(0xFFB9C8FF), modifier = Modifier.size(19.dp)) }
+            ) { Icon(painterResource(icon), null, tint = Color(0xFFC8DCFF), modifier = Modifier.size(19.dp)) }
             Spacer(Modifier.height(6.dp))
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF4F5FA), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FF), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (dot != null) {
                     Box(Modifier.size(6.dp).clip(RoundedCornerShape(3.dp)).background(dot))
@@ -1163,11 +1171,11 @@ private fun QuickPanel(@DrawableRes icon: Int, title: String, value: String, dot
                 .background(Color(0xFF6E9CE6).copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(painterResource(icon), null, tint = Color(0xFFB9C8FF), modifier = Modifier.size(22.dp))
+            Icon(painterResource(icon), null, tint = Color(0xFFC8DCFF), modifier = Modifier.size(22.dp))
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF4F5FA), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEAF2FF), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (dot != null) {
                     Box(Modifier.size(7.dp).clip(RoundedCornerShape(4.dp)).background(dot))
@@ -1240,7 +1248,7 @@ private fun DiscCard(game: GameInfo, wide: Boolean, modifier: Modifier) {
             Text(str("nexus.home.disc.ready").uppercase(), fontSize = (9 * u).sp, letterSpacing = (1.2 * u).sp, fontWeight = FontWeight.Medium, color = Blue, maxLines = 1, softWrap = false)
             Spacer(Modifier.height(2.dp))
             Text(game.displayTitle(com.armsx2.EnglishTitles.enabled.value), fontSize = (13 * u).sp, lineHeight = (16 * u).sp, fontWeight = FontWeight.Medium, color = Color(0xFFEAF2FF), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("PlayStation 2", fontSize = (11 * u).sp, color = Color(0xFF7686A6), maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
+            Text("PlayStation 2", fontSize = (11 * u).sp, color = Color(0xFF8A9BBD), maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
@@ -1276,7 +1284,7 @@ private fun ClockCard(wide: Boolean, modifier: Modifier) {
         Text(time, fontSize = if (wide) 28.sp else (34 * u).sp, fontWeight = FontWeight.ExtraLight, letterSpacing = (0.7 * u).sp, lineHeight = (34 * u).sp, color = Color(0xFFEAF2FF), maxLines = 1)
         Text(date, fontSize = (9 * u).sp, letterSpacing = (1.8 * u).sp, fontWeight = FontWeight.Medium, color = Blue, maxLines = 1, modifier = Modifier.padding(top = 4.dp * u))
         battery?.let { (pct, c) ->
-            Text("$pct%  ·  $c °C", fontSize = (11 * u).sp, color = Color(0xFF7686A6), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+            Text("$pct%  ·  $c °C", fontSize = (11 * u).sp, color = Color(0xFF8A9BBD), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }

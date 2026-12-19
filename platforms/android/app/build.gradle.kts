@@ -192,6 +192,10 @@ android {
             // Let android.util.Log and friends no-op in JVM unit tests instead of throwing; the
             // catalog tests exercise warning paths (schema rejection) that log.
             isReturnDefaultValues = true
+            // Robolectric draws the Home with the app's own fonts and pictures (HomeEditorCompareTest).
+            isIncludeAndroidResources = true
+            // Roborazzi without its Gradle plugin: write the picture instead of comparing it.
+            all { it.systemProperty("roborazzi.test.record", "true") }
         }
     }
 
@@ -493,6 +497,13 @@ dependencies {
     // Real org.json for JVM unit tests: the mockable android.jar stubs throw "not mocked", and
     // this artifact wins the classpath ordering, so catalog parsing tests exercise real behavior.
     testImplementation("org.json:json:20240303")
+    // The Home drawn on the JVM for the editor × app picture in each pull request (HomeEditorCompareTest).
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    testImplementation("androidx.test:core:1.7.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.82.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.82.0")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
