@@ -558,26 +558,7 @@ fun HomeScreen(
             if (showcaseMode) {
                 // The whole screen takes the selected game's colours (its cover's), in a gradient
                 // that fades into the night blue; it changes smoothly as another game is picked.
-                val picked = state.visibleGames.getOrNull(state.selectedIndex.coerceIn(0, state.visibleGames.lastIndex))
-                val tone by androidx.compose.animation.animateColorAsState(
-                    androidx.compose.ui.graphics.lerp(rememberCoverColour(picked) ?: Color(0xFF285096), Color.Black, 0.38f),
-                    androidx.compose.animation.core.tween(600), label = "showcase-tone",
-                )
-                // The cover's colour pulled toward the night blue (owner, 17/12, co1): the gradient at 55% over the
-                // night, with a navy wash in "Color" blend that keeps its light and turns its hue to blue.
-                Box(Modifier.fillMaxSize().background(Color(0xFF050B1C)))
-                Box(
-                    Modifier.fillMaxSize()
-                        .graphicsLayer { alpha = 0.55f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                        .drawBehind {
-                            drawRect(Brush.verticalGradient(
-                                0f to tone.copy(alpha = 0.6f).compositeOver(Color(0xFF050B1C)),
-                                0.25f to tone.copy(alpha = 0.3f).compositeOver(Color(0xFF050B1C)),
-                                0.65f to Color(0xFF050B1C),
-                            ))
-                            drawRect(Color(0xFF2A4C8C).copy(alpha = 0.5f), blendMode = androidx.compose.ui.graphics.BlendMode.Color)
-                        },
-                )
+                LibraryToneBackground(state.visibleGames.getOrNull(state.selectedIndex.coerceIn(0, state.visibleGames.lastIndex)))
                 // No tools on the Vitrine (owner's choice, 11/12): the pad's toolbar zone has nothing to fire.
                 LaunchedEffect(Unit) { HomeInputController.setToolbarActions(emptyList()) }
                 Column(
@@ -2870,4 +2851,30 @@ private fun regionLabel(region: String): String {
     val key = "nexus.region." + region.replace(" ", "")
     val text = str(key)
     return if (text == key) region else text
+}
+
+/**
+ * The Library's background (owner, 11/12 and 17/12, co1): the whole screen takes the chosen game's cover colour in a
+ * gradient that fades into the night blue, pulled toward that blue (the gradient at 55% over the night, with a navy wash
+ * in "Color" blend that keeps its light and turns its hue to blue). It changes smoothly as another game is picked.
+ */
+@Composable
+internal fun LibraryToneBackground(picked: GameInfo?) {
+    val tone by androidx.compose.animation.animateColorAsState(
+        androidx.compose.ui.graphics.lerp(rememberCoverColour(picked) ?: Color(0xFF285096), Color.Black, 0.38f),
+        androidx.compose.animation.core.tween(600), label = "showcase-tone",
+    )
+    Box(Modifier.fillMaxSize().background(Color(0xFF050B1C)))
+    Box(
+        Modifier.fillMaxSize()
+            .graphicsLayer { alpha = 0.55f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawBehind {
+                drawRect(Brush.verticalGradient(
+                    0f to tone.copy(alpha = 0.6f).compositeOver(Color(0xFF050B1C)),
+                    0.25f to tone.copy(alpha = 0.3f).compositeOver(Color(0xFF050B1C)),
+                    0.65f to Color(0xFF050B1C),
+                ))
+                drawRect(Color(0xFF2A4C8C).copy(alpha = 0.5f), blendMode = androidx.compose.ui.graphics.BlendMode.Color)
+            },
+    )
 }
