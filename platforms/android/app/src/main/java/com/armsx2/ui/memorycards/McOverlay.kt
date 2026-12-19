@@ -55,6 +55,14 @@ object McOverlay {
     /** Where each Home slot is drawn (its 58 x 52 canvas), in root pixels: the flight starts and ends there. */
     val slotBounds = arrayOfNulls<Rect>(2)
 
+    /** The open screen's Voltar, for the pad's B (the touch Back goes through BackHandler). */
+    internal var onBack: (() -> Unit)? = null
+    fun isOpen(): Boolean = request.value != null
+    fun back() { onBack?.invoke() }
+
+    /** For the editor x app test only: the editor's phone has a 32 dp status bar that the test window does not. */
+    internal var testStatusTop: Float? = null
+
     /** MC[n] of the Início was tapped. */
     fun open(n: Int, present: List<Boolean>) {
         if (request.value != null) return
@@ -66,6 +74,11 @@ object McOverlay {
 @Composable
 fun MemoryCardOverlayHost() {
     val req = McOverlay.request.value ?: return
+    // Something on the screen opened another page (the save states, the settings): the screen gives way to it.
+    if (com.armsx2.navigation.UiNavigator.route.value != com.armsx2.navigation.AppRoute.Home) {
+        LaunchedEffect(Unit) { McOverlay.request.value = null; McOverlay.homeOut.intValue = 0 }
+        return
+    }
     key(req) { McOverlayScreen(req) }
 }
 
@@ -114,7 +127,7 @@ private fun McOverlayScreen(req: McOpenRequest) {
     var started by remember { mutableStateOf(false) }
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { if (origin == null) origin = it.positionInRoot() }) {
-        val g = McGeom(maxWidth.value, with(density) { WindowInsets.statusBars.getTop(this).toDp().value })
+        val g = McGeom(maxWidth.value, McOverlay.testStatusTop ?: with(density) { WindowInsets.statusBars.getTop(this).toDp().value })
         fun local(r: Rect?): Rect? = r?.let { val o = origin ?: Offset.Zero; it.translate(-o.x, -o.y) }
 
         // Start the opening once this layer knows where it is.
@@ -131,6 +144,9 @@ private fun McOverlayScreen(req: McOpenRequest) {
             started = true
         }
         if (!started) return@BoxWithConstraints
+        // Switching cards on the screen: the Home slot whose card is away follows the open card.
+        val sel = motion.selected
+        LaunchedEffect(sel) { if (McOverlay.homeOut.intValue != 0) McOverlay.homeOut.intValue = sel + 1 }
         McClock(motion) {
             // The card is back in the Home slot: the Home shows it again and plays its seat.
             val slot = motion.selected + 1
@@ -152,6 +168,10 @@ private fun McOverlayScreen(req: McOpenRequest) {
             motion.closeFly(if (mid != null) f.back(mid) else f.closing(), mid != null, motion.circleR() ?: 1150f)
         }
         BackHandler { close() }
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            McOverlay.onBack = close
+            onDispose { if (McOverlay.onBack === close) McOverlay.onBack = null }
+        }
 
         // The screen, opened in a circle from the slot while the card flies.
         Box(

@@ -123,3 +123,30 @@ jobs:
             editor-bib.png
             platforms/android/app/build/outputs/biblioteca/app.png
           if-no-files-found: ignore
+
+      # Memory card (third stage, owner 19/12): the screen at rest side by side, and the opening flight moment by moment.
+      # The app's pictures are drawn by MemoryCardEditorCompareTest; the editor's screen is opened by its own MC1.
+      - name: Memory card, editor x app
+        if: always()
+        continue-on-error: true
+        working-directory: .
+        run: |
+          python -m pip install --quiet playwright pillow
+          python tools/nexus_visual_compare/capture_editor.py editor-mc.png --mc
+          python tools/nexus_visual_compare/capture_editor.py editor-voo.png --mcfly
+          cp editor-mc.png editor-voo_1600.png
+          python tools/nexus_visual_compare/side_by_side.py editor-mc.png platforms/android/app/build/outputs/memcard/app.png memcard-editor-x-app.png --print --crop console:0.08:0.36 --crop painel:0.32:0.62
+          cd tools/nexus_visual_compare && python memcard_strip.py ../../memcard-voo.png ../../editor-voo ../../platforms/android/app/build/outputs/memcard/voo --print
+
+      - name: Upload memory card pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: memcard-editor-x-app
+          path: |
+            memcard-editor-x-app*.png
+            memcard-voo.png
+            editor-mc.png
+            editor-voo_*.png
+            platforms/android/app/build/outputs/memcard/
+          if-no-files-found: ignore

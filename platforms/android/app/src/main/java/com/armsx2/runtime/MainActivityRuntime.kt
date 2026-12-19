@@ -3907,11 +3907,18 @@ open class MainActivityRuntime : ComponentActivity() {
             if (handled) return true
         }
         if (controllerDrivesFrontend()) {
+            // Nexus2: the Memory Card screen opened from MC1/MC2 sits over the Início; B closes it (the card flies
+            // back), and the Home's grid yields to it like to anything else layered on top (third stage, 19/12).
+            if ((kc == KeyEvent.KEYCODE_BUTTON_B || kc == KeyEvent.KEYCODE_BACK) && com.armsx2.ui.memorycards.McOverlay.isOpen()) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) com.armsx2.ui.memorycards.McOverlay.back()
+                return true
+            }
             // Library COVER grid/list/shelf gets the dedicated data-driven spatial
             // model (HomeInputController). It must yield when something is layered
             // ON TOP of the library — the nav drawer, an in-game manager screen, or
             // the pause overlay — so those own the pad instead of the grid behind.
             if (!WindowImpl.overlayVisible.value &&
+                !com.armsx2.ui.memorycards.McOverlay.isOpen() &&
                 WindowImpl.inGameScreen.value == null &&
                 !com.armsx2.navigation.UiNavigator.drawerOpen.value &&
                 com.armsx2.ui.home.HomeInputController.active()

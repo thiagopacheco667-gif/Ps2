@@ -186,7 +186,7 @@ internal fun mcWhen(ms: Long, capital: Boolean = false): String {
     cal.timeInMillis = ms
     val day = cal.get(java.util.Calendar.YEAR) * 400 + cal.get(java.util.Calendar.DAY_OF_YEAR)
     val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms))
-    return if (day == today) str(if (capital) "memcard.whenToday.cap" else "memcard.whenToday").replace("{t}", hm)
+    return if (day == today) com.armsx2.i18n.I18n.get(if (capital) "memcard.whenToday.cap" else "memcard.whenToday").replace("{t}", hm)
     else java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms))
 }
 
@@ -213,7 +213,7 @@ internal fun McScreenContent(
 ) {
     com.armsx2.ui.home.DesignText {
         val density = LocalDensity.current
-        val top = statusTop ?: with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+        val top = statusTop ?: McOverlay.testStatusTop?.dp ?: with(density) { WindowInsets.statusBars.getTop(this).toDp() }
         val present = cards.map { it != null }
         val english = com.armsx2.EnglishTitles.enabled.value
         var menuOpen by remember { mutableStateOf(false) }
@@ -262,7 +262,7 @@ internal fun McScreenContent(
                 when {
                     i == motion.selected -> motion.wiggle()
                     present[i] -> motion.switchTo(i)
-                    else -> { toast = str("memcard.insertSlot").replace("{n}", (i + 1).toString()); toastId++ }
+                    else -> { toast = com.armsx2.i18n.I18n.get("memcard.insertSlot").replace("{n}", (i + 1).toString()); toastId++ }
                 }
             })
 
@@ -282,12 +282,12 @@ internal fun McScreenContent(
 
             // The card's panel, its two tabs and what is on it, rising after the card seats.
             Column(Modifier.offset(y = g.columnT.dp).fillMaxWidth().height(maxHeight - g.columnT.dp)) {
-                val r0 = motion.rise(0); val r1 = motion.rise(1); val r2 = motion.rise(2)
-                McPanel(panel, pcard, pdata, last, lastGame, english,
-                    Modifier.graphicsLayer { alpha = r0.first; translationY = r0.second * density.density })
+                // Read in the layer, not here: the blocks move every frame without the screen being composed again.
+                fun Modifier.rise(i: Int) = graphicsLayer { val r = motion.rise(i); alpha = r.first; translationY = r.second * density.density }
+                McPanel(panel, pcard, pdata, last, lastGame, english, Modifier.rise(0))
                 var tab by remember { mutableIntStateOf(1) }
-                McTabs(tab, { tab = it }, Modifier.graphicsLayer { alpha = r1.first; translationY = r1.second * density.density })
-                Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = r2.first; translationY = r2.second * density.density }) {
+                McTabs(tab, { tab = it }, Modifier.rise(1))
+                Box(Modifier.weight(1f).fillMaxWidth().rise(2)) {
                     val file = pcard?.file
                     when {
                         file == null -> McNote(str("memcard.emptySlot.body"), str("memcard.allCards"), onPickCard)

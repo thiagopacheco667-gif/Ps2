@@ -6,6 +6,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlin.math.cos
 import kotlin.math.sin
@@ -115,13 +116,14 @@ internal class McTrack(initial: Int) {
  * other values are read from it. A scene is the opening (with or without the flight), a tap on a slot, or the closing.
  */
 internal class McMotion(val reduced: Boolean) {
-    enum class Kind { OpenFly, OpenPlain, OpenStill, Wiggle, Switch, CloseFly, ClosePlain, Settled }
+    enum class Kind { Idle, OpenFly, OpenPlain, OpenStill, Wiggle, Switch, CloseFly, ClosePlain, Settled }
 
     var now by mutableFloatStateOf(0f)
     /** Bumped when a scene starts, so the host restarts its clock. */
     var version by mutableIntStateOf(0)
         private set
-    var kind = Kind.Settled
+    /** Idle until the opening starts: nothing shows before it (no flash of the finished screen). */
+    var kind by mutableStateOf(Kind.Idle)
         private set
     /** Slot (0 or 1) whose card the screen shows. */
     var selected by mutableIntStateOf(0)
@@ -157,11 +159,11 @@ internal class McMotion(val reduced: Boolean) {
 
     /** Opening without a card to fly (the editor's path with no flight): the card slides out of the slot. */
     fun openPlain(slot: Int, present: List<Boolean>) {
+        if (reduced) { openStill(slot, present); return }
         selected = slot
         for (i in 0..1) tracks[i] = McTrack(if (present[i]) 0 else -1)
         if (present[slot]) tracks[slot].run(200f, 1, 5, 60f)
-        start(if (reduced) Kind.OpenStill else Kind.OpenPlain)
-        if (reduced) { if (present[slot]) tracks[slot] = McTrack(5); kind = Kind.OpenStill }
+        start(Kind.OpenPlain)
     }
 
     /** Animations reduced: the screen is there at once, the card already out (owner, item 8). */
@@ -185,6 +187,7 @@ internal class McMotion(val reduced: Boolean) {
         tracks[from] = McTrack(tracks[from].last()).also { it.run(0f, tracks[from].last().coerceAtLeast(0), 0, 50f) }
         tracks[slot] = McTrack(0).also { if (reduced) it.set(0f, 5) else it.run(200f, 0, 5, 50f) }
         switchFrom = from
+        selected = slot
         start(Kind.Switch)
     }
     private var switchFrom = 0
@@ -228,7 +231,7 @@ internal class McMotion(val reduced: Boolean) {
     fun endAt(): Float = when (kind) {
         Kind.OpenFly -> 1300f
         Kind.OpenPlain -> 1100f
-        Kind.OpenStill, Kind.Settled -> 0f
+        Kind.Idle, Kind.OpenStill, Kind.Settled -> 0f
         Kind.Wiggle -> 320f
         Kind.Switch -> 1000f
         Kind.CloseFly -> maxOf(seatAt, hideAt) + 20f
@@ -238,14 +241,15 @@ internal class McMotion(val reduced: Boolean) {
     private val t get() = now
 
     // ---- the circle that opens the screen from the Home slot (owner, 19/12 00:45) ----
-    fun circleR(): Float? = when (kind) {
-        Kind.OpenFly -> circleFrom + (circleTo - circleFrom) * seg(t, 0f, circleDur, circleEase)
-        Kind.CloseFly -> circleFrom + (circleTo - circleFrom) * seg(t, 0f, circleDur, circleEase)
+    fun circleR(): Float? = when {
+        kind == Kind.OpenFly && t < circleDur + 1f -> circleFrom + (circleTo - circleFrom) * seg(t, 0f, circleDur, circleEase)
+        kind == Kind.CloseFly -> circleFrom + (circleTo - circleFrom) * seg(t, 0f, circleDur, circleEase)
         else -> null
-    }.takeIf { kind == Kind.OpenFly && t < circleDur + 1f || kind == Kind.CloseFly }
+    }
 
     /** Whole-screen fade, only for the opening and closing without the flight. */
     fun screenAlpha(): Float = when (kind) {
+        Kind.Idle -> 0f
         Kind.OpenPlain -> seg(t, 70f, 260f, McEase.EaseOut)
         Kind.ClosePlain -> if (reduced) 0f else 1f - seg(t, 200f, 180f, McEase.cb(0.42f, 0f, 1f, 1f))
         Kind.CloseFly -> if (t >= hideAt) 0f else 1f
