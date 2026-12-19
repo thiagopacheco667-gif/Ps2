@@ -2,7 +2,12 @@ package com.armsx2.ui.home
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -36,6 +41,7 @@ class HomeEditorCompareTest {
 
     @Test
     fun inicioPortrait() {
+        java.util.Locale.setDefault(java.util.Locale.forLanguageTag("pt-BR"))
         val app = ApplicationProvider.getApplicationContext<Application>()
         MainActivityRuntime.prefs = app.getSharedPreferences("ARMSX2", 0)
         runCatching { I18n.setLanguage(app, "pt-BR") }
@@ -45,8 +51,14 @@ class HomeEditorCompareTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             com.armsx2.ui.theme.Armsx2Theme {
-                Box(Modifier.size(443.dp, 986.dp)) {
-                    NexusHome(vm, shown = games, recents = listOf(games[0]), initialized = true, forceEn = false, firstFocus = remember { FocusRequester() })
+                // The editor's phone: a 32 dp status bar on top, the bottom bar below (the app keeps its height free under
+                // the Home, so the panel ends 122 dp above the bottom as in the editor).
+                Column(Modifier.size(443.dp, 986.dp).background(androidx.compose.ui.graphics.Color(0xFF050B1C))) {
+                    Spacer(Modifier.height(32.dp))
+                    Box(Modifier.fillMaxWidth().weight(1f)) {
+                        DesignText { NexusHome(vm, shown = games, recents = listOf(games[0]), initialized = true, forceEn = false, firstFocus = remember { FocusRequester() }) }
+                    }
+                    Spacer(Modifier.height(108.dp))
                 }
             }
         }

@@ -191,11 +191,12 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
             fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
-                append("NEXUS"); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF8CC0FF))); append("2"); pop()
+                append("Nexus"); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF8CC0FF))); append("2"); pop()
             },
-            // The logo is printed: Saira (owner, 19/12, item 2).
-            fontSize = (32 * k).sp, lineHeight = (36 * k).sp, letterSpacing = (10.2f * k).sp, fontWeight = FontWeight.ExtraLight, color = Ink, maxLines = 1, softWrap = false,
-            fontFamily = com.armsx2.ui.theme.NexusSaira, modifier = Modifier.padding(start = (10.2f * k).dp, top = 6.dp * k),
+            // As the approved editor of the 9 design improvements shows it (19/12): "Nexus2" in Saira ExtraLight, 36 px,
+            // .01em (the capitals rule of item 1 reached the logo there too).
+            fontSize = (36 * k).sp, lineHeight = (38 * k).sp, letterSpacing = (0.36f * k).sp, fontWeight = FontWeight.ExtraLight, color = Ink, maxLines = 1, softWrap = false,
+            fontFamily = com.armsx2.ui.theme.NexusSaira, modifier = Modifier.padding(top = 6.dp * k),
         )
         // The light (owner, editor v57, after his reference): a hot point crosses left → right, swelling in the middle
         // with a soft halo and a faint reflection; the line exists only where the light has passed — a trail that
@@ -369,20 +370,22 @@ internal fun ConsoleSlab(
                 // Tighter so the key fits whole in the panel (owner's video, 17/12: it was cut at the bottom).
                 Spacer(Modifier.height(10.dp * k))
                 // Capitals only for what is printed (owner, 19/12, item 1): "Continuar jogando" and "Na estante" are written
-                // normally (.01em); the BIBLIOTECA band stays printed, in Saira, 12 sp at least in capitals (item 6).
+                // normally; the BIBLIOTECA band stays printed, in Saira, 12 sp at least in capitals (item 6).
                 if (game == null) Text(
                     str("nexus.home.collectionBand"),
                     fontSize = (12 * k).sp, letterSpacing = (3f * k).sp, fontWeight = FontWeight.SemiBold, color = SecondaryGrey, maxLines = 1,
                     style = Printed.copy(fontFamily = com.armsx2.ui.theme.NexusSaira),
                 ) else Text(
                     if (isLast) str("nexus.home.continue") else str("nexus.home.onShelf"),
-                    fontSize = (11 * k).sp, letterSpacing = (0.11f * k).sp, fontWeight = FontWeight.SemiBold, color = SecondaryGrey, maxLines = 1,
+                    // Written normally, with the panel's wide tracking (as the editor shows it).
+                    fontSize = (11 * k).sp, letterSpacing = (2.75f * k).sp, fontWeight = FontWeight.SemiBold, color = SecondaryGrey, maxLines = 1,
                     style = Printed.copy(fontFamily = com.armsx2.ui.theme.NexusPlexCondensed),
                 )
                 Text(
-                    // The game's own name as written (owner, 19/12, item 1); the "9 JOGOS" count stays printed in capitals.
-                    game?.displayTitle(forceEn) ?: str("nexus.home.library.count").replace("{n}", library.size.toString()).uppercase(),
-                    fontSize = (20 * k).sp, lineHeight = (21 * k).sp, fontWeight = FontWeight.Medium, letterSpacing = ((if (game == null) 1.2f else 0.2f) * k).sp,
+                    // Silk-screened on the shell (owner, editor v66): the game's name stays printed in capitals, IBM Plex Sans
+                    // Condensed medium, moderate tracking — as the approved editor shows it (19/12).
+                    (game?.displayTitle(forceEn) ?: str("nexus.home.library.count").replace("{n}", library.size.toString())).uppercase(),
+                    fontSize = (20 * k).sp, lineHeight = (21 * k).sp, fontWeight = FontWeight.Medium, letterSpacing = (1.2f * k).sp,
                     color = Color(0xFFEAF2FF),
                     style = Printed.copy(fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, -1f), 0f)),
                     maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp * k),
