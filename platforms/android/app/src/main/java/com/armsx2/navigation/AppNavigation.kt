@@ -174,6 +174,10 @@ fun AppNavigation() {
             )
         }
 
+        // The Memory Card screen opened from MC1/MC2 of the Início: over the Home and the bar, so the card can fly
+        // from the Home slot into it (owner, 18/12 and 19/12, third stage).
+        com.armsx2.ui.memorycards.MemoryCardOverlayHost()
+
         NavigationDrawer(
             visible = drawerOpen,
             selected = route,
