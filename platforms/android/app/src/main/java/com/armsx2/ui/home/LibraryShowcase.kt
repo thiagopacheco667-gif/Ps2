@@ -720,8 +720,8 @@ internal fun YearGridLibrary(
                         else str("nexus.library.nOfTotal").replace("{n}", games.size.toString()).replace("{total}", total.toString()),
                         fontSize = 11.sp, letterSpacing = 0.11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8CC0FF), maxLines = 1,
                         fontFamily = com.armsx2.ui.theme.NexusPlexCondensed,
-                        // 12 dp under the word (the editor's 9 + 3), on the font's own line, as CSS's "normal".
-                        modifier = Modifier.padding(start = 32.dp, top = 12.dp),
+                        // Where the editor puts it (its 9 + 3 px under the word, measured on the picture: 14 dp here).
+                        modifier = Modifier.padding(start = 32.dp, top = 14.dp),
                     )
                 }
                 RoundGraphiteKey(40.dp, str("games.search.placeholder"), onSearch, touch = 48.dp) {
