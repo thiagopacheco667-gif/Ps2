@@ -164,6 +164,10 @@ class IopThreadLagMigrationTest {
     fun aSaveThatNeedsNoMoveIsNotRewritten() {
         val current = Settings().toJson().toString()
         prefs.edit().putString("config.global", current).apply()
+        // Nexus2: games open in landscape, so Settings() saves orientation 1. Mark loadGlobal's one-time legacy
+        // "ui.orientation" seed (which reads 0 from an empty store) as done, as it is after an install's first launch, so loading
+        // the save does not rewrite it for a reason unrelated to this move.
+        prefs.edit().putBoolean("config.migrated.orientationDriver", true).apply()
         ConfigStore.migrateIopThreadLag()
         assertEquals(current, prefs.getString("config.global", null))
     }
