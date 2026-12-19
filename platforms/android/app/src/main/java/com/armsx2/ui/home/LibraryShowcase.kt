@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.foundation.layout.widthIn
@@ -698,14 +699,14 @@ internal fun YearGridLibrary(
                         Spacer(Modifier.width(10.dp))
                         Box(contentAlignment = Alignment.BottomCenter) {
                             // Printed on the console, so in Saira (owner, 19/12, item 2), capitals kept (item 1).
-                            // The editor's line is 1 (24 px), the letters centred in it like CSS's half-leading.
-                            Text(str("games.section.library").uppercase(), fontSize = (24 * fit).sp, lineHeight = (24 * fit).sp, letterSpacing = (24 * 0.32f * fit).sp, fontWeight = FontWeight.ExtraLight,
+                            // The editor's line is 1 (24 px), the letters centred in it like CSS's half-leading (cssLine).
+                            Text(str("games.section.library").uppercase(), fontSize = (24 * fit).sp, letterSpacing = (24 * 0.32f * fit).sp, fontWeight = FontWeight.ExtraLight,
                                 maxLines = 1, softWrap = false,
-                                modifier = Modifier.padding(bottom = 4.dp)
+                                modifier = Modifier.padding(bottom = 4.dp).cssLine(24.dp * fit)
                                     .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                                     .drawWithContent { drawContent(); if (!reduced) drawTitleWave(entry.value, wave.value) },
-                                style = androidx.compose.ui.text.TextStyle(fontFamily = com.armsx2.ui.theme.NexusSaira, lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None),
-                                    brush = Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFF8CC0FF)))))
+                                style = androidx.compose.material3.LocalTextStyle.current.merge(androidx.compose.ui.text.TextStyle(fontFamily = com.armsx2.ui.theme.NexusSaira,
+                                    brush = Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFF8CC0FF))))))
                             // The light under the word: once per entry, nothing left after it (no reflection, lt).
                             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.matchParentSize()) {
                                 OpticalSweep({ entry.value }, maxWidth, Modifier.align(Alignment.BottomCenter).offset(y = 5.dp))
@@ -717,9 +718,9 @@ internal fun YearGridLibrary(
                     Text(
                         if (games.size == total) str(if (total == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", total.toString())
                         else str("nexus.library.nOfTotal").replace("{n}", games.size.toString()).replace("{total}", total.toString()),
-                        fontSize = 11.sp, lineHeight = 14.3.sp, letterSpacing = 0.11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8CC0FF), maxLines = 1,
-                        fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, style = androidx.compose.ui.text.TextStyle(lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)),
-                        // 12 dp under the word (the editor's 9 + 3), the line Plex's normal 1.3.
+                        fontSize = 11.sp, letterSpacing = 0.11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8CC0FF), maxLines = 1,
+                        fontFamily = com.armsx2.ui.theme.NexusPlexCondensed,
+                        // 12 dp under the word (the editor's 9 + 3), on the font's own line, as CSS's "normal".
                         modifier = Modifier.padding(start = 32.dp, top = 12.dp),
                     )
                 }
@@ -873,6 +874,14 @@ private fun LibraryCase(g: GameInfo, on: Boolean, onClick: () -> Unit, onLongCli
             }
         })
     }
+}
+
+/** A line of a fixed height [h] with the text centred in it, as CSS draws `line-height: h` (the half-leading may be
+ *  negative: the letters keep their size and overflow the line evenly). The editor's text uses lines of 1 here. */
+private fun Modifier.cssLine(h: androidx.compose.ui.unit.Dp): Modifier = this.layout { m, c ->
+    val p = m.measure(c.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
+    val hh = h.roundToPx()
+    layout(p.width, hh) { p.place(0, (hh - p.height) / 2) }
 }
 
 /** The region as a fixed three-letter code for the panel badge (editor v105). */
@@ -1244,12 +1253,13 @@ private fun TrayKey(year: Int, i: Int, n: Int, w: androidx.compose.ui.unit.Dp, o
         verticalArrangement = Arrangement.Center,
     ) {
         // Lines of 1 as in the editor (11/1 and 12.5/1), so the year and its count sit 3 dp apart in the middle of the key.
-        Text(year.toString(), fontSize = if (on) 12.5.sp else 11.sp, lineHeight = if (on) 12.5.sp else 11.sp, letterSpacing = 0.2.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (on) Ink else Ink2, maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, style = androidx.compose.ui.text.TextStyle(lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
+        Text(year.toString(), fontSize = if (on) 12.5.sp else 11.sp, letterSpacing = 0.2.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (on) Ink else Ink2, maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed,
+            modifier = Modifier.cssLine(if (on) 12.5.dp else 11.dp))
         Spacer(Modifier.height(3.dp))
         // 11 sp at least, and the faint blue becomes the readable grey (owner, 19/12, item 6).
         Text(str(if (count == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", count.toString()),
-            fontSize = 11.sp, lineHeight = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = if (on) Color(0xFF8CC0FF) else SecondaryGrey,
-            maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, style = androidx.compose.ui.text.TextStyle(lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)))
+            fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, color = if (on) Color(0xFF8CC0FF) else SecondaryGrey,
+            maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, modifier = Modifier.cssLine(11.dp))
     }
 }
