@@ -26,12 +26,23 @@ val NexusInter = FontFamily(
 /** Saira (SIL OFL 1.1, res/font): the printed game names on the Home console (owner, editor v57 — the free face
  *  closest to Eurostile). */
 val NexusSaira = FontFamily(
+    // ExtraLight, Light and Bold (owner, 19/12, the 9 design improvements): the NEXUS logo, the visor's digits and the
+    // console's engraved labels are printed in Saira.
+    Font(R.font.saira_extralight, FontWeight.ExtraLight),
+    Font(R.font.saira_light, FontWeight.Light),
     Font(R.font.saira_medium, FontWeight.Medium),
     Font(R.font.saira_semibold, FontWeight.SemiBold),
+    Font(R.font.saira_bold, FontWeight.Bold),
 )
 
-/** IBM Plex Sans Condensed Medium (SIL OFL 1.1, res/font): the printed game name on the Home console. */
-val NexusPlexCondensed = FontFamily(Font(R.font.plex_cond_medium, FontWeight.Medium))
+/** IBM Plex Sans Condensed (SIL OFL 1.1, res/font): the interface face of the Home (owner, 19/12, the 9 design
+ *  improvements: one face for the interface, Saira only for what is printed on the console). */
+val NexusPlexCondensed = FontFamily(
+    Font(R.font.plex_cond_light, FontWeight.Light),
+    Font(R.font.plex_cond_regular, FontWeight.Normal),
+    Font(R.font.plex_cond_medium, FontWeight.Medium),
+    Font(R.font.plex_cond_semibold, FontWeight.SemiBold),
+)
 
 val ArmsTypography = Typography(
     displayLarge = TextStyle(

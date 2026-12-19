@@ -93,9 +93,12 @@ internal fun GraphiteKey(
     modifier: Modifier = Modifier,
     k: Float = 1f,
     focus: Modifier = Modifier,
+    lightPress: Boolean = false,
+    fontFamily: androidx.compose.ui.text.font.FontFamily = com.armsx2.ui.theme.NexusInter,
 ) {
     val src = remember { MutableInteractionSource() }
     val down by src.collectIsPressedAsState()
+    if (lightPress) { LightPressKey(label, showPlay, onClick, modifier, k, focus, fontFamily, src, down); return }
     val press by animateFloatAsState(if (down) 1f else 0f, tween(80), label = "graphite-key")
     val r = 12.dp * k
     Row(
@@ -139,6 +142,73 @@ internal fun GraphiteKey(
             maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusInter)
     }
 }
+
+/**
+ * The approved press of Jogar / Continuar (owner, 17/12, item 7, option 2 "luz que apaga"): the key does not move; it
+ * darkens (brightness .86), its top light turns into an inner shadow, the panel's ring around it grows from 3/4 to 4/5 dp,
+ * and the label and the play icon go down 2 dp with it. In 0.12 s, back in 0.28 s. Same rest look as [GraphiteKey].
+ * The editor's CSS: rest `0 0 0 3px #050A16, 0 0 0 4px rgba(170,200,255,.12), 0 3px 0 #0A1022, 0 4px 10px rgba(2,6,15,.45),
+ * inset 0 1px 0 rgba(140,192,255,.18), inset 0 -2px 0 rgba(0,0,0,.35)`; pressed `0 0 0 4px #03060D, 0 0 0 5px
+ * rgba(170,200,255,.16), 0 1px 2px rgba(2,6,15,.5), inset 0 2px 5px rgba(0,0,0,.38), inset 0 -1px 0 rgba(255,255,255,.06)`.
+ */
+@Composable
+private fun LightPressKey(
+    label: String, showPlay: Boolean, onClick: () -> Unit, modifier: Modifier, k: Float, focus: Modifier,
+    fontFamily: androidx.compose.ui.text.font.FontFamily, src: MutableInteractionSource, down: Boolean,
+) {
+    val press by animateFloatAsState(
+        if (down) 1f else 0f,
+        if (down) tween(120, easing = androidx.compose.animation.core.LinearOutSlowInEasing)
+        else tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "graphite-key-light",
+    )
+    val r = 12.dp * k
+    Row(
+        modifier.height(52.dp * k)
+            .drawBehind {
+                val d = 1.dp.toPx(); val rr = r.toPx(); val q = 1f - press
+                softShadow(0f, (4f * q + 1f * press) * d, size.width, size.height + (4f * q + 1f * press) * d, rr, (10f * q + 2f * press) * d,
+                    Color(0xFF02060F).copy(alpha = 0.45f + 0.05f * press))
+                drawRoundRect(Color(0xFF0A1022).copy(alpha = q), Offset(0f, 3f * d * q), size, CornerRadius(rr))
+                ring((4f + press) * d, rr, Color(0xFFAAC8FF).copy(alpha = 0.12f + 0.04f * press))
+                ring((3f + press) * d, rr, lerpColor(Color(0xFF050A16), Color(0xFF03060D), press))
+            }
+            .then(focus)
+            .clip(RoundedCornerShape(r))
+            .background(GraphiteBrush)
+            .drawWithContent {
+                drawContent()
+                val d = 1.dp.toPx(); val q = 1f - press
+                drawRect(Color(0xFF8CC0FF).copy(alpha = 0.18f * q), Offset.Zero, Size(size.width, d))
+                drawRect(Color.Black.copy(alpha = 0.35f * q), Offset(0f, size.height - 2f * d), Size(size.width, 2f * d))
+                if (press > 0f) {
+                    drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.38f * press), Color.Transparent), endY = 5f * d), Offset.Zero, Size(size.width, 7f * d))
+                    drawRect(Color.White.copy(alpha = 0.06f * press), Offset(0f, size.height - d), Size(size.width, d))
+                    // brightness(.86)
+                    drawRect(Color.Black.copy(alpha = 0.14f * press))
+                }
+            }
+            .clickable(interactionSource = src, indication = null) {
+                com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+                onClick()
+            }
+            .padding(horizontal = 18.dp * k),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(Modifier.graphicsLayer { translationY = 2.dp.toPx() * press }, verticalAlignment = Alignment.CenterVertically) {
+            // The graphite keys stay out of the 12 tones (owner, 19/12, item 9).
+            if (showPlay) {
+                PlayTriangle(13.dp * k, GraphiteInk)
+                Spacer(Modifier.width(10.dp * k))
+            }
+            Text(label, fontSize = (18 * k).sp, letterSpacing = (18 * 0.06f * k).sp, fontWeight = FontWeight.SemiBold, color = GraphiteInk,
+                maxLines = 1, softWrap = false, fontFamily = fontFamily)
+        }
+    }
+}
+
+private fun lerpColor(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t.coerceIn(0f, 1f))
 
 @Composable
 internal fun PlayTriangle(size: Dp, color: Color) {

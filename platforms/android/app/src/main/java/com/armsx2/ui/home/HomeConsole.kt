@@ -99,19 +99,19 @@ import kotlin.math.roundToInt
 private val Ink = Color(0xFFEAF2FF)
 private val Blue = Color(0xFF8CC0FF)
 private val Grey = Color(0xFFA9BBDA)
-private val Dim = Color(0xFF7686A6)
+private val Dim = Color(0xFF8A9BBD)
 
 /** Ink printed on the shell: a dark lip above, a faint light catch below. */
-private val Printed = TextStyle(fontFamily = com.armsx2.ui.theme.NexusInter, shadow = Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, -1.5f), 0f))
+private val Printed = TextStyle(fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, shadow = Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, -1.5f), 0f))
 
 /** The console shell: matte night-blue plastic, a soft highlight at the top-left, a faint vertical grain and a
  *  chamfered edge (light top lip, dark bottom lip). */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawConsoleShell(radius: Float) {
-    drawRect(Brush.verticalGradient(listOf(Color(0xFF121D38), Color(0xFF0A1328), Color(0xFF08101F))))
-    drawRect(Brush.radialGradient(listOf(Color(0xFF8CAADC).copy(alpha = 0.10f), Color.Transparent), center = Offset(size.width * 0.3f, 0f), radius = size.width * 0.9f))
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF121E3E), Color(0xFF0A1430), Color(0xFF050B1C))))
+    drawRect(Brush.radialGradient(listOf(Color(0xFF8A9BBD).copy(alpha = 0.10f), Color.Transparent), center = Offset(size.width * 0.3f, 0f), radius = size.width * 0.9f))
     var x = 0f; val step = 3.dp.toPx()
     while (x < size.width) { drawLine(Color.White.copy(alpha = 0.012f), Offset(x, 0f), Offset(x, size.height), 1f); x += step }
-    drawRoundRect(Color(0xFFAAC8FF).copy(alpha = 0.16f), Offset(1f, 1f), Size(size.width - 2f, size.height - 2f), CornerRadius(radius), style = Stroke(1.dp.toPx()), blendMode = androidx.compose.ui.graphics.BlendMode.SrcOver)
+    drawRoundRect(Color(0xFF8CC0FF).copy(alpha = 0.16f), Offset(1f, 1f), Size(size.width - 2f, size.height - 2f), CornerRadius(radius), style = Stroke(1.dp.toPx()), blendMode = androidx.compose.ui.graphics.BlendMode.SrcOver)
     drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)), startY = size.height - 4.dp.toPx(), endY = size.height))
 }
 
@@ -126,19 +126,19 @@ internal fun ShelfPlaque(games: List<GameInfo>, k: Float, modifier: Modifier = M
     Row(
         modifier.fillMaxWidth().padding(horizontal = 20.dp * k).height(88.dp * k).clip(shape)
             // A recessed panel in the shell: darker floor, inner shadow from the top lip, lit lower edge.
-            .background(Brush.verticalGradient(listOf(Color(0xFF0E1830), Color(0xFF0A1328))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF0A1430), Color(0xFF0A1430))))
             .drawWithContent {
                 drawContent()
                 drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent), endY = 8.dp.toPx()))
             }
-            .border(1.dp, Color(0xFF1A2848), shape)
+            .border(1.dp, Color(0xFF1E2C50), shape)
             .padding(horizontal = 18.dp * k),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(str("nexus.home.shelf").uppercase(), fontSize = (10 * k).sp, letterSpacing = (2.2 * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFF6F8FC0), maxLines = 1, style = Printed)
+            Text(str("nexus.home.shelf").uppercase(), fontSize = (10 * k).sp, letterSpacing = (2.2 * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFF8A9BBD), maxLines = 1, style = Printed)
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(str("nexus.home.library.count").replace("{n}", games.size.toString()), fontSize = (24 * k).sp, fontWeight = FontWeight.Light, letterSpacing = (1 * k).sp, color = Color(0xFFD9E4F5), maxLines = 1, style = Printed)
+                Text(str("nexus.home.library.count").replace("{n}", games.size.toString()), fontSize = (24 * k).sp, fontWeight = FontWeight.Light, letterSpacing = (1 * k).sp, color = Color(0xFFC8DCFF), maxLines = 1, style = Printed)
                 if (totalSeconds > 0) Text(
                     "  ·  " + str("nexus.home.played").replace("{time}", PlayTime.formatPlayed(totalSeconds)),
                     fontSize = (14 * k).sp, color = Dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -169,7 +169,10 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
     // The light plays once per valid entry into the Home (owner, 15/12: HomeEntry), not on every composition.
     val entry = HomeEntry.count.intValue
     val ph = remember { Animatable(1f) }
+    // Reduced animations on the phone (owner, 19/12, item 8): no light, the phrase stays lit.
+    val reduced = rememberReducedMotion()
     LaunchedEffect(entry) {
+        if (reduced) { HomeEntry.played = entry; return@LaunchedEffect }
         if (entry > HomeEntry.played) {
             HomeEntry.played = entry
             ph.snapTo(0f)
@@ -177,17 +180,23 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
         }
     }
     // After the entry the phrase keeps a slow wave of light (owner, editor v93): a pass, then a pause.
-    val waveT = androidx.compose.animation.core.rememberInfiniteTransition(label = "phraseWave")
-    val wave = waveT.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(5200, easing = androidx.compose.animation.core.LinearEasing)), label = "wave")
+    val wave = remember { Animatable(0f) }
+    LaunchedEffect(reduced) {
+        if (reduced) return@LaunchedEffect
+        while (true) { wave.snapTo(0f); wave.animateTo(1f, tween(5200, easing = androidx.compose.animation.core.LinearEasing)) }
+    }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(greet.uppercase(), fontSize = (11 * k).sp, letterSpacing = (3.7f * k).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF7FB3FF), maxLines = 1,
-            fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(start = (3.7f * k).dp))
+        // Capitals only for what is printed on the console (owner, 19/12, item 1): the greeting is written normally, .01em.
+        Text(greet, fontSize = (11 * k).sp, letterSpacing = (0.11f * k).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8CC0FF), maxLines = 1,
+            fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
-                append("NEXUS"); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF8CC0FF))); append("2"); pop()
+                append("Nexus"); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF8CC0FF))); append("2"); pop()
             },
-            fontSize = (32 * k).sp, lineHeight = (36 * k).sp, letterSpacing = (10.2f * k).sp, fontWeight = FontWeight.ExtraLight, color = Ink, maxLines = 1, softWrap = false,
-            fontFamily = com.armsx2.ui.theme.NexusInter, modifier = Modifier.padding(start = (10.2f * k).dp, top = 6.dp * k),
+            // As the approved editor of the 9 design improvements shows it (19/12): "Nexus2" in Saira ExtraLight, 36 px,
+            // .01em (the capitals rule of item 1 reached the logo there too).
+            fontSize = (36 * k).sp, lineHeight = (38 * k).sp, letterSpacing = (0.36f * k).sp, fontWeight = FontWeight.ExtraLight, color = Ink, maxLines = 1, softWrap = false,
+            fontFamily = com.armsx2.ui.theme.NexusSaira, modifier = Modifier.padding(top = 6.dp * k),
         )
         // The light (owner, editor v57, after his reference): a hot point crosses left → right, swelling in the middle
         // with a soft halo and a faint reflection; the line exists only where the light has passed — a trail that
@@ -196,18 +205,20 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
         OpticalSweep({ ph.value }, 210.dp * k)
         // "Pronto para jogar?" (owner, editor v93): a little dim until a wave of light lights its letters up white. On
         // an entry the wave runs with the line's point; afterwards it keeps passing slowly, with a pause between passes.
-        Text(str("nexus.home.ready"), fontSize = (17 * k).sp, fontWeight = FontWeight.Light, color = Color(0xFF7E8FAD), maxLines = 1,
-            style = TextStyle(fontFamily = com.armsx2.ui.theme.NexusInter, shadow = Shadow(Color(0xFF8CC0FF).copy(alpha = 0.30f), Offset.Zero, 12f)),
+        Text(str("nexus.home.ready"), fontSize = (17 * k).sp, letterSpacing = (17 * 0.02f * k).sp, fontWeight = FontWeight.Light,
+            color = if (reduced) Ink else Color(0xFF8A9BBD), maxLines = 1,
+            style = TextStyle(fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, shadow = Shadow(Color(0xFF8CC0FF).copy(alpha = 0.30f), Offset.Zero, 12f)),
             modifier = Modifier.padding(top = 4.dp * k)
                 .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
                 .drawWithContent {
                     drawContent()
+                    if (reduced) return@drawWithContent
                     fun ease(x: Float) = if (x < 0.5f) 2f * x * x else 1f - (-2f * x + 2f).let { it * it } / 2f
                     val band = size.width * 0.8f
                     val v = ph.value
                     val p = if (v < 1f) 0.92f * ease((v / 0.74f).coerceAtMost(1f)) else ease((wave.value / 0.55f).coerceAtMost(1f))
                     val c = -band / 2f + (size.width + band) * p
-                    drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.375f to Color(0xFFE9F1FF), 0.5f to Color.White, 0.625f to Color(0xFFE9F1FF), 1f to Color.Transparent,
+                    drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.375f to Color(0xFFEAF2FF), 0.5f to Color.White, 0.625f to Color(0xFFEAF2FF), 1f to Color.Transparent,
                         startX = c - band / 2f, endX = c + band / 2f), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
                 })
     }
@@ -279,7 +290,12 @@ internal fun ConsoleSlab(
     val shape = RoundedCornerShape(20.dp * k)
     val running = game != null && MainActivityRuntime.currentGame.value?.uri == game.uri &&
         (MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING || MainActivityRuntime.eState.value == com.armsx2.EmuState.PAUSED)
-    PlayTime.revision.value
+    // The CD's glass lid (owner, 18/12): ajar while browsing, open again when another game comes to the middle.
+    val reduced = rememberReducedMotion()
+    val lid = remember { CdLid() }
+    CdLidMotion(lid, reduced)
+    LaunchedEffect(game?.uri) { lid.open = true }
+    val scope = rememberCoroutineScope()
     Box(
         // Same margins as the Library's panel (owner, 17/12, pj1).
         modifier.fillMaxWidth().padding(horizontal = 16.dp * k)
@@ -291,11 +307,12 @@ internal fun ConsoleSlab(
             .border(1.dp, Brush.verticalGradient(listOf(Color(0xFF8CC0FF).copy(alpha = 0.22f), Color(0xFF8CC0FF).copy(alpha = 0.06f))), shape)
             .padding(16.dp * k),
     ) {
-      // The app's own face (Inter) everywhere on the console, never the phone's system font (owner, 14/12).
-      androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = com.armsx2.ui.theme.NexusInter, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)) {
+      // The app's own face everywhere on the console, never the phone's system font (owner, 14/12).
+      // One interface face, IBM Plex Sans Condensed (owner, 19/12, item 2); Saira only for what is printed.
+      androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides androidx.compose.material3.LocalTextStyle.current.copy(fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified)) {
         // A fixed height (owner, 13/12): the panel no longer grows with a two-line name and pushes the shelf around.
-        // No empty room (owner, 17/12, hp): 226 with the play-time line.
-        Row(Modifier.fillMaxWidth().height(226.dp * k)) {
+        // Without the play-time line (owner, 18/12, item 12): 208 instead of 226.
+        Row(Modifier.fillMaxWidth().height(208.dp * k)) {
             // Left: the disc in its tray, the two memory card slots under it; on "Ver todos" there is no disc.
             // "Ver todos" (owner's choice "Pilha de capas", editor v14): three library cases fanned out, slots below.
             if (game == null) Box(Modifier.width(124.dp * k).fillMaxHeight()) {
@@ -312,14 +329,14 @@ internal fun ConsoleSlab(
                                 val d = 1.dp.toPx(); val r = 4.dp.toPx()
                                 softShadow(0f, d, size.width, size.height + d, r, 1.5f * d, Color.Black.copy(alpha = 0.42f))
                                 softShadow(4f * d, 9f * d, size.width - 4f * d, size.height + 1f * d, r, 10f * d, Color.Black.copy(alpha = 0.38f))
-                                drawRoundRect(Color(0xFFC8E1FF).copy(alpha = 0.20f), Offset(-0.25f * d, -0.25f * d), Size(size.width + 0.5f * d, size.height + 0.5f * d), CornerRadius(r), style = Stroke(0.5f * d))
+                                drawRoundRect(Color(0xFFC8DCFF).copy(alpha = 0.20f), Offset(-0.25f * d, -0.25f * d), Size(size.width + 0.5f * d, size.height + 0.5f * d), CornerRadius(r), style = Stroke(0.5f * d))
                             }
                             .clip(RoundedCornerShape(4.dp))
                             .drawWithContent {
                                 drawContent()
                                 val d = 1.dp.toPx()
-                                drawRoundRect(Color(0xFFC8E1FF).copy(alpha = 0.10f), Offset(d / 2f, d / 2f), Size(size.width - d, size.height - d), CornerRadius(4.dp.toPx()), style = Stroke(d))
-                                drawRect(Color(0xFFF0F7FF).copy(alpha = 0.30f), Offset.Zero, Size(size.width, d))
+                                drawRoundRect(Color(0xFFC8DCFF).copy(alpha = 0.10f), Offset(d / 2f, d / 2f), Size(size.width - d, size.height - d), CornerRadius(4.dp.toPx()), style = Stroke(d))
+                                drawRect(Color(0xFFEAF2FF).copy(alpha = 0.30f), Offset.Zero, Size(size.width, d))
                             },
                     ) { GameCoverArt(g, Modifier.fillMaxSize(), whole = false) }
                 }
@@ -332,7 +349,7 @@ internal fun ConsoleSlab(
                     exit = androidx.compose.animation.fadeOut(tween(150)) + androidx.compose.animation.scaleOut(tween(200), targetScale = 0.85f),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        DiscTray(game, 99.dp * k)
+                        if (game != null) DiscWithLid(game, 99.dp * k, lid)
                         Spacer(Modifier.height(14.dp * k))
                     }
                 }
@@ -342,7 +359,7 @@ internal fun ConsoleSlab(
             // A printed groove (owner, 17/12, ps5): 3 dp, dark in the middle, faintly lit on both sides.
             Box(Modifier.width(16.dp * k).fillMaxHeight().padding(vertical = 6.dp * k).drawBehind {
                 val w = 3.dp.toPx(); val x = size.width / 2f - w / 2f
-                drawRect(Brush.horizontalGradient(0f to Color(0xFFAAC8FF).copy(alpha = 0.05f), 0.5f to Color.Black.copy(alpha = 0.5f), 1f to Color(0xFFAAC8FF).copy(alpha = 0.05f), startX = x, endX = x + w),
+                drawRect(Brush.horizontalGradient(0f to Color(0xFF8CC0FF).copy(alpha = 0.05f), 0.5f to Color.Black.copy(alpha = 0.5f), 1f to Color(0xFF8CC0FF).copy(alpha = 0.05f), startX = x, endX = x + w),
                     Offset(x, 0f), Size(w, size.height))
             })
             // Right: visor, the inserted game, the action at the bottom.
@@ -350,29 +367,36 @@ internal fun ConsoleSlab(
               // The key is measured first and always whole; the texts above take what is left.
               Column(Modifier.weight(1f).fillMaxWidth()) {
                 ClockVisor(k)
-                // Tighter so the key fits whole in the 226 panel (owner's video, 17/12: it was cut at the bottom).
+                // Tighter so the key fits whole in the panel (owner's video, 17/12: it was cut at the bottom).
                 Spacer(Modifier.height(10.dp * k))
-                Text(
-                    (if (game == null) str("nexus.home.collectionBand") else if (isLast) str("nexus.home.continue") else str("nexus.home.onShelf")).uppercase(),
+                // Capitals only for what is printed (owner, 19/12, item 1): "Continuar jogando" and "Na estante" are written
+                // normally; the BIBLIOTECA band stays printed, in Saira, 12 sp at least in capitals (item 6).
+                if (game == null) Text(
+                    str("nexus.home.collectionBand"),
+                    fontSize = (12 * k).sp, letterSpacing = (3f * k).sp, fontWeight = FontWeight.SemiBold, color = SecondaryGrey, maxLines = 1,
+                    style = Printed.copy(fontFamily = com.armsx2.ui.theme.NexusSaira),
+                ) else Text(
+                    if (isLast) str("nexus.home.continue") else str("nexus.home.onShelf"),
+                    // Written normally, with the panel's wide tracking (as the editor shows it).
                     fontSize = (11 * k).sp, letterSpacing = (2.75f * k).sp, fontWeight = FontWeight.SemiBold, color = SecondaryGrey, maxLines = 1,
-                    style = Printed,
+                    style = Printed.copy(fontFamily = com.armsx2.ui.theme.NexusPlexCondensed),
                 )
                 Text(
+                    // Silk-screened on the shell (owner, editor v66): the game's name stays printed in capitals, IBM Plex Sans
+                    // Condensed medium, moderate tracking — as the approved editor shows it (19/12).
                     (game?.displayTitle(forceEn) ?: str("nexus.home.library.count").replace("{n}", library.size.toString())).uppercase(),
-                    // Silk-screened on the shell: caps, wide tracking, ink with a faint grain and a lip of shadow.
-                    // Printed in IBM Plex Sans Condensed (owner's choice in editor v66): medium, moderate tracking, light grey ink.
-                    fontSize = (20 * k).sp, lineHeight = (21 * k).sp, fontWeight = FontWeight.Medium, letterSpacing = (1.2f * k).sp, color = Color(0xFFE3E9F3),
+                    fontSize = (20 * k).sp, lineHeight = (21 * k).sp, fontWeight = FontWeight.Medium, letterSpacing = (1.2f * k).sp,
+                    color = Color(0xFFEAF2FF),
                     style = Printed.copy(fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, -1f), 0f)),
                     maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp * k),
                 )
-                // Under the name only the time played, written as on the Library (owner, 17/12: hm, pj5, co3);
-                // "9 jogos" on "Ver todos".
+                // No play-time line under the name any more (owner, 18/12, item 12); "9 jogos" stays on "Ver todos".
                 if (game == null) Text(str(if (library.size == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", library.size.toString()),
                     fontSize = (11 * k).sp, color = CountBlue, maxLines = 1, modifier = Modifier.padding(top = 4.dp * k).heightIn(min = 14.dp * k))
-                else PlayTimeLine(PlayTime.playedSeconds(game.serial), Modifier.padding(top = 4.dp * k), k)
               }
                 Spacer(Modifier.height(6.dp * k))
-                // The graphite key, the Library's too (owner, 17/12, pj4/pk1/pk2): 52 dp, a 13 dp play icon, sinks 2 dp.
+                // The graphite key, the Library's too (owner, 17/12, pj4/pk1/pk2): 52 dp, a 13 dp play icon; on the Home it darkens
+                // in place when pressed (item 7).
                 GraphiteKey(
                     when {
                         game == null -> str("nexus.home.openLibrary")
@@ -385,12 +409,16 @@ internal fun ConsoleSlab(
                         when {
                             game == null -> UiNavigator.selectTab(MainTab.Library)
                             running -> com.armsx2.ui.WindowImpl.showLibrary.value = false
-                            else -> onPlay(game)
+                            // The game opens only once the lid has finished closing (owner, 18/12: about half a second).
+                            else -> scope.launch { lid.closeAndWait(); onPlay(game) }
                         }
                     },
                     modifier = focus.fillMaxWidth().padding(bottom = 3.dp * k),
                     k = k,
-                    focus = Modifier.padFocusRing(RoundedCornerShape(12.dp * k)),
+                    focus = Modifier.homeFocusRing(12.dp * k),
+                    // The approved press (owner, 17/12, item 7, "luz que apaga") and the interface face (19/12).
+                    lightPress = true,
+                    fontFamily = com.armsx2.ui.theme.NexusPlexCondensed,
                 )
             }
         }
@@ -398,9 +426,9 @@ internal fun ConsoleSlab(
   }
 }
 
-/** The inserted game's disc in a recessed tray; turns slowly and brakes to a stop while a game runs. */
+/** The inserted game's disc in its tray under the glass lid; turns slowly and brakes to a stop while a game runs. */
 @Composable
-private fun DiscTray(game: GameInfo?, size: Dp) {
+private fun DiscWithLid(game: GameInfo, size: Dp, lid: CdLid) {
     val spin = remember { FloatArray(2).also { it[1] = 40f } }
     val angle = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
@@ -414,20 +442,7 @@ private fun DiscTray(game: GameInfo?, size: Dp) {
             angle.floatValue = spin[0]
         }
     }
-    Box(
-        // Lit from above, the same as the Library's tray (owner, 17/12, ps2).
-        Modifier.size(size).drawBehind { drawTopLitWell() },
-        contentAlignment = Alignment.Center,
-    ) {
-        if (game != null) {
-            val d = size - 6.dp
-            // Contact shadow straight down (light from above): 0 2px 3px.
-            Canvas(Modifier.size(d).offset(0.dp, 2.dp)) { drawCircle(Brush.radialGradient(0.85f to Color.Black.copy(alpha = 0.6f), 1f to Color.Transparent, radius = this.size.minDimension / 2f)) }
-            com.armsx2.ui.nexus.NexusDisc(game, d, { angle.floatValue }, trayStyle = true)
-            // A fixed highlight over the turning disc.
-            Box(Modifier.matchParentSize().drawBehind { drawTopLitHighlight(10.dp.toPx()) })
-        }
-    }
+    LidTray(game, size, lid, { angle.floatValue })
 }
 
 /** Two memory card slots (MC1/MC2). A card sits in a slot when its file exists; it drops in when the Home
@@ -473,7 +488,7 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         val shape = RoundedCornerShape(8.dp * k)
         Canvas(
-            Modifier.width(58.dp * k).height(52.dp * k).padFocusRing(shape)
+            Modifier.width(58.dp * k).height(52.dp * k).homeFocusRing(8.dp * k)
                 .clickable {
                     com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                     scope.launch {
@@ -488,11 +503,11 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
             fun p(x: Float, y: Float) = Offset(x * u, y * u)
             // Seen straight on (owner, 17/12, mcf): a shallow slot mouth cut in the shell — black inside, a dark top rim,
             // a lit lower lip, short straight side walls.
-            drawRoundRect(Brush.verticalGradient(listOf(Color.Black, Color(0xFF050A15)), startY = 1.8f * u, endY = 6.8f * u), p(5.8f, 1.8f), Size(46.4f * u, 5f * u), CornerRadius(1.4f * u))
+            drawRoundRect(Brush.verticalGradient(listOf(Color.Black, Color(0xFF050B1C)), startY = 1.8f * u, endY = 6.8f * u), p(5.8f, 1.8f), Size(46.4f * u, 5f * u), CornerRadius(1.4f * u))
             drawLine(Color.Black.copy(alpha = 0.8f), p(5.8f, 1.6f), p(52.2f, 1.6f), 0.7f * u)
-            drawLine(Color(0xFFAAC8FF).copy(alpha = 0.24f), p(6.2f, 7f), p(51.8f, 7f), 0.7f * u)
-            drawLine(Color(0xFF7896D2).copy(alpha = 0.12f), p(6.3f, 2.4f), p(6.3f, 6.4f), 0.8f * u)
-            drawLine(Color(0xFF7896D2).copy(alpha = 0.12f), p(51.7f, 2.4f), p(51.7f, 6.4f), 0.8f * u)
+            drawLine(Color(0xFF8CC0FF).copy(alpha = 0.24f), p(6.2f, 7f), p(51.8f, 7f), 0.7f * u)
+            drawLine(Color(0xFF8A9BBD).copy(alpha = 0.12f), p(6.3f, 2.4f), p(6.3f, 6.4f), 0.8f * u)
+            drawLine(Color(0xFF8A9BBD).copy(alpha = 0.12f), p(51.7f, 2.4f), p(51.7f, 6.4f), 0.8f * u)
             if (present) {
                 // At rest the card stands out of the slot; tapped it slides in, then back out.
                 val dy = (-12f + 12f * out.value) * u
@@ -524,7 +539,7 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
                     drawLine(Color.White.copy(alpha = 0.08f), p(13.4f, 21f), p(44.6f, 21f), 0.4f * u)
                     val t1 = tm.measure("PS2", TextStyle(fontSize = (5.4f * u / density).sp, fontWeight = FontWeight.SemiBold, letterSpacing = (0.5f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.80f), fontFamily = com.armsx2.ui.theme.NexusSaira))
                     drawText(t1, topLeft = Offset(29f * u - t1.size.width / 2f, 16.6f * u - t1.size.height * 0.78f))
-                    val t2 = tm.measure("MEMORY CARD", TextStyle(fontSize = (1.7f * u / density).sp, fontWeight = FontWeight.Bold, letterSpacing = (0.25f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.40f), fontFamily = com.armsx2.ui.theme.NexusInter))
+                    val t2 = tm.measure("MEMORY CARD", TextStyle(fontSize = (1.7f * u / density).sp, fontWeight = FontWeight.Bold, letterSpacing = (0.25f * u / density).sp, color = Color(0xFFD6DEEC).copy(alpha = 0.40f), fontFamily = com.armsx2.ui.theme.NexusSaira))
                     drawText(t2, topLeft = Offset(29f * u - t2.size.width / 2f, 19.7f * u - t2.size.height * 0.8f))
                     for (r in 0..5) {
                         val y = 25.5f + r * 2.1f
@@ -542,12 +557,13 @@ private fun SlotTile(n: Int, present: Boolean, k: Float) {
         Spacer(Modifier.height(3.dp * k))
         // Printed on the shell, with a small physical LED beside it.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(5.5f.dp * k).clip(CircleShape).background(Color(0xFF050A16)).padding(0.75f.dp * k).clip(CircleShape)
-                .background(if (present) Brush.radialGradient(listOf(Color(0xFFC8FFD0), Color(0xFF3EDB6A), Color(0xFF1F9A42))) else Brush.radialGradient(listOf(Color(0xFF2A3346), Color(0xFF141A26)))))
+            Box(Modifier.size(5.5f.dp * k).clip(CircleShape).background(Color(0xFF050B1C)).padding(0.75f.dp * k).clip(CircleShape)
+                .background(if (present) Brush.radialGradient(listOf(Color(0xFFC8FFD0), Color(0xFF3EDB6A), Color(0xFF1F9A42))) else Brush.radialGradient(listOf(Color(0xFF1E2C50), Color(0xFF0A1430)))))
             Spacer(Modifier.width(5.dp * k))
             // Engraved into the shell (owner, editor v66): dark recessed letters with a light catch on their lower lip.
-            Text("MC$n", fontSize = (9.5f * k).sp, letterSpacing = (1.9f * k).sp, fontWeight = FontWeight.Bold, color = SecondaryGrey, maxLines = 1,
-                style = TextStyle(fontFamily = com.armsx2.ui.theme.NexusInter, shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, -1f), 0f)))
+            // Engraved label: Saira (item 2), 12 sp at least in capitals (item 6), same .2em tracking.
+            Text("MC$n", fontSize = (12f * k).sp, letterSpacing = (2.4f * k).sp, fontWeight = FontWeight.Bold, color = SecondaryGrey, maxLines = 1,
+                style = TextStyle(fontFamily = com.armsx2.ui.theme.NexusSaira, shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, -1f), 0f)))
         }
     }
 }
@@ -566,27 +582,19 @@ private fun MiniCard(modifier: Modifier) {
         for (i in 0 until 4) drawRoundRect(Color(0xFF2C2E35), topLeft = Offset(x(9f), y(4f + i * 2.6f)), size = Size(x(24f), y(1.1f)), cornerRadius = CornerRadius(1f))
         drawRoundRect(Color(0xFF0F1013), topLeft = Offset(x(6f), y(16f)), size = Size(x(30f), y(24f)), cornerRadius = CornerRadius(2f))
         // No light on the card itself (owner, 13/12): the slot's dot under it shows the card is there.
-        val t = tm.measure("PS2", TextStyle(color = Color(0xFFD8DAE0), fontSize = (size.height * 0.2f / density).sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic))
+        val t = tm.measure("PS2", TextStyle(color = Color(0xFFC8DCFF), fontSize = (size.height * 0.2f / density).sp, fontWeight = FontWeight.ExtraBold, fontStyle = FontStyle.Italic))
         drawText(t, topLeft = Offset((size.width - t.size.width) / 2f, y(19f)))
     }
 }
 
-/** The console's visor: the time in thin digits with a soft glow, the date, battery and temperature. */
+/** The console's visor: the time in thin digits with a soft glow and the date; no battery or temperature (owner, 19/12,
+ *  item 5). Printed in Saira (item 2): tabular digits, weight 300, .01em. */
 @Composable
 private fun ClockVisor(k: Float) {
-    val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var battery by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
             now = System.currentTimeMillis()
-            battery = runCatching {
-                val i = context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED))
-                val level = i?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
-                val scale = i?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
-                val temp = i?.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE) ?: Int.MIN_VALUE
-                if (level < 0 || scale <= 0 || temp == Int.MIN_VALUE) null else (level * 100 / scale) to (temp / 10)
-            }.getOrNull()
             delay(60_000L - (System.currentTimeMillis() % 60_000L))
         }
     }
@@ -596,11 +604,11 @@ private fun ClockVisor(k: Float) {
     Row(
         // A real display (owner, editor v36): thick bezel, dark glass lit from inside, a fine pixel grid.
         Modifier.fillMaxWidth()
-            .border(1.dp, Color(0xFF050A16), shape).padding(1.dp).border(2.dp, Color(0xFF22345A), shape).padding(2.dp).border(3.dp, Color(0xFF03070F), RoundedCornerShape(9.dp * k)).padding(3.dp)
+            .border(1.dp, Color(0xFF050B1C), shape).padding(1.dp).border(2.dp, Color(0xFF1E2C50), shape).padding(2.dp).border(3.dp, Color(0xFF03070F), RoundedCornerShape(9.dp * k)).padding(3.dp)
             .clip(RoundedCornerShape(7.dp * k))
             .drawBehind {
-                drawRect(Brush.radialGradient(listOf(Color(0xFF0B1A3A), Color(0xFF02060F)), center = Offset(size.width / 2f, size.height * 1.2f), radius = size.width * 0.8f))
-                drawRect(Brush.radialGradient(listOf(Color(0xFF5090FF).copy(alpha = 0.10f), Color.Transparent), radius = size.width * 0.6f))
+                drawRect(Brush.radialGradient(listOf(Color(0xFF121E3E), Color(0xFF02060F)), center = Offset(size.width / 2f, size.height * 1.2f), radius = size.width * 0.8f))
+                drawRect(Brush.radialGradient(listOf(Color(0xFF3C8CFF).copy(alpha = 0.10f), Color.Transparent), radius = size.width * 0.6f))
             }
             .drawWithContent {
                 drawContent()
@@ -615,12 +623,11 @@ private fun ClockVisor(k: Float) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            time, fontSize = (36 * k).sp, lineHeight = (38 * k).sp, fontWeight = FontWeight.Light, letterSpacing = (1 * k).sp, color = Color(0xFFCFE3FF), maxLines = 1, softWrap = false,
-            style = TextStyle(fontFamily = com.armsx2.ui.theme.NexusInter, shadow = Shadow(Color(0xFF78B4FF).copy(alpha = 0.75f), Offset.Zero, 14f)), modifier = Modifier.weight(1f),
+            time, fontSize = (36 * k).sp, lineHeight = (38 * k).sp, fontWeight = FontWeight.Light, letterSpacing = (0.36f * k).sp, color = Color(0xFFC8DCFF), maxLines = 1, softWrap = false,
+            style = TextStyle(fontFamily = com.armsx2.ui.theme.NexusSaira, fontFeatureSettings = "tnum", shadow = Shadow(Color(0xFF8CC0FF).copy(alpha = 0.75f), Offset.Zero, 14f)), modifier = Modifier.weight(1f),
         )
-        Column(horizontalAlignment = Alignment.End) {
-            Text(date, fontSize = (10.5f * k).sp, letterSpacing = (1.2f * k).sp, fontWeight = FontWeight.Normal, color = Color(0xFF8FA6CC), maxLines = 1, softWrap = false)
-            battery?.let { (p, c) -> Text("$p% · $c °C", fontSize = (11 * k).sp, color = SecondaryGrey, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp)) }
-        }
+        // The date stays printed in capitals, 12 sp at least (item 6).
+        Text(date, fontSize = (12f * k).sp, letterSpacing = (1.37f * k).sp, fontWeight = FontWeight.Normal, color = Color(0xFF8A9BBD), maxLines = 1, softWrap = false,
+            fontFamily = com.armsx2.ui.theme.NexusSaira)
     }
 }
