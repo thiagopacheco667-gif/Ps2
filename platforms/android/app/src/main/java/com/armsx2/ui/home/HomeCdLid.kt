@@ -125,7 +125,11 @@ internal fun rememberReducedMotion(): Boolean {
 @Composable
 internal fun CdLidMotion(lid: CdLid, reduced: Boolean) {
     LaunchedEffect(lid, reduced) {
+        var first = true
         snapshotFlow { lid.open }.collectLatest { open ->
+            // Tampa do CD (approved 18/12): opening, or on its way down; not for the lid as the screen comes up.
+            if (!first) com.armsx2.NexusSons.tampa(open)
+            first = false
             val tg = if (open) LID_OPEN else 0f
             if (reduced) { lid.angle = tg; lid.speed = 0f; return@collectLatest }
             var last = 0L
@@ -138,6 +142,7 @@ internal fun CdLidMotion(lid: CdLid, reduced: Boolean) {
                     t += v * dt
                     if (t < 0f) { t = 0f; v = if (abs(v) > 8f) -v * 0.22f else 0f }
                     if (t > 52f) { t = 52f; v = 0f }
+                    com.armsx2.NexusSons.lidFrame(lid.angle, lid.speed, t)
                     lid.angle = t; lid.speed = v
                     abs(t - tg) < 0.05f && abs(v) < 0.5f
                 }
@@ -169,7 +174,6 @@ internal fun LidTray(game: GameInfo, size: Dp, lid: CdLid, angle: () -> Float, m
             // A on the pad arrives as DPAD_CENTER (MainActivityRuntime's router); the key handler sits outside the focus target.
             .onKeyEvent { e ->
                 if (e.type == KeyEventType.KeyUp && (e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter)) {
-                    com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                     lid.open = !lid.open; true
                 } else false
             }
@@ -186,7 +190,6 @@ internal fun LidTray(game: GameInfo, size: Dp, lid: CdLid, angle: () -> Float, m
                     val uy = p.y / this.size.height * LID_H + LID_Y
                     val onDisc = (ux - 49.5f) * (ux - 49.5f) + (uy - 49.5f) * (uy - 49.5f) <= 46.5f * 46.5f
                     if (onDisc || opaque(hinge, p, this.size) || opaque(LidFrameCache.get(res, lid.frame), p, this.size)) {
-                        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                         lid.open = !lid.open
                     }
                 }
@@ -220,7 +223,6 @@ internal fun LidOverlay(size: Dp, lid: CdLid, modifier: Modifier = Modifier) {
                     val uy = p.y / this.size.height * LID_H + LID_Y
                     val onDisc = (ux - 49.5f) * (ux - 49.5f) + (uy - 49.5f) * (uy - 49.5f) <= 47f * 47f
                     if (onDisc || opaque(hinge, p, this.size) || opaque(LidFrameCache.get(res, lid.frame), p, this.size)) {
-                        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                         lid.open = !lid.open
                     }
                 }

@@ -512,7 +512,7 @@ private fun SlotTile(n: Int, present: Boolean, k: Float, presentAll: List<Boolea
                 }
                 .homeFocusRing(8.dp * k)
                 .clickable {
-                    com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
+                    com.armsx2.NexusSons.memoryCard()
                     com.armsx2.ui.memorycards.McOverlay.open(n, presentAll)
                 },
         ) {

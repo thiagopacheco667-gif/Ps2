@@ -779,7 +779,8 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     }
     var lastCentre by remember { mutableStateOf(-1) }
     LaunchedEffect(centre) {
-        if (lastCentre >= 0 && centre != lastCentre) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.CAROUSEL)
+        // Capas passando (approved 18/12): the editor's speed is covers per frame at 60 Hz.
+        if (lastCentre >= 0 && centre != lastCentre) com.armsx2.NexusSons.capas(pos.velocity / 60f)
         lastCentre = centre
         onCentre(order.getOrNull(centre))
     }

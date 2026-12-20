@@ -33,10 +33,16 @@ object MenuSfx {
     private const val TAG = "MenuSfx"
     private const val EnabledKey = "ui.menuSfx"
     private const val VolumeKey = "ui.menuSfx.volume"
+    /** Nexus2 (20/12): the volume since the editor's sounds came in. 100 = the editor's level (its volume at .8);
+     *  the older clips play at 15 % of it, which is where the old default (15) had them. */
+    private const val Volume2Key = "ui.menuSfx.volume2"
+    /** The older clips' share of the volume, so that at the new default they sound as loud as before. */
+    private const val OldClipShare = 0.15f
     private const val PackNameKey = "ui.menuSfx.packName"
-    // 15% by default — these fire on every interaction, so they should sit well under the UI (same
-    // reasoning as LibraryMusic's default). Applies to fresh installs; existing users keep their set value.
-    private const val DefaultVolumePercent = 15
+    // Nexus2 (20/12): 100 % = the approved editor's level for its sounds; the older clips are scaled to
+    // [OldClipShare] of it, so the old default (15 %) and the new one sound the same for them. A volume set
+    // before this is carried over (×100/15, capped at 100).
+    private const val DefaultVolumePercent = 100
 
     /** UI events a sound binds to. [fileName] is the base name to use when importing a custom pack
      *  (case- and extension-insensitive); [defaultRes] is the bundled fallback clip. */
@@ -84,16 +90,10 @@ object MenuSfx {
         else bootPending = true
     }
 
-    /** Settings preview: every event once, in a row, at the current volume. */
+    /** Settings preview: the editor's approved sounds once each, in a row, at the current volume. */
     fun preview(scope: kotlinx.coroutines.CoroutineScope) {
         if (!enabled.value) return
-        scope.launch {
-            for (ev in listOf(Event.NAV, Event.CAROUSEL, Event.TAB, Event.SELECT, Event.SUBMENU, Event.BACK, Event.TOGGLE_ON,
-                Event.TOGGLE_OFF, Event.POPUP_OPEN, Event.NOTIFY, Event.WARN, Event.LOADED, Event.MENU_OPEN, Event.LAUNCH)) {
-                play(ev)
-                kotlinx.coroutines.delay(if (ev == Event.MENU_OPEN) 1400L else 650L)
-            }
-        }
+        scope.launch { NexusSons.preview() }
     }
 
     /** Sample ids that have finished decoding; SoundPool cannot play one before that. */
@@ -106,6 +106,54 @@ object MenuSfx {
     val packName = mutableStateOf<String?>(null)
 
     private fun gain(): Float = (volumePercent.value.coerceIn(0, 100)) / 100f
+
+    /** The volume as a gain for the editor's sounds and the ambience (1 = the editor's level). */
+    fun level(): Float = gain()
+
+    /**
+     * Nexus2 (20/12): the sounds approved in the editor (18/12, estilo Vidro, with the phone-speaker fix of 19/12),
+     * rendered from the editor's own Web Audio code by tools/nexus_sons/render.js into res/raw/nx_*.ogg. They play
+     * in the same pool, overlapping freely as in the editor (their reverb tails are part of the sound).
+     */
+    internal val vidroRes: Map<String, Int> = mapOf(
+        "capas" to R.raw.nx_capas, "anos" to R.raw.nx_anos, "ordem" to R.raw.nx_ordem,
+        "troca_bib" to R.raw.nx_troca_bib, "troca_inicio" to R.raw.nx_troca_inicio,
+        "botao_down" to R.raw.nx_botao_down, "botao_up" to R.raw.nx_botao_up,
+        "tampa_abre" to R.raw.nx_tampa_abre, "tampa_vai" to R.raw.nx_tampa_vai, "trava" to R.raw.nx_trava, "quique" to R.raw.nx_quique,
+        "mc_sai" to R.raw.nx_mc_sai, "mc_entra" to R.raw.nx_mc_entra, "estojo" to R.raw.nx_estojo,
+        "aviso" to R.raw.nx_aviso, "salvar" to R.raw.nx_salvar, "carregar" to R.raw.nx_carregar, "captura" to R.raw.nx_captura,
+        "chave_on" to R.raw.nx_chave_on, "chave_off" to R.raw.nx_chave_off, "nao" to R.raw.nx_nao,
+        "nav_01" to R.raw.nx_nav_01, "nav_02" to R.raw.nx_nav_02, "nav_03" to R.raw.nx_nav_03,
+        "nav_10" to R.raw.nx_nav_10, "nav_12" to R.raw.nx_nav_12, "nav_13" to R.raw.nx_nav_13,
+        "nav_20" to R.raw.nx_nav_20, "nav_21" to R.raw.nx_nav_21, "nav_23" to R.raw.nx_nav_23,
+        "nav_30" to R.raw.nx_nav_30, "nav_31" to R.raw.nx_nav_31, "nav_32" to R.raw.nx_nav_32,
+        "brilho_392" to R.raw.nx_brilho_392, "brilho_587" to R.raw.nx_brilho_587, "brilho_784" to R.raw.nx_brilho_784,
+        "brilho_880" to R.raw.nx_brilho_880, "brilho_988" to R.raw.nx_brilho_988, "brilho_1109" to R.raw.nx_brilho_1109,
+        "brilho_1175" to R.raw.nx_brilho_1175, "brilho_1319" to R.raw.nx_brilho_1319, "brilho_1480" to R.raw.nx_brilho_1480,
+        "brilho_1760" to R.raw.nx_brilho_1760, "brilho_1976" to R.raw.nx_brilho_1976, "brilho_2217" to R.raw.nx_brilho_2217,
+        "brilho_2637" to R.raw.nx_brilho_2637, "brilho_2960" to R.raw.nx_brilho_2960,
+    )
+    private val vidroIds = HashMap<String, Int>()
+
+    /** Left/right gains of the editor's StereoPanner on a mono voice, relative to no panner: at exactly 0 the
+     *  editor makes none (both sides full); any other pan is equal-power (cos/sin), as Web Audio does. */
+    internal fun panGains(pan: Float): Pair<Float, Float> {
+        if (pan == 0f) return 1f to 1f
+        val x = ((pan.coerceIn(-1f, 1f) + 1f) / 2f) * (Math.PI.toFloat() / 2f)
+        return kotlin.math.cos(x) to kotlin.math.sin(x)
+    }
+
+    /** Plays one of the editor's sounds ([vidroRes]) at [gain] × the volume, panned and at [rate] (pitch). */
+    internal fun vidro(name: String, gain: Float = 1f, pan: Float = 0f, rate: Float = 1f): Boolean {
+        if (!enabled.value) return false
+        if (audioManager?.ringerMode?.let { it != android.media.AudioManager.RINGER_MODE_NORMAL } == true) return false
+        val p = pool ?: return false
+        val id = vidroIds[name] ?: return false
+        val g = gain() * gain.coerceIn(0f, 1f)
+        val (l, r) = panGains(pan)
+        lastPlayedMs = SystemClock.uptimeMillis()
+        return runCatching { p.play(id, (g * l).coerceIn(0f, 1f), (g * r).coerceIn(0f, 1f), 1, 0, rate.coerceIn(0.5f, 2f)) }.getOrDefault(0) != 0
+    }
 
     private var pool: SoundPool? = null
     /** event -> loaded SoundPool sample id. */
@@ -132,7 +180,13 @@ object MenuSfx {
 
     fun load(context: Context) {
         enabled.value = MainActivityRuntime.prefs.getBoolean(EnabledKey, true)
-        volumePercent.value = MainActivityRuntime.prefs.getInt(VolumeKey, DefaultVolumePercent)
+        val prefs = MainActivityRuntime.prefs
+        volumePercent.value = when {
+            prefs.contains(Volume2Key) -> prefs.getInt(Volume2Key, DefaultVolumePercent)
+            prefs.contains(VolumeKey) -> (prefs.getInt(VolumeKey, 15) * 100 / 15).coerceIn(0, 100).also { v -> prefs.edit { putInt(Volume2Key, v) } }
+            else -> DefaultVolumePercent
+        }
+        NexusAmbient.load()
         packName.value = MainActivityRuntime.prefs.getString(PackNameKey, null)
         bootEnabled.value = MainActivityRuntime.prefs.getBoolean(BootKey, true)
         if (enabled.value) rebuildPool(context)
@@ -142,12 +196,14 @@ object MenuSfx {
         enabled.value = value
         MainActivityRuntime.prefs.edit { putBoolean(EnabledKey, value) }
         if (value) rebuildPool(context) else releasePool()
+        NexusAmbient.refresh(context)
     }
 
     fun setVolume(percent: Int) {
         val p = percent.coerceIn(0, 100)
         volumePercent.value = p
-        MainActivityRuntime.prefs.edit { putInt(VolumeKey, p) }
+        MainActivityRuntime.prefs.edit { putInt(Volume2Key, p) }
+        NexusAmbient.applyVolume()
     }
 
     /** Which events are currently served by an imported custom clip (vs the bundled default) —
@@ -194,6 +250,17 @@ object MenuSfx {
      *  callback. Throttled per event so a fast slider drag ticks rather than buzzes. */
     fun play(event: Event) {
         if (!enabled.value) return
+        // Nexus2 (20/12): the editor's approved sounds take these events, unless an imported pack has its own
+        // clip for one. Entering a game and the in-game menu stay silent: the owner turned down both sounds (18/12).
+        if (packName.value == null || customIds[event] != true) when (event) {
+            Event.TOGGLE_ON -> { NexusSons.chave(true); return }
+            Event.TOGGLE_OFF -> { NexusSons.chave(false); return }
+            Event.NOTIFY -> { NexusSons.aviso(); return }
+            Event.WARN -> { NexusSons.nao(); return }
+            Event.CAROUSEL -> { NexusSons.capas(0f); return }
+            Event.LAUNCH, Event.MENU_OPEN -> return
+            else -> {}
+        }
         // Interface sounds follow the phone: silent or vibrate mode means none.
         if (audioManager?.ringerMode?.let { it != android.media.AudioManager.RINGER_MODE_NORMAL } == true) return
         val p = pool ?: return
@@ -213,7 +280,7 @@ object MenuSfx {
         lastPlayedMs = now
         // Nexus2: the bundled clips were mastered at different loudness (the startup chime ~5 dB
         // over a click); each is trimmed to sit level with the rest. Imported clips play as given.
-        val g = gain() * (if (packName.value == null) trim[event] ?: 1f else 1f)
+        val g = gain() * OldClipShare * (if (packName.value == null) trim[event] ?: 1f else 1f)
         // One sound does not run over the next: the previous interface sound fades out in ~80 ms
         // as the new one starts. Long ambient ones (startup, launch, menu, sleep/wake) are left to
         // ring; a highlight tick only cuts an earlier tick.
@@ -260,7 +327,7 @@ object MenuSfx {
         releasePool()
         audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
         val sp = SoundPool.Builder()
-            .setMaxStreams(6)
+            .setMaxStreams(10)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_GAME)
@@ -273,13 +340,16 @@ object MenuSfx {
             loadedIds.add(id)
             if (bootPending && id == sampleIds[Event.BOOT]) {
                 bootPending = false
-                val g = gain()
+                val g = gain() * OldClipShare * (trim[Event.BOOT] ?: 1f)
                 runCatching { p.play(id, g, g, 1, 0, 1f) }
             }
         }
+        customIds.clear()
+        vidroRes.forEach { (name, res) -> runCatching { sp.load(context, res, 1).let { if (it != 0) vidroIds[name] = it } } }
         Event.entries.forEach { ev ->
             runCatching {
                 val custom = clipFile(context, ev)
+                if (custom.length() > 0L) customIds[ev] = true
                 val id = if (custom.length() > 0L) sp.load(custom.absolutePath, 1)
                          else sp.load(context, ev.defaultRes, 1)
                 if (id != 0) sampleIds[ev] = id
@@ -291,8 +361,12 @@ object MenuSfx {
         pool = sp
     }
 
+    /** Events served by an imported clip (those keep it instead of the editor's sound). */
+    private val customIds = HashMap<Event, Boolean>()
+
     private fun releasePool() {
         sampleIds.clear()
+        vidroIds.clear()
         altSampleIds.clear()
         loadedIds.clear()
         lastPlayMs.clear()

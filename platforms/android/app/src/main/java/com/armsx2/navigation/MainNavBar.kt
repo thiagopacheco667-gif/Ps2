@@ -107,6 +107,8 @@ object MainTabsNav {
 private data class TabSpec(
     val tab: MainTab, val labelKey: String,
     @DrawableRes val icon: Int, @DrawableRes val solid: Int, @DrawableRes val thin: Int,
+    /** The bar's icon from the approved editor (1.6 stroke) and the same inside the bubble (1.9). */
+    @DrawableRes val bar: Int, @DrawableRes val bubble: Int,
     /** "Família azul" (owner's choice): each tab its own hue within the blue family. */
     val color: Color,
     val motion: Motion,
@@ -116,13 +118,13 @@ private data class TabSpec(
 private enum class Motion { Hop, Pop, Wiggle, Slide }
 
 private val Tabs = listOf(
-    TabSpec(MainTab.Home, "nexus.nav.home", R.drawable.ic_nx_home, R.drawable.ic_nx_home_solid, R.drawable.ic_nx_home_thin, Color(0xFF8CC0FF), Motion.Hop),
-    TabSpec(MainTab.Library, "nexus.nav.games", R.drawable.ic_nx_games, R.drawable.ic_nx_games_solid, R.drawable.ic_nx_games_thin, Color(0xFF5FD0FF), Motion.Pop),
+    TabSpec(MainTab.Home, "nexus.nav.home", R.drawable.ic_nx_home, R.drawable.ic_nx_home_solid, R.drawable.ic_nx_home_thin, R.drawable.ic_nx_bar_home, R.drawable.ic_nx_bar_home_b, Color(0xFF8CC0FF), Motion.Hop),
+    TabSpec(MainTab.Library, "nexus.nav.games", R.drawable.ic_nx_games, R.drawable.ic_nx_games_solid, R.drawable.ic_nx_games_thin, R.drawable.ic_nx_bar_games, R.drawable.ic_nx_bar_games_b, Color(0xFF5FD0FF), Motion.Pop),
     // Memória left the bar (owner's choice, 11/12): the Memory Card screen (from the library's
     // drawer) now holds the saves, the save states and the backup.
     // Trophy and System redrawn in the same 2-unit stroke as the others (was a filled trophy).
-    TabSpec(MainTab.Achievements, "nexus.nav.achievements", R.drawable.ic_nx_trophy, R.drawable.ic_nx_trophy_solid, R.drawable.ic_nx_trophy_thin, Color(0xFFC9DCFF), Motion.Wiggle),
-    TabSpec(MainTab.Settings, "nexus.nav.system", R.drawable.ic_nx_system, R.drawable.ic_nx_system_solid, R.drawable.ic_nx_system_thin, Color(0xFFA99BFF), Motion.Slide),
+    TabSpec(MainTab.Achievements, "nexus.nav.achievements", R.drawable.ic_nx_trophy, R.drawable.ic_nx_trophy_solid, R.drawable.ic_nx_trophy_thin, R.drawable.ic_nx_bar_trophy, R.drawable.ic_nx_bar_trophy_b, Color(0xFFC9DCFF), Motion.Wiggle),
+    TabSpec(MainTab.Settings, "nexus.nav.system", R.drawable.ic_nx_system, R.drawable.ic_nx_system_solid, R.drawable.ic_nx_system_thin, R.drawable.ic_nx_bar_system, R.drawable.ic_nx_bar_system_b, Color(0xFFA99BFF), Motion.Slide),
 )
 
 private val Ink = Color(0xFFEAF2FF)
@@ -182,13 +184,14 @@ private fun bez(t: Float, a: Float, b: Float, c: Float): Float { val u = 1 - t; 
 /**
  * Portrait: the "gota" bar (owner, editor v66, after his second reference video, reproduced frame by frame).
  * A frosted graphite capsule whose top edge dips into a notch under the chosen tab, where a small blue bubble sits
- * holding the icon. Changing tab: (A, 0–20 %) the bubble lifts off empty while the notch closes and the old icon
- * comes back into the bar; (B, 20–62 %) it flies across in a low arc; (C, 62–100 %) it comes down, the notch
- * opens under it as it lands (it sinks a hair and settles) and the new icon leaves the bar and lights up inside it.
- * Only drawing changes per frame; the navigation is the same. Reduce motion → it simply switches.
+ * holding the icon. Changing tab, the bubble flies to the new tab in one continuous arc ([BarFlight], the approved
+ * editor's frame2, 17/12 item 6), stretching along its path and squashing as it lands, with a faint glow in flight.
+ * Icons from the editor's 9 melhorias (item 7, 19/12): console, three cases, trophy, controller, 1.6 stroke (1.9 in
+ * the bubble). Only drawing changes per frame; the navigation is the same. Reduce motion → it simply switches.
+ * [flightForTest] holds the bar at one moment of a flight (from, to, progress) for the editor × app pictures.
  */
 @Composable
-fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Boolean = false, flightForTest: Triple<Int, Int, Float>? = null) {
     RegisterTabCycle(current)
     val context = LocalContext.current
     val idx = Tabs.indexOfFirst { it.tab == current }.coerceAtLeast(0)
@@ -196,15 +199,20 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
     var from by remember { mutableIntStateOf(idx) }
     var to by remember { mutableIntStateOf(idx) }
     LaunchedEffect(idx) {
-        if (idx == to) return@LaunchedEffect
+        if (flightForTest != null) return@LaunchedEffect
+        if (idx == to) { com.armsx2.NexusSons.barAt(idx); return@LaunchedEffect }
         val still = runCatching {
             android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         }.getOrDefault(false)
         from = to; to = idx
+        // The bubble's sound (approved 18/12, "Bolha da barra"): it leaves from one side and lands on the other.
+        com.armsx2.NexusSons.bolha(from, to)
         if (still) { prog.snapTo(1f); return@LaunchedEffect }
         prog.snapTo(0f)
-        prog.animateTo(1f, tween(620 + 60 * kotlin.math.abs(to - from), easing = LinearEasing))
+        prog.animateTo(1f, tween(BarFlight.durationMs(to - from), easing = LinearEasing))
     }
+    if (flightForTest != null) { from = flightForTest.first; to = flightForTest.second }
+    val t = { flightForTest?.third ?: prog.value }
     val barH = 74.dp
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier
@@ -213,38 +221,21 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
             .padding(start = if (compact) 72.dp else 16.dp, end = if (compact) 72.dp else 16.dp, bottom = if (compact) 4.dp else 12.dp)
             .height(barH),
     ) {
-        // Per-frame state, computed in the draw phase from [prog] (no recomposition while it runs).
-        fun eio(t: Float) = if (t < 0.5f) 2f * t * t else 1f - (-2f * t + 2f).let { it * it } / 2f
-        fun eo(t: Float) = 1f - (1f - t).let { it * it * it }
-        class F(val bx: Float, val by: Float, val nx: Float, val d: Float, val sc: Float, val iconA: Float, val fromA: Float, val toA: Float)
-        // Smaller bubble (owner, editor v94): 32 dp at rest, a 24 dp point of light in flight; on landing it grows to
-        // 35 and settles back to 32 — the pulse confirms the tap. The bubble box is 35 dp; scale never goes above 1.
-        val rest = 32f / 35f; val flight = 24f / 35f
         // The bubble and its notch follow the screen width as the Home does (owner, 16/12): sized for the editor's
         // 443 dp phone, smaller on narrower ones (407 dp read 8.4 % of the width instead of 7 %).
         val kn = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 443f).coerceIn(0.8f, 1f)
-        fun frame(t: Float, x0: Float, x1: Float, seat: Float, high: Float): F {
-            if (from == to || t >= 1f) return F(x1, seat, x1, 1f, rest, 1f, 1f, 0f)
-            return when {
-                t < 0.2f -> { val u = eo(t / 0.2f); F(x0, seat + (high - seat) * u, x0, 1f - u, rest - (rest - flight) * u, 1f - (u * 2f).coerceAtMost(1f), u, 1f) }
-                t < 0.62f -> { val u = eio((t - 0.2f) / 0.42f); F(x0 + (x1 - x0) * u, high - 4f * kotlin.math.sin(Math.PI.toFloat() * u), x1, 0f, flight, 0f, 1f, 1f) }
-                else -> {
-                    val u = (t - 0.62f) / 0.38f
-                    val fall = (u / 0.6f).coerceAtMost(1f).let { it * it }
-                    var by = high + (seat + 3f - high) * fall
-                    if (u > 0.6f) by = seat + 3f - 3f * eo((u - 0.6f) / 0.4f)
-                    val d = eo(((u - 0.35f) / 0.5f).coerceIn(0f, 1f))
-                    F(x1, by, x1, d, if (u < 0.55f) flight + (1f - flight) * eo(u / 0.55f) else 1f - (1f - rest) * eio((u - 0.55f) / 0.45f), if (u > 0.55f) eo(((u - 0.55f) / 0.35f).coerceAtMost(1f)) else 0f, 1f, (1f - u * 2.2f).coerceAtLeast(0f))
-                }
-            }
-        }
         val density = LocalDensity.current
         val slot = { w: Float, i: Int -> val pad = with(density) { 10.dp.toPx() }; pad + (w - 2 * pad) / Tabs.size * (i + 0.5f) }
+        // Per-frame state, computed in the draw phase from [prog] (no recomposition while it runs).
+        fun frame(w: Float): BarFrame {
+            val u = density.density
+            return if (from == to || t() >= 1f) BarFlight.rest(slot(w, to), u) else BarFlight.frame(t(), slot(w, from), slot(w, to), u)
+        }
         // The capsule with its notch.
         Canvas(Modifier.fillMaxSize()) {
             val u = density.density
             val W = size.width; val H = size.height
-            val f = frame(prog.value, slot(W, from), slot(W, to), 10f * u, -17f * u)
+            val f = frame(W)
             val top = 14f * u; val R = (H - top) / 2f; val dip = 20f * u * kn * f.d; val w = 29f * u * kn; val x = f.nx
             val a = maxOf(R + 2f * u, x - w - 10f * u); val b = minOf(W - R - 2f * u, x + w + 10f * u)
             val path = Path().apply {
@@ -268,6 +259,7 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
             drawPath(path, Brush.verticalGradient(listOf(Color(0xC71E2C4A), Color(0xE00C1428)), startY = top, endY = H))
             drawPath(path, Color(0xFF8CC0FF).copy(alpha = 0.22f), style = androidx.compose.ui.graphics.drawscope.Stroke(1f * u))
         }
+        val wPx = constraints.maxWidth.toFloat()
         // The icons in the bar.
         Row(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
             Tabs.forEachIndexed { i, spec ->
@@ -280,27 +272,43 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painterResource(spec.thin), contentDescription = str(spec.labelKey), tint = Color(0xFF8A9BBD), // one grey (owner, 17/12, co4)
+                        painterResource(spec.bar), contentDescription = str(spec.labelKey), tint = Color(0xFF8A9BBD), // one grey (owner, 17/12, co4)
                         modifier = Modifier.size(23.dp).graphicsLayer {
                             alpha = when {
-                                from == to || prog.value >= 1f -> if (i == to) 0f else 1f
-                                else -> { val fr = frame(prog.value, 0f, 0f, 0f, 0f); when (i) { from -> fr.fromA; to -> fr.toA; else -> 1f } }
+                                from == to || t() >= 1f -> if (i == to) 0f else 1f
+                                else -> { val fr = frame(wPx); when (i) { from -> fr.fromA; to -> fr.toA; else -> 1f } }
                             }
                         },
                     )
                 }
             }
         }
-        // The bubble, holding the chosen icon; moved in the draw phase only.
-        val wPx = constraints.maxWidth.toFloat()
+        // The bubble, holding the chosen icon; moved in the draw phase only. CSS rotate(a) scale(sx, sy) rotate(-a):
+        // the outer layer turns to the path, the middle one stretches, the inner one turns back.
         Box(
             Modifier.align(Alignment.TopStart).size(35.dp)
                 .graphicsLayer {
                     val u = density.density
-                    val fr = frame(prog.value, slot(wPx, from), slot(wPx, to), 10f * u, -17f * u)
+                    val fr = frame(wPx)
                     translationX = fr.bx - 17.5f * u
                     translationY = fr.by
-                    scaleX = fr.sc * kn; scaleY = fr.sc * kn
+                    rotationZ = fr.angle
+                }
+                .graphicsLayer {
+                    val fr = frame(wPx)
+                    scaleX = fr.sx * kn; scaleY = fr.sy * kn
+                }
+                .graphicsLayer { rotationZ = -frame(wPx).angle }
+                // A faint glow while it flies (the editor's drop-shadow of 7 × glow px, #8CC0FF at .55 × glow).
+                .drawBehind {
+                    val gl = frame(wPx).glow
+                    if (gl > 0.02f) drawIntoCanvas { c ->
+                        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            color = android.graphics.Color.argb(1, 0, 0, 0)
+                            setShadowLayer(7f * gl * density.density, 0f, 0f, android.graphics.Color.argb((0.55f * gl * 255).toInt(), 140, 192, 255))
+                        }
+                        c.nativeCanvas.drawCircle(size.width / 2f, size.height / 2f, size.minDimension / 2f, p)
+                    }
                 }
                 .shadow(6.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(CircleShape)
@@ -309,12 +317,11 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
                 .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.Transparent)), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
+            // Lifting off it still holds the old tab's icon, fading out; landing, the new one fades in.
+            val iconFrom = from != to && t() < 1f && frame(wPx).iconFrom
             Icon(
-                painterResource(Tabs[to].thin), contentDescription = null, tint = Color(0xFF06122C),
-                modifier = Modifier.size(19.dp).graphicsLayer {
-                    val fr = frame(prog.value, 0f, 0f, 0f, 0f)
-                    alpha = fr.iconA
-                },
+                painterResource(Tabs[if (iconFrom) from else to].bubble), contentDescription = null, tint = Color(0xFF06122C),
+                modifier = Modifier.size(19.dp).graphicsLayer { alpha = frame(wPx).iconA },
             )
         }
     }

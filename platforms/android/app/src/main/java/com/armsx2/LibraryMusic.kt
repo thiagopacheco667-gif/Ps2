@@ -224,7 +224,7 @@ object LibraryMusic {
      * it never counts, and neither does our own SPU2 output still closing after a game exits.
      * Apps are only given the players that are live right now, so no state check is needed.
      */
-    private fun otherMediaPlaying(am: AudioManager): Boolean =
+    internal fun otherMediaPlaying(am: AudioManager): Boolean =
         runCatching {
             am.activePlaybackConfigurations.any {
                 val attributes = it.audioAttributes
@@ -255,6 +255,9 @@ object LibraryMusic {
         // (NexusBoot.finish calls afterBoot), so the two never start on top of each other.
         if (com.armsx2.ui.nexus.NexusBoot.active.value) { fadeInAfterBoot = true; return }
         if (MainActivityRuntime.eState.value != EmuState.STOPPED) return
+        // Nexus2 (20/12): the editor's ambience ("Luz e poeira") takes the bundled track's place; a screen's own
+        // track and the user's imported one still play.
+        if (theme == null && NexusAmbient.replacesMusic(customName.value)) return
         if (player != null) { resume(); return }
         val am = audioManager(context)
         // Skip the "someone else is playing" deference when forced — a user-initiated track
@@ -320,6 +323,7 @@ object LibraryMusic {
     fun playTheme(context: Context, track: Int) {
         if (theme == track) return
         theme = track
+        NexusAmbient.theme(true)
         crossTo(context)
     }
 
@@ -327,6 +331,7 @@ object LibraryMusic {
     fun endTheme(context: Context, track: Int) {
         if (theme != track) return
         theme = null
+        NexusAmbient.theme(false)
         crossTo(context)
     }
 

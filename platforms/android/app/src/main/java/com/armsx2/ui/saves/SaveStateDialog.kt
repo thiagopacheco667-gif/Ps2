@@ -149,6 +149,7 @@ internal fun SaveStateDialog(onBack: () -> Unit) {
         val cardName = cards.getOrNull(card)
         scope.launch(Dispatchers.IO) {
             val ok = runCatching { NativeApp.saveStateToSlot(slot) }.getOrDefault(false)
+            if (ok) com.armsx2.NexusSons.salvar()
             val busy = !ok && runCatching { NativeApp.isMemcardBusy() }.getOrDefault(false)
             val hardcore = !ok && runCatching { NativeApp.isHardcoreMode() }.getOrDefault(false)
             if (ok && cardName != null) runCatching {
