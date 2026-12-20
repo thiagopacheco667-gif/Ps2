@@ -667,7 +667,14 @@ internal fun Modifier.controllerFocusable(
             // a selection nobody made.
             // Nexus2 (owner, 19/12, Configurações item 10): the approved ring, #8CC0FF 2 px, 3 px away from the
             // control (inside it when the row sits in a card, which clips). Drawn, not a border, so nothing moves.
-            Modifier.ajFocusRing(ring && (focused || selected) && com.armsx2.ui.common.PadInput.active.value, shape, inside = inCard)
+            if (LocalClassicSettingsStyle.current) {
+                // The in-game menu's ring as it was before PR #144: solid inner + translucent outer border.
+                if (ring && (focused || selected) && com.armsx2.ui.common.PadInput.active.value) {
+                    Modifier.border(3.dp, Color(0xFF3DA5FF).copy(alpha = 0.30f), shape).border(1.5.dp, Color(0xFF3DA5FF), shape)
+                } else Modifier
+            } else {
+                Modifier.ajFocusRing(ring && (focused || selected) && com.armsx2.ui.common.PadInput.active.value, shape, inside = inCard)
+            }
         )
         .focusable()
 }
@@ -676,6 +683,7 @@ internal fun Modifier.controllerFocusable(
  *  nothing. Outside a card (the in-game menu's lists) it is the same hairline, inset 16 dp each side. */
 @Composable
 fun SettingsDivider() {
+    if (LocalClassicSettingsStyle.current) { LegacySettingsDivider(); return }
     if (LocalAjInCard.current) return
     Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(Aj.Line))
 }
@@ -707,6 +715,7 @@ fun CollapsibleSection(
     initiallyExpanded: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    if (LocalClassicSettingsStyle.current) { LegacyCollapsibleSection(title, initiallyExpanded, content); return }
     var expanded by androidx.compose.runtime.saveable.rememberSaveable(title) {
         mutableStateOf(initiallyExpanded)
     }
@@ -758,6 +767,7 @@ fun CollapsibleSection(
 
 @Composable
 fun HelpText(text: String, modifier: Modifier = Modifier) {
+    if (LocalClassicSettingsStyle.current) { LegacyHelpText(text, modifier); return }
     Text(
         text = text,
         color = Aj.Muted,
@@ -780,6 +790,7 @@ fun ToggleRow(
     focusId: String = label,
     onChange: (Boolean) -> Unit,
 ) {
+    if (LocalClassicSettingsStyle.current) { LegacyToggleRow(label = label, value = value, description = description, field = field, focusId = focusId, onChange = onChange); return }
     val tint = rowTint(field)
     // Menu SFX: a distinct on/off blip on every flip. Touch, the switch, and the controller's A
     // all route through this, so one wrapper covers every input path.
@@ -867,6 +878,7 @@ fun IntSliderRow(
     field: String? = null,
     onChange: (Int) -> Unit,
 ) {
+    if (LocalClassicSettingsStyle.current) { LegacyIntSliderRow(label = label, value = value, min = min, max = max, description = description, valueFormatter = valueFormatter, onReset = onReset, field = field, onChange = onChange); return }
     val tint = rowTint(field)
     // Include the call-site composite-key hash so two sliders that happen to share a
     // label (e.g. the OSD-scale and border-scale rows both labelled "UI Size") get
@@ -1132,6 +1144,7 @@ fun SegmentedRow(
     field: String? = null,
     onChange: (Int) -> Unit,
 ) {
+    if (LocalClassicSettingsStyle.current) { LegacySegmentedRow(label = label, options = options, selectedIndex = selectedIndex, description = description, field = field, onChange = onChange); return }
     val tint = rowTint(field)
     // Menu SFX: a select blip when the chosen option changes — covers the tap and the
     // controller's confirm/left/right, which all route through onChange.
@@ -1211,6 +1224,7 @@ fun SegmentedGridRow(
     field: String? = null,
     onChange: (Int) -> Unit,
 ) {
+    if (LocalClassicSettingsStyle.current) { LegacySegmentedGridRow(label = label, options = options, selectedIndex = selectedIndex, columns = columns, description = description, field = field, onChange = onChange); return }
     val tint = rowTint(field)
     Column(
         Modifier
