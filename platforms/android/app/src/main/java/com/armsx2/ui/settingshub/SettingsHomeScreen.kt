@@ -25,7 +25,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.armsx2.ui.nexus.nexusGlassCard
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.armsx2.R
 import com.armsx2.i18n.str
@@ -33,72 +32,78 @@ import com.armsx2.navigation.AppRoute
 import com.armsx2.navigation.SettingsCategory
 import com.armsx2.navigation.UiNavigator
 import com.armsx2.ui.common.rememberInitialFocusRequester
-import com.armsx2.ui.nexus.NexusDivider
+import com.armsx2.ui.nexus.Aj
+import com.armsx2.ui.nexus.AjCard
+import com.armsx2.ui.nexus.AjIconButton
+import com.armsx2.ui.nexus.AjLabel
+import com.armsx2.ui.nexus.AjPill
+import com.armsx2.ui.nexus.AjRow
+import com.armsx2.ui.nexus.AjText
 import com.armsx2.ui.nexus.NexusIconButton
-import com.armsx2.ui.nexus.NexusRow
-import com.armsx2.ui.nexus.NexusSectionHeader
 
 /**
- * Nexus2 "Ajustes": one line per category, each opening its own page. The pages are the existing
- * settings tabs, grouped ([SettingsGroup]); System and Performance & diagnostics also reach the
- * file managers and the live diagnostics. The current profile sits at the bottom.
+ * Nexus2 "Ajustes", as the approved editor draws it (owner, 19/12; app 20/12): the graphics profile first, then the game's
+ * sections (Gráficos, Emulação, Áudio, Controles) and the device's (Sistema e arquivos, Desempenho, Sobre), each a row in
+ * a glass card with a drawn icon and up to two lines of description. Desempenho gathers what was split in two
+ * (on-screen numbers, live diagnostics and the device test); Sistema e arquivos holds the App and Network pages and the
+ * file managers.
  */
 @Composable
 fun SettingsHomeScreen(viewModel: SettingsViewModel = viewModel()) {
-    val colors = MaterialTheme.colorScheme
-    // Global values, for the "current profile" line.
+    // Global values, for the profile's pill.
     LaunchedEffect(Unit) { viewModel.load(SettingsCategory.Graphics, null) }
     val firstFocus = rememberInitialFocusRequester()
+    Box(Modifier.fillMaxSize().background(Aj.Background).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
+        SettingsHomeContent(
+            profile = str(com.armsx2.ui.settings.currentProfileKey(viewModel.settings.value)),
+            firstFocus = Modifier.focusRequester(firstFocus),
+        )
+    }
+}
+
+/** The list itself, without the status bar (the editor × app test draws it under the editor's 34 px bar). */
+@Composable
+internal fun SettingsHomeContent(profile: String, firstFocus: Modifier = Modifier) {
     fun openGroup(g: SettingsGroup) =
         UiNavigator.openFrom(AppRoute.Settings(category = g.categories.first { it != SettingsCategory.Info }, group = g.name))
-
-    Box(Modifier.fillMaxSize().background(com.armsx2.ui.nexus.Ps2NightBrush).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.fillMaxSize().widthIn(max = 840.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+    AjText {
+        Column(Modifier.fillMaxSize().widthIn(max = 840.dp).verticalScroll(rememberScrollState()).padding(bottom = 110.dp)) {
+            Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 18.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    Text("NEXUS2", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp, color = colors.primary)
-                    Text(str("nexus.nav.settings"), fontSize = 28.sp, fontWeight = FontWeight.Light, letterSpacing = 1.sp, color = colors.onBackground)
+                    Text("NEXUS 2", fontFamily = com.armsx2.ui.theme.NexusSaira, fontSize = 12.sp, fontWeight = FontWeight.Medium,
+                        letterSpacing = 1.92.sp, color = Aj.Blue, lineHeight = 16.sp)
+                    Text(str("nexus.nav.settings"), fontSize = 30.sp, fontWeight = FontWeight.Light, lineHeight = 34.5.sp, letterSpacing = 0.3.sp, color = Aj.Text)
                 }
-                NexusIconButton(R.drawable.ic_nx_search, str("action.search")) {
+                AjIconButton(R.drawable.ic_aj_search, str("nexus.settings.searchAll")) {
                     // Settings search lives on the settings page; open it there.
                     UiNavigator.openFrom(AppRoute.Settings(SettingsCategory.Graphics))
                     SettingsSearchLauncher.pending = true
                 }
             }
-            Spacer(Modifier.size(14.dp))
-            // Redesign: the categories in one frosted-glass card, like the in-game menu.
-            Column(Modifier.padding(horizontal = 12.dp).nexusGlassCard().padding(vertical = 4.dp)) {
-            NexusRow(str("nexus.settings.group.graphics"), Modifier.focusRequester(firstFocus), description = str("nexus.settings.graphics.desc"),
-                icon = R.drawable.ic_nx_texture, chevron = true, onClick = { openGroup(SettingsGroup.Graphics) })
-            NexusDivider(inset = 74.dp)
-            NexusRow(str("nexus.settings.group.emulation"), description = str("nexus.settings.emulation.desc"),
-                icon = R.drawable.ic_nx_pulse, chevron = true, onClick = { openGroup(SettingsGroup.Emulation) })
-            NexusDivider(inset = 74.dp)
-            NexusRow(str("nexus.settings.group.audio"), description = str("nexus.settings.audio.desc"),
-                icon = R.drawable.ic_nx_audio, chevron = true, onClick = { openGroup(SettingsGroup.Audio) })
-            NexusDivider(inset = 74.dp)
-            NexusRow(str("nexus.settings.group.controls"), description = str("nexus.settings.controls.desc"),
-                icon = R.drawable.ic_nx_pad, chevron = true, onClick = { openGroup(SettingsGroup.Controls) })
-            NexusDivider(inset = 74.dp)
-            NexusRow(str("nexus.settings.group.system"), description = str("nexus.settings.system.desc"),
-                icon = R.drawable.ic_nx_folder, chevron = true, onClick = { UiNavigator.openFrom(AppRoute.Tools) })
-            NexusDivider(inset = 74.dp)
-            NexusRow(str("nexus.settings.group.diagnostics"), description = str("nexus.settings.diagnostics.desc"),
-                icon = R.drawable.ic_nx_gauge, chevron = true, onClick = { UiNavigator.openFrom(AppRoute.Diagnostics) })
-            NexusDivider(inset = 74.dp)
-            NexusRow("Nexus Performance", description = str("bench.entry.desc"),
-                icon = R.drawable.ic_nx_rocket, chevron = true, onClick = { UiNavigator.openFrom(AppRoute.NexusPerformance) })
-
-            NexusDivider(inset = 74.dp)
-            NexusRow(str("nexus.about.title"), description = str("nexus.about.row.desc"),
-                icon = R.drawable.ic_nx_pulse, chevron = true, onClick = { UiNavigator.openFrom(AppRoute.About) })
+            Spacer(Modifier.size(18.dp))
+            AjCard(Modifier.padding(horizontal = 12.dp)) {
+                AjRow(str("nexus.settings.profile"), firstFocus, description = str("nexus.settings.profile.rowDesc"), icon = R.drawable.ic_aj_prof,
+                    chevron = true, onClick = { UiNavigator.openFrom(AppRoute.Profile) }) { AjPill(profile) }
             }
-
-            NexusSectionHeader(str("nexus.settings.profile"))
-            val profile = str(com.armsx2.ui.settings.currentProfileKey(viewModel.settings.value))
-            Column(Modifier.padding(horizontal = 12.dp).nexusGlassCard().padding(vertical = 4.dp)) {
-                NexusRow(str("nexus.settings.profile.current"), description = profile, icon = R.drawable.ic_nx_rocket, chevron = true,
-                    onClick = { UiNavigator.openFrom(AppRoute.Profile) })
+            AjLabel(str("nexus.settings.section.game"))
+            AjCard(Modifier.padding(horizontal = 12.dp)) {
+                AjRow(str("nexus.settings.group.graphics"), description = str("nexus.settings.graphics.desc"), icon = R.drawable.ic_aj_gfx,
+                    chevron = true, onClick = { openGroup(SettingsGroup.Graphics) })
+                AjRow(str("nexus.settings.group.emulation"), description = str("nexus.settings.emulation.desc"), icon = R.drawable.ic_aj_emu,
+                    chevron = true, onClick = { openGroup(SettingsGroup.Emulation) })
+                AjRow(str("nexus.settings.group.audio"), description = str("nexus.settings.audio.desc"), icon = R.drawable.ic_aj_audio,
+                    chevron = true, onClick = { openGroup(SettingsGroup.Audio) })
+                AjRow(str("nexus.settings.group.controls"), description = str("nexus.settings.controls.desc"), icon = R.drawable.ic_aj_pad,
+                    chevron = true, onClick = { openGroup(SettingsGroup.Controls) })
+            }
+            AjLabel(str("nexus.settings.section.device"))
+            AjCard(Modifier.padding(horizontal = 12.dp)) {
+                AjRow(str("nexus.settings.group.systemFiles"), description = str("nexus.settings.systemFiles.desc"), icon = R.drawable.ic_aj_sys,
+                    chevron = true, onClick = { openGroup(SettingsGroup.System) })
+                AjRow(str("nexus.settings.group.performance"), description = str("nexus.settings.performance.desc"), icon = R.drawable.ic_aj_perf,
+                    chevron = true, onClick = { openGroup(SettingsGroup.Diagnostics) })
+                AjRow(str("nexus.about.title"), description = str("nexus.about.row.desc"), icon = R.drawable.ic_aj_about,
+                    chevron = true, onClick = { UiNavigator.openFrom(AppRoute.About) })
             }
         }
     }

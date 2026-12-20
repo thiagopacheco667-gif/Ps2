@@ -1,5 +1,18 @@
 package com.armsx2.ui.settings
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
+import com.armsx2.ui.nexus.ajFocusRing
+import com.armsx2.ui.nexus.ajRowLine
+import com.armsx2.ui.nexus.ajSwitchSemantics
+import com.armsx2.ui.nexus.Aj
+import com.armsx2.ui.nexus.AjCard
+import com.armsx2.ui.nexus.AjLabel
+import com.armsx2.ui.nexus.AjSwitch
+import com.armsx2.ui.nexus.LocalAjInCard
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
@@ -98,7 +111,6 @@ import androidx.core.content.edit
  * `field` (an app preference, a preset, a picker over several fields) is never tinted.
  */
 
-private val focusBlue = Color(0xFF3DA5FF)
 
 val LocalSettingsScrollState = staticCompositionLocalOf<ScrollState?> { null }
 
@@ -583,6 +595,7 @@ internal fun Modifier.controllerFocusable(
     // call site has to remember to pass. That is what lets an unmodified ToggleRow or slider be
     // dropped inside a modal and layer correctly with no plumbing at all.
     val navLayer = LocalNavLayer.current
+    val inCard = com.armsx2.ui.nexus.LocalAjInCard.current
     var focused by remember { mutableStateOf(false) }
     val bringIntoView = remember { BringIntoViewRequester() }
     if (controllerId != null) {
@@ -651,52 +664,42 @@ internal fun Modifier.controllerFocusable(
             // Only while the pad drives the UI: Compose focus lands on controls by itself (the
             // first focusable one when the game surface lets go), and under touch a ring there is
             // a selection nobody made.
-            if (ring && (focused || selected) && com.armsx2.ui.common.PadInput.active.value) {
-                // Driver-safe selection ring: solid inner + translucent outer border. We
-                // deliberately avoid Modifier.shadow with a custom ambient/spot color here —
-                // Adreno / Mali / Turnip drivers frequently ignore the tint and render the
-                // elevation shadow as an ugly opaque BLACK box behind the row (visible only
-                // under controller nav, which is what sets `selected`; touch never does).
-                // Borders render identically on every driver.
-                Modifier
-                    .border(3.dp, focusBlue.copy(alpha = 0.30f), shape)
-                    .border(1.5.dp, focusBlue, shape)
-            } else {
-                Modifier
-            }
+            // Nexus2 (owner, 19/12, Configurações item 10): the approved ring, #8CC0FF 2 px, 3 px away from the
+            // control (inside it when the row sits in a card, which clips). Drawn, not a border, so nothing moves.
+            Modifier.ajFocusRing(ring && (focused || selected) && com.armsx2.ui.common.PadInput.active.value, shape, inside = inCard)
         )
         .focusable()
 }
 
-/** Thin horizontal divider with left-anchored fade. Mirrors InGameOverlay's
- *  MenuDivider so settings rows tie visually into the existing overlay. */
+/** Nexus2 (the approved editor's Configurações, 20/12): rows in a card draw their own hairline, so a divider there draws
+ *  nothing. Outside a card (the in-game menu's lists) it is the same hairline, inset 16 dp each side. */
 @Composable
 fun SettingsDivider() {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(
-                Brush.horizontalGradient(
-                    listOf(MaterialTheme.colorScheme.outline.copy(alpha = 0.55f), Color.Transparent)
-                )
-            ),
-    )
+    if (LocalAjInCard.current) return
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(Aj.Line))
 }
 
-/** Collapsible settings section: a tappable header (▸ collapsed / ▾ expanded) that
- *  shows or hides its content. Controller-focusable so a gamepad can open it. Shared
- *  by the Fixes / Pad / Performance / Renderer tabs to de-bloat long settings lists.
- *  [initiallyExpanded] lets a tab open its most-used section by default.
- *
- *  This is the de-bloating that the settings screens were built around, and it had stopped
- *  happening: the header rendered as plain text and `content()` was called unconditionally, with
- *  `initiallyExpanded` marked UNUSED_PARAMETER. Every tab was therefore one flat list of every
- *  option it owns — the reason the settings became unusable in landscape. Restoring it shortens
- *  Pad / Renderer / Performance / Advanced all at once.
- *
- *  State is [rememberSaveable] so a rotation does not re-collapse what the user just opened —
- *  landscape being exactly where the long lists hurt most. */
+/** "Mais opções": the closed sections of a tab under one label and in one card, each a row that opens in place
+ *  (the editor's last card of Gráficos). */
+internal val LocalAjMoreGroup = androidx.compose.runtime.staticCompositionLocalOf { false }
+
+@Composable
+fun AjMoreGroup(title: String, content: @Composable () -> Unit) {
+    AjLabel(title, start = 10.dp)
+    AjCard {
+        androidx.compose.runtime.CompositionLocalProvider(LocalAjMoreGroup provides true) { content() }
+    }
+}
+
+/**
+ * A settings section, as the approved editor draws it (owner 19/12, app 20/12):
+ *  - one the tab opens by default ([initiallyExpanded]) is a label with its rows in a glass card ("Exibição e
+ *    resolução"); it no longer folds, like the editor's;
+ *  - one closed by default is a row with a chevron that opens its rows in place, in its own card, or inside the
+ *    "Mais opções" card of [AjMoreGroup].
+ * Closed content is not composed, so its rows also leave the pad's registry. A settings-search jump opens the section
+ * before it selects a row (rememberSaveable keeps a rotation from closing it again).
+ */
 @Composable
 fun CollapsibleSection(
     title: String,
@@ -707,10 +710,14 @@ fun CollapsibleSection(
         mutableStateOf(initiallyExpanded)
     }
     if (!expanded && title in LocalSettingsSearchOpenSections.current) {
-        // A settings-search jump targets a row (or this header) behind a collapsed section. Open
-        // it before the jump selects its destination — the chain names every section to open, so
-        // this needs no look at the rows this section would show.
         SideEffect { expanded = true }
+    }
+    val inMore = LocalAjMoreGroup.current
+    if (initiallyExpanded && !inMore) {
+        // Registered so a search for the section's name still lands on it.
+        AjLabel(title, Modifier.controllerFocusable("section.$title", ring = false), start = 10.dp)
+        AjCard { content() }
+        return
     }
     val toggle = {
         expanded = !expanded
@@ -718,54 +725,50 @@ fun CollapsibleSection(
             if (expanded) com.armsx2.MenuSfx.Event.TOGGLE_ON else com.armsx2.MenuSfx.Event.TOGGLE_OFF
         )
     }
-    Spacer(Modifier.height(10.dp))
-    // Nexus2 redesign: a glass header with a chevron that turns as the section opens.
-    val headShape = RoundedCornerShape(16.dp)
     val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 90f else 0f, androidx.compose.animation.core.tween(200), label = "section-chevron")
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(headShape)
-            .background(Color.White.copy(alpha = 0.035f))
-            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), headShape)
-            .controllerFocusable("section.$title", headShape, onConfirm = toggle)
-            .clickable(onClick = toggle)
-            .padding(horizontal = 16.dp, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            title,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f),
-        )
-        androidx.compose.material3.Icon(
-            androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_chevron),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = turn },
-        )
+    val state = if (expanded) str("nexus.a11y.open") else str("nexus.a11y.closed")
+    val body: @Composable () -> Unit = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (LocalAjInCard.current) Modifier.ajRowLine() else Modifier)
+                .controllerFocusable("section.$title", RoundedCornerShape(14.dp), onConfirm = toggle)
+                .semantics { stateDescription = state }
+                .clickable(onClick = toggle)
+                .defaultMinSize(minHeight = 64.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, color = Aj.Text, fontFamily = Aj.Font, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_aj_chev),
+                contentDescription = null,
+                tint = Aj.Muted,
+                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = turn },
+            )
+        }
+        if (expanded) content()
     }
-    // Collapsed content is not composed at all, so its rows also drop out of the controller-focus
-    // registry — a pad cannot land on a setting the user cannot see. A search jump opens the
-    // section (above) before it selects anything, so the destination is always a visible row.
-    if (expanded) content()
+    if (inMore) body() else {
+        Spacer(Modifier.height(10.dp))
+        AjCard { body() }
+    }
 }
 
 @Composable
 fun HelpText(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        modifier = modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+        color = Aj.Muted,
+        fontFamily = Aj.Font,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 10.dp),
     )
 }
 
-/** Toggle row — label on left, status text on right. Tapping anywhere
- *  on the row flips the value via [onChange]. */
+/** Toggle row (`.dS-row` with `.dS-sw`): the title, up to two lines of description, and the editor's switch at the end.
+ *  Tapping anywhere flips it via [onChange]; TalkBack reads it as a switch with its state (owner 19/12, item 7). */
 @Composable
 fun ToggleRow(
     label: String,
@@ -783,49 +786,60 @@ fun ToggleRow(
         com.armsx2.MenuSfx.play(if (it) com.armsx2.MenuSfx.Event.TOGGLE_ON else com.armsx2.MenuSfx.Event.TOGGLE_OFF)
         onChange(it)
     }
-    Surface(
-        onClick = { emit(!value) },
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp)
+            .ajRowBase(tint)
             .controllerFocusable(
                 controllerId = "toggle:$focusId",
+                shape = RoundedCornerShape(14.dp),
                 // Only A flips it, so Left/Right can move focus past the switch without toggling it.
                 onConfirm = { emit(!value) },
-            ),
-        shape = RoundedCornerShape(16.dp),
-        color = tint.container,
-        border = androidx.compose.foundation.BorderStroke(1.dp, tint.border),
+            )
+            .ajSwitchSemantics(label, value, str("nexus.a11y.on"), str("nexus.a11y.off"))
+            .clickable { emit(!value) }
+            .defaultMinSize(minHeight = 64.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = if (description == null) 64.dp else 78.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).overrideMarker(tint, 21.sp))
-                    RevertToGlobalButton(field)
-                    if (description != null) InfoHint(label, description)
-                }
-                if (description != null) {
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        description,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 14.sp,
-                        lineHeight = 19.sp,
-                        maxLines = 1, // Nexus2: one line; the full text is in the ⓘ next to the title
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Spacer(Modifier.width(12.dp))
-            com.armsx2.ui.nexus.NexusPillSwitch(value)
+        Column(modifier = Modifier.weight(1f)) {
+            RowTitle(label, field, tint)
+            if (description != null) RowDescription(description)
         }
+        Spacer(Modifier.width(12.dp))
+        AjSwitch(value)
     }
+}
+
+/** What every settings row shares: the hairline on its top edge inside a card, and the tint of a value this game
+ *  changes (the marks still mean what they did). */
+@Composable
+private fun Modifier.ajRowBase(tint: RowTint): Modifier =
+    this.then(if (LocalAjInCard.current) Modifier.ajRowLine() else Modifier)
+        .then(if (tint.mark != OverrideMark.None) Modifier.background(tint.container) else Modifier)
+
+@Composable
+private fun RowTitle(label: String, field: String?, tint: RowTint, trailing: @Composable () -> Unit = {}) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Aj.Text, fontFamily = Aj.Font, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f).overrideMarker(tint, 20.sp))
+        RevertToGlobalButton(field)
+        trailing()
+    }
+}
+
+@Composable
+private fun RowDescription(text: String) {
+    Text(
+        text,
+        color = Aj.Muted,
+        fontFamily = Aj.Font,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        maxLines = 2, // Nexus2 (owner 19/12, item 6): two lines, no ⓘ beside the title
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 2.dp),
+    )
 }
 
 /** Integer slider row — label + current value on top line, custom slim
@@ -863,79 +877,45 @@ fun IntSliderRow(
     // DiscreteSlider drag / reset chip and the controller's left/right/confirm route through here.
     val onChangeSfx: (Int) -> Unit = { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SLIDER); onChange(it) }
     val onResetSfx: (() -> Unit)? = onReset?.let { r -> { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.RESET); r() } }
-    Surface(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp)
+            .ajRowBase(tint)
             .controllerFocusable(
                 controllerId = sliderId,
+                shape = RoundedCornerShape(14.dp),
                 onConfirm = onResetSfx,
                 onLeft = { onChangeSfx((value - 1).coerceAtLeast(min)) },
                 onRight = { onChangeSfx((value + 1).coerceAtMost(max)) },
-            ),
-        shape = RoundedCornerShape(16.dp),
-        color = tint.container,
-        border = androidx.compose.foundation.BorderStroke(1.dp, tint.border),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = if (description == null) 76.dp else 94.dp)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).overrideMarker(tint, 21.sp))
-                        RevertToGlobalButton(field)
-                        if (description != null) InfoHint(label, description)
-                    }
-                    if (description != null) {
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            description,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 14.sp,
-                            lineHeight = 19.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Text(
-                    valueFormatter(value),
-                    color = MaterialTheme.colorScheme.primary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                if (onReset != null) {
-                    Spacer(Modifier.width(10.dp))
-                    // Its own Surface rather than a registry row: the controller reaches
-                    // this through the slider's confirm, so a second focus stop per
-                    // modified parameter would only pad the D-pad walk.
-                    Surface(
-                        onClick = onResetSfx ?: onReset,
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                    ) {
-                        Text(
-                            str("action.reset"),
-                            color = MaterialTheme.colorScheme.primary,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            DiscreteSlider(
-                value = value,
-                min = min,
-                max = max,
-                onChange = onChangeSfx,
             )
+            .defaultMinSize(minHeight = 64.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        RowTitle(label, field, tint) {
+            Text(valueFormatter(value), color = Aj.Soft, fontFamily = Aj.Font, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            if (onReset != null) {
+                Spacer(Modifier.width(10.dp))
+                // Its own control rather than a registry row: the controller reaches this through the slider's
+                // confirm, so a second focus stop per modified parameter would only pad the D-pad walk.
+                Text(
+                    str("action.reset"),
+                    color = Aj.Blue,
+                    fontFamily = Aj.Font,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Aj.Blue.copy(alpha = 0.14f))
+                        .clickable(onClick = onResetSfx ?: onReset).padding(horizontal = 10.dp, vertical = 5.dp),
+                )
+            }
         }
+        if (description != null) RowDescription(description)
+        Spacer(Modifier.height(6.dp))
+        DiscreteSlider(
+            value = value,
+            min = min,
+            max = max,
+            onChange = onChangeSfx,
+        )
     }
 }
 
@@ -959,8 +939,9 @@ private fun DiscreteSlider(
     // another reverted the first (the EE Cycle Rate/Skip bug). Route every gesture
     // through the always-current lambda instead.
     val latestOnChange by rememberUpdatedState(onChange)
-    val activeColor = MaterialTheme.colorScheme.primary
-    val inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    // Nexus2 (owner 19/12): controls in the interface blue, the game's colour only on its identity.
+    val activeColor = Aj.Blue
+    val inactiveTrackColor = Color.White.copy(alpha = 0.12f)
     val inactiveTickColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
     val thumbHighlight = MaterialTheme.colorScheme.onPrimary
 
@@ -1139,10 +1120,8 @@ private fun DiscreteSlider(
     }
 }
 
-/** Segmented chooser row — label on left, horizontal chip strip on right.
- *  Each option is a tappable chip; selected chip highlights in PS2 blue.
- *  Suitable for short option lists (3–6) — for longer lists prefer a
- *  dropdown widget (TODO when needed). */
+/** Segmented chooser row (the editor's "Resolução interna": title, description, then the options in an inner
+ *  segmented track, `.dS-segi`). Few short options share the width; more or longer ones scroll sideways. */
 @Composable
 fun SegmentedRow(
     label: String,
@@ -1153,18 +1132,16 @@ fun SegmentedRow(
     onChange: (Int) -> Unit,
 ) {
     val tint = rowTint(field)
-    // Menu SFX: a select blip when the chosen option changes — covers the chip tap and the
+    // Menu SFX: a select blip when the chosen option changes — covers the tap and the
     // controller's confirm/left/right, which all route through onChange.
     val emit: (Int) -> Unit = { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onChange(it) }
-    Box(
+    Column(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(tint.container)
-            .border(1.dp, tint.border, RoundedCornerShape(16.dp))
+            .ajRowBase(tint)
             .controllerFocusable(
                 controllerId = "segmented:$label",
+                shape = RoundedCornerShape(14.dp),
                 onConfirm = {
                     if (options.isNotEmpty())
                         emit((selectedIndex + 1).floorMod(options.size))
@@ -1178,69 +1155,51 @@ fun SegmentedRow(
                         emit((selectedIndex + 1).coerceAtMost(options.lastIndex))
                 },
             )
-            .padding(vertical = 14.dp),
-        contentAlignment = Alignment.CenterStart,
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).overrideMarker(tint, 21.sp))
-                RevertToGlobalButton(field)
-                if (description != null) InfoHint(label, description)
-            }
-            if (description != null) {
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    description,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                    maxLines = 1, // Nexus2: one line; the full text is in the ⓘ next to the title
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                options.forEachIndexed { idx, option ->
-                    val on = idx == selectedIndex
-                    // Nexus2 redesign: capsules — the active one in the screen's accent glass.
-                    val pill = RoundedCornerShape(50)
-                    Box(
-                        Modifier
-                            .defaultMinSize(minHeight = 38.dp)
-                            .clip(pill)
-                            .background(if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent)
-                            .border(
-                                1.dp,
-                                if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.12f),
-                                pill,
-                            )
-                            .clickable { emit(idx) }
-                            .padding(horizontal = 15.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            option,
-                            color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 14.sp,
-                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                        )
-                    }
-                }
-            }
-        }
+        RowTitle(label, field, tint)
+        if (description != null) RowDescription(description)
+        Spacer(Modifier.height(10.dp))
+        AjOptionTrack(options, selectedIndex, emit)
     }
 }
 
-/** Multi-row variant for longer option lists. Keeps deinterlacing / hardware
- *  download choices readable inside the compact in-game overlay instead of
- *  letting a long chip strip run off-screen. */
+/** The inner segmented track: rgba(10,20,48,.6), radius 12, 3 px inside; parts 40 px tall, radius 12; the chosen one light
+ *  glass with a blue edge. */
+@Composable
+internal fun AjOptionTrack(options: List<String>, selectedIndex: Int, onPick: (Int) -> Unit) {
+    val share = options.size <= 5 && options.sumOf { it.length } <= 30
+    val track = RoundedCornerShape(12.dp)
+    val part = RoundedCornerShape(12.dp)
+    @Composable
+    fun Part(idx: Int, option: String, m: Modifier) {
+        val on = idx == selectedIndex
+        Box(
+            m.defaultMinSize(minHeight = 40.dp)
+                .clip(part)
+                .background(if (on) Aj.SegOn else Color.Transparent)
+                .then(if (on) Modifier.border(1.dp, Aj.SegOnEdge, part) else Modifier)
+                .semantics { selected = on; role = Role.RadioButton }
+                .clickable { onPick(idx) }
+                .padding(horizontal = if (share) 4.dp else 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(option, color = if (on) Aj.Text else Aj.Muted, fontFamily = Aj.Font, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().clip(track).background(Aj.SegTrack)
+            .then(if (share) Modifier else Modifier.horizontalScroll(rememberScrollState()))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEachIndexed { idx, option -> Part(idx, option, if (share) Modifier.weight(1f) else Modifier) }
+    }
+}
+
+/** Multi-row variant for longer option lists, as the editor's "Perfil rápido" grid (`.dS-grid`): three columns of
+ *  44 px buttons, radius 12, the chosen one filled #8CC0FF with dark text. */
 @Composable
 fun SegmentedGridRow(
     label: String,
@@ -1252,15 +1211,13 @@ fun SegmentedGridRow(
     onChange: (Int) -> Unit,
 ) {
     val tint = rowTint(field)
-    Box(
+    Column(
         Modifier
             .fillMaxWidth()
-            .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(tint.container)
-            .border(1.dp, tint.border, RoundedCornerShape(16.dp))
+            .ajRowBase(tint)
             .controllerFocusable(
                 controllerId = "segmented-grid:$label",
+                shape = RoundedCornerShape(14.dp),
                 onConfirm = {
                     if (options.isNotEmpty())
                         onChange((selectedIndex + 1).floorMod(options.size))
@@ -1274,64 +1231,51 @@ fun SegmentedGridRow(
                         onChange((selectedIndex + 1).coerceAtMost(options.lastIndex))
                 },
             )
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        contentAlignment = Alignment.CenterStart,
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).overrideMarker(tint, 21.sp))
-                RevertToGlobalButton(field)
-                if (description != null) InfoHint(label, description)
-            }
-            if (description != null) {
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    description,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 14.sp,
-                    lineHeight = 19.sp,
-                    maxLines = 1, // Nexus2: one line; the full text is in the ⓘ next to the title
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Spacer(Modifier.height(10.dp))
-            val visibleColumns = columns.coerceIn(1, 3)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                options.chunked(visibleColumns).forEachIndexed { rowIndex, rowOptions ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        rowOptions.forEachIndexed { colIndex, option ->
-                            val idx = rowIndex * visibleColumns + colIndex
-                            val on = idx == selectedIndex
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 50.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
-                                    .border(
-                                        1.dp,
-                                        if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
-                                        RoundedCornerShape(6.dp),
-                                    )
-                                    .clickable { onChange(idx) }
-                                    .padding(horizontal = 7.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    option,
-                                    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontSize = 14.sp,
-                                    lineHeight = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
-                        }
-                        repeat(visibleColumns - rowOptions.size) {
-                            Spacer(Modifier.weight(1f))
-                        }
+        if (label.isNotEmpty()) RowTitle(label, field, tint)
+        if (description != null) RowDescription(description)
+        if (label.isNotEmpty() || description != null) Spacer(Modifier.height(10.dp))
+        AjChoiceGrid(options, selectedIndex, columns, onChange)
+    }
+}
+
+/** The editor's choice grid: [columns] equal buttons per line, 6 px apart. */
+@Composable
+internal fun AjChoiceGrid(options: List<String>, selectedIndex: Int, columns: Int = 3, onPick: (Int) -> Unit) {
+    val visibleColumns = columns.coerceIn(1, 3)
+    val shape = RoundedCornerShape(12.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        options.chunked(visibleColumns).forEachIndexed { rowIndex, rowOptions ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                rowOptions.forEachIndexed { colIndex, option ->
+                    val idx = rowIndex * visibleColumns + colIndex
+                    val on = idx == selectedIndex
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 44.dp)
+                            .clip(shape)
+                            .background(if (on) Aj.Blue else Aj.GridOff)
+                            .semantics { selected = on; role = Role.RadioButton }
+                            .clickable { onPick(idx) }
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            option,
+                            color = if (on) Aj.Ink else Aj.Soft,
+                            fontFamily = Aj.Font,
+                            fontSize = 14.sp,
+                            lineHeight = 17.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
+                        )
                     }
+                }
+                repeat(visibleColumns - rowOptions.size) {
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
