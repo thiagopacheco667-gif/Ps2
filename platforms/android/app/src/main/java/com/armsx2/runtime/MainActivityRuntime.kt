@@ -3170,11 +3170,15 @@ open class MainActivityRuntime : ComponentActivity() {
                         // the poll now covers the splash video and the pause-menu track letting go.
                         repeat(24) {
                             com.armsx2.LibraryMusic.start(this@MainActivityRuntime)
-                            if (com.armsx2.LibraryMusic.isPlaying()) return@LaunchedEffect
+                            // Nexus2: or the editor's ambience, which takes the bundled track's place (20/12).
+                            com.armsx2.NexusAmbient.start(this@MainActivityRuntime)
+                            if (com.armsx2.LibraryMusic.isPlaying() || com.armsx2.NexusAmbient.isPlaying()) return@LaunchedEffect
                             kotlinx.coroutines.delay(500)
                         }
                     } else {
                         com.armsx2.LibraryMusic.stop(this@MainActivityRuntime)
+                        // The ambience goes quiet when a game opens (owner, 18/12) and comes back on leaving it.
+                        com.armsx2.NexusAmbient.stop(this@MainActivityRuntime)
                     }
                 }
                 // In-game pause music: the mirror image of the above — it plays only while a
@@ -4510,6 +4514,8 @@ open class MainActivityRuntime : ComponentActivity() {
                     Thread.sleep(100)
                     if (!cardBusy()) ok = attempt()
                 }
+                // Salvar estado / Carregar estado (approved 18/12), once it has worked.
+                if (ok) { if (saving) com.armsx2.NexusSons.salvar() else com.armsx2.NexusSons.carregar() }
                 if (!ok) {
                     val key = when {
                         !cardBusy() -> if (saving) "savestate.error.save" else "savestate.error.load"
@@ -6322,6 +6328,7 @@ open class MainActivityRuntime : ComponentActivity() {
         // like the emulator ignoring the home button. Paused, not stopped, so returning
         // to the library picks it back up.
         com.armsx2.LibraryMusic.pause()
+        com.armsx2.NexusAmbient.pause()
         // Pause-menu track was already paused by setForeground(false) at the top of onPause.
         super.onPause()
     }
@@ -6375,6 +6382,7 @@ open class MainActivityRuntime : ComponentActivity() {
         // still just un-pauses a merely-paused one — while its own guards keep it a no-op
         // when the setting is off, a VM is running, or that other app is still playing.
         com.armsx2.LibraryMusic.start(this)
+        com.armsx2.NexusAmbient.start(this)
         // Back in the foreground: clear the background guard first, THEN restart the pause track if a
         // menu is still up. The LaunchedEffect won't do it — the overlay states didn't change while
         // we were away, so it never re-runs — and start() no-ops until foreground is true again.

@@ -962,6 +962,13 @@ fun AppTab() {
                 valueFormatter = { "$it%" },
                 onChange = { com.armsx2.MenuSfx.setVolume(it) },
             )
+            // Nexus2 (20/12): the editor's ambience, "Luz e poeira" (owner's rule: a switch for it in Ajustes).
+            ToggleRow(
+                label = str("nexus.audio.ambient"),
+                value = com.armsx2.NexusAmbient.enabled.value,
+                description = str("nexus.audio.ambient.desc"),
+                onChange = { com.armsx2.NexusAmbient.set(appContext, it) },
+            )
             // Nexus2: the startup sound on its own switch, and a way to hear the set before choosing.
             ToggleRow(
                 label = str("nexus.audio.boot"),

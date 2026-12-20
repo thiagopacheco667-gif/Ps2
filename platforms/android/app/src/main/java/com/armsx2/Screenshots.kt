@@ -28,6 +28,7 @@ object Screenshots {
         val name = "ARMSX2_${System.currentTimeMillis()}.png"
         val target = File(dir, name)
         runCatching { NativeApp.saveScreenshot(target.absolutePath) }.onFailure { return }
+        NexusSons.captura()
 
         // The core renders and compresses off the GS thread, so the file appears a moment later.
         // Poll rather than guessing a delay; give up quietly if it never completes (the core

@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,6 +99,12 @@ internal fun GraphiteKey(
 ) {
     val src = remember { MutableInteractionSource() }
     val down by src.collectIsPressedAsState()
+    // Jogar e Continuar (approved sound, 18/12): pressed, and 110 ms after it lets go, as the editor's pointerdown/up.
+    var wasDown by remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(down) {
+        if (down) { wasDown = true; com.armsx2.NexusSons.botaoDown() }
+        else if (wasDown) { wasDown = false; com.armsx2.NexusSons.botaoUp() }
+    }
     if (lightPress) { LightPressKey(label, showPlay, onClick, modifier, k, focus, fontFamily, src, down); return }
     val press by animateFloatAsState(if (down) 1f else 0f, tween(80), label = "graphite-key")
     val r = 12.dp * k
@@ -127,7 +134,6 @@ internal fun GraphiteKey(
                 drawRect(Color.Black.copy(alpha = 0.35f), Offset(0f, size.height - 2f * d), Size(size.width, 2f * d))
             }
             .clickable(interactionSource = src, indication = null) {
-                com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                 onClick()
             }
             .padding(horizontal = 18.dp * k),
@@ -189,7 +195,6 @@ private fun LightPressKey(
                 }
             }
             .clickable(interactionSource = src, indication = null) {
-                com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT)
                 onClick()
             }
             .padding(horizontal = 18.dp * k),
@@ -234,13 +239,15 @@ internal fun RoundGraphiteKey(
     selected: Boolean = false,
     touch: Dp = 48.dp,
     touchWidth: Dp = touch,
+    /** Nexus2 (20/12): an approved editor sound in place of the generic click (the years, the sort key). */
+    sound: (() -> Unit)? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val sel by animateFloatAsState(if (selected) 1f else 0f, tween(250), label = "round-key")
     val shape = RoundedCornerShape(size / 2)
     Box(
         modifier.height(maxOf(touch, size)).width(if (width == size) maxOf(touchWidth, size) else width + 12.dp)
-            .clickable(onClickLabel = label) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onClick() },
+            .clickable(onClickLabel = label) { if (sound != null) sound() else com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onClick() },
         contentAlignment = Alignment.Center,
     ) {
         Row(

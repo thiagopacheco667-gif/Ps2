@@ -590,6 +590,8 @@ private val BASE_EN: Map<String, String> = mapOf(
     "nexus.audio.boot" to "Startup chime",
     "nexus.audio.boot.desc" to "A short sound when Nexus2 opens, used when the intro video is off.",
     "nexus.audio.preview" to "Hear the sounds",
+    "nexus.audio.ambient" to "Ambient sound",
+    "nexus.audio.ambient.desc" to "Luz e poeira: a soft chord that breathes, with rare glints, on the Home and the Library. It takes the place of the built-in library music (a track of your own still plays) and goes quiet while a game runs.",
     "nexus.ingame.graphics" to "Graphics",
     "nexus.ingame.compatibility" to "Compatibility",
     "nexus.ingame.systemTools" to "System",

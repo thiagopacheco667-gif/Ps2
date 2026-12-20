@@ -91,7 +91,7 @@ object NexusBoot {
     internal fun finish() {
         val was = active.value
         holdHome.value = false; coverHeader.value = false; active.value = false
-        if (was) com.armsx2.LibraryMusic.afterBoot()
+        if (was) { com.armsx2.LibraryMusic.afterBoot(); com.armsx2.NexusAmbient.afterBoot() }
     }
 
     /** Waits (in an entrance effect) until the Home may animate in. */

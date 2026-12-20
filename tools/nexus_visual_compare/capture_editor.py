@@ -7,7 +7,7 @@ here). It opens on the Início with every approved choice on. The repository is 
 and the video frame embedded in the editor were replaced with a plain navy tile (the art belongs to the games'
 publishers); the app's picture shows its empty cases too, so the two sides compare the same thing.
 
-Usage: capture_editor.py OUT.png [--bib | --mc | --mcfly | --aj | --ajgraf | --ajjogo | --ig]      (needs: pip install playwright; Google Chrome installed)
+Usage: capture_editor.py OUT.png [--bib | --mc | --mcfly | --aj | --ajgraf | --ajjogo | --ig | --bar]      (needs: pip install playwright; Google Chrome installed)
 --bib photographs the Biblioteca instead (second stage, 19/12): the editor is switched to it the way its own "Ver a luz
 de novo" button does, and the picture is taken 7.7 s later, when the entrance light is over, the lid has settled and the
 slow wave over BIBLIOTECA is between two passes (it passes every 5.2 s from 4.15 s on).
@@ -18,6 +18,9 @@ and every animation is stopped at that moment, so the pictures fall on the edito
 --aj, --ajgraf, --ajjogo and --ig photograph the Configurações (fourth stage, 20/12), in their approved "Depois" state:
 the Ajustes list (opened the way its card's "Abrir Ajustes" button does), its Gráficos page, the Gráficos page of a game
 (the card's "Página de um jogo", Bully) and the in-game menu ("Abrir menu do jogo", Bully).
+--bar photographs the bottom 120 px of the phone (the bar) at rest on the Início (OUT_0000.png), then with the bubble
+flying to Conquistas at 192, 368, 560 and 672 ms (the page's clock is frozen, so they fall on the editor's exact frames)
+and at rest on Conquistas (OUT_1000.png). Fifth stage, 20/12.
 """
 import pathlib, sys
 from playwright.sync_api import sync_playwright
@@ -90,6 +93,31 @@ def settings(out, mode):
         b.close()
 
 
+def bar(out):
+    stem = out[:-4]
+    with sync_playwright() as p:
+        b = p.chromium.launch(channel='chrome')
+        pg = b.new_page(viewport={'width': 1200, 'height': 1150}, device_scale_factor=3)
+        pg.clock.install()
+        pg.goto((HERE / 'editor-inicio.html').as_uri(), wait_until='load', timeout=120_000)
+        pg.evaluate('document.fonts.ready')
+        pg.clock.run_for(6_000)
+        pg.wait_for_timeout(1_500)
+
+        def shot(ms):
+            box = pg.locator('#phone').bounding_box()
+            pg.screenshot(path=f'{stem}_{ms:04d}.png', clip={'x': box['x'], 'y': box['y'] + box['height'] - 120, 'width': box['width'], 'height': 120})
+
+        shot(0)
+        pg.evaluate("document.querySelector('#nav2 .g2it[data-i=\"2\"]').click()")
+        done = 0
+        for ms in (192, 368, 560, 672, 1000):
+            pg.clock.run_for(ms - done)
+            done = ms
+            shot(ms)
+        b.close()
+
+
 def main(out, bib=False):
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome')
@@ -111,6 +139,8 @@ if __name__ == '__main__':
     mode = next((a for a in sys.argv if a in AJ), None)
     if mode:
         settings(sys.argv[1], mode)
+    elif '--bar' in sys.argv:
+        bar(sys.argv[1])
     elif '--mc' in sys.argv:
         memcard(sys.argv[1])
     elif '--mcfly' in sys.argv:

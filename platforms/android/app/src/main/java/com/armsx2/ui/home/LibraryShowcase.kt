@@ -727,7 +727,7 @@ internal fun YearGridLibrary(
                 RoundGraphiteKey(40.dp, str("games.search.placeholder"), onSearch, touch = 48.dp) {
                     androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_search), null, tint = GraphiteInk, modifier = Modifier.size(17.dp))
                 }
-                RoundGraphiteKey(40.dp, str("nexus.library.sort"), onSort, touch = 48.dp) {
+                RoundGraphiteKey(40.dp, str("nexus.library.sort"), onSort, touch = 48.dp, sound = com.armsx2.NexusSons::ordem) {
                     androidx.compose.foundation.Canvas(Modifier.size(17.dp)) {
                         val u = size.width / 24f; val sw = 2f * u
                         fun l(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(GraphiteInk, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
@@ -781,7 +781,7 @@ internal fun YearGridLibrary(
             ) {
                 items(games.size, key = { games[it].uri.toString() }) { i ->
                     val g = games[i]
-                    LibraryCase(g, i == sel, onClick = { if (i == sel) onOpen(g) else onSelect(i) }, onLongClick = { onDetails(g) })
+                    LibraryCase(g, i == sel, onClick = { com.armsx2.NexusSons.estojo(); if (i == sel) onOpen(g) else onSelect(i) }, onLongClick = { onDetails(g) })
                 }
             }
         }
@@ -1089,7 +1089,7 @@ private fun VitrineRail(years: List<Int>, chosen: Int?, counts: Map<Int, Int>, o
                 if (led > 0f) drawCircle(Brush.radialGradient(listOf(Color(0xFF8CC0FF).copy(alpha = 0.7f * led), Color.Transparent), center = c, radius = 5.dp.toPx()), 5.dp.toPx(), c)
                 drawCircle(androidx.compose.ui.graphics.lerp(Color(0xFF8CC0FF).copy(alpha = 0.16f), Color(0xFF8CC0FF), led), 2.dp.toPx(), c)
             }) {
-                RoundGraphiteKey(32.dp, label, { pick(k) }, width = if (k == null) 52.dp else 32.dp, ringAlpha = 0.14f, selected = on, touch = 48.dp, touchWidth = 44.dp) {
+                RoundGraphiteKey(32.dp, label, { pick(k) }, width = if (k == null) 52.dp else 32.dp, ringAlpha = 0.14f, selected = on, touch = 48.dp, touchWidth = 44.dp, sound = com.armsx2.NexusSons::anos) {
                     val tint = if (on) Ink else SecondaryGrey
                     when (k) {
                         STOP_RECENT -> RulerIcon(false, tint)
@@ -1223,7 +1223,7 @@ private fun TrayKey(year: Int, i: Int, n: Int, w: androidx.compose.ui.unit.Dp, o
     val a = if (on) 0.42f else 0.04f + 0.16f * count / maxCount
     Column(
         Modifier.width(w).fillMaxHeight()
-            .then(if (onClick != null) Modifier.clickable(onClickLabel = year.toString()) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); onClick() } else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = year.toString()) { com.armsx2.NexusSons.anos(); onClick() } else Modifier)
             .drawBehind {
                 // radial-gradient(70% 90% at 50% 100%, rgba(60,140,255,a), transparent 72%)
                 val c = Offset(size.width / 2f, size.height)

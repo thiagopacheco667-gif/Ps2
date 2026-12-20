@@ -329,6 +329,8 @@
  "nexus.audio.boot": "Som curto de início",
  "nexus.audio.boot.desc": "Um som curto quando o Nexus2 abre, usado quando o vídeo de abertura está desligado.",
  "nexus.audio.preview": "Ouvir os sons",
+ "nexus.audio.ambient": "Som ambiente",
+ "nexus.audio.ambient.desc": "Luz e poeira: um acorde suave que respira, com brilhos raros, no Início e na Biblioteca. Toma o lugar da música embutida da biblioteca (uma faixa sua continua tocando) e fica em silêncio enquanto um jogo roda.",
  "nexus.ingame.graphics": "Gráficos",
  "nexus.ingame.compatibility": "Compatibilidade",
  "nexus.ingame.systemTools": "Sistema",

@@ -247,6 +247,7 @@ fun SaveStatePickerScreen(mode: SaveMode, onBack: () -> Unit) {
                                     SaveMode.Save -> NativeApp.saveStateToSlot(selected)
                                     SaveMode.Load -> NativeApp.loadStateFromSlot(selected)
                                 }
+                                if (ok) { if (mode == SaveMode.Save) com.armsx2.NexusSons.salvar() else com.armsx2.NexusSons.carregar() }
                                 val busy = !ok && mode == SaveMode.Save &&
                                     runCatching { NativeApp.isMemcardBusy() }.getOrDefault(false)
                                 val hardcore = !ok &&
