@@ -10,8 +10,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.test.core.app.ApplicationProvider
 import com.armsx2.i18n.I18n
 import com.armsx2.runtime.MainActivityRuntime
@@ -35,28 +33,29 @@ import org.robolectric.annotation.GraphicsMode
 class BarEditorCompareTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test
-    fun voo() {
+    // One composition per picture: the bar drawn once at that moment, nothing carried over from the one before.
+    private fun moment(ms: Int, from: Int, to: Int) {
         java.util.Locale.setDefault(java.util.Locale.forLanguageTag("pt-BR"))
         val app = ApplicationProvider.getApplicationContext<Application>()
         MainActivityRuntime.prefs = app.getSharedPreferences("ARMSX2", 0)
         runCatching { I18n.setLanguage(app, "pt-BR") }
-        val dur = BarFlight.durationMs(2).toFloat()
-        val moments = listOf(0 to Triple(0, 0, 1f)) + listOf(192, 368, 560, 672).map { it to Triple(0, 2, it / dur) } + listOf(1000 to Triple(2, 2, 1f))
-        var shown by androidx.compose.runtime.mutableStateOf(moments.first().second)
+        val f = Triple(from, to, if (from == to) 1f else ms / BarFlight.durationMs(to - from).toFloat())
         compose.mainClock.autoAdvance = false
         compose.setContent {
             com.armsx2.ui.theme.Armsx2Theme {
                 Box(Modifier.size(443.dp, 120.dp).background(Color(0xFF050B1C))) {
-                    val f = shown
-                    MainBottomBar(if (f.second == 2) MainTab.Achievements else MainTab.Home, Modifier.align(Alignment.BottomCenter), flightForTest = f)
+                    MainBottomBar(if (to == 2) MainTab.Achievements else MainTab.Home, Modifier.align(Alignment.BottomCenter), flightForTest = f)
                 }
             }
         }
-        for ((ms, f) in moments) {
-            shown = f
-            compose.mainClock.advanceTimeBy(100)
-            compose.onRoot().captureRoboImage("build/outputs/barra/voo_%04d.png".format(ms))
-        }
+        compose.mainClock.advanceTimeBy(100)
+        compose.onRoot().captureRoboImage("build/outputs/barra/voo_%04d.png".format(ms))
     }
+
+    @Test fun parado_inicio() = moment(0, 0, 0)
+    @Test fun voo_192() = moment(192, 0, 2)
+    @Test fun voo_368() = moment(368, 0, 2)
+    @Test fun voo_560() = moment(560, 0, 2)
+    @Test fun voo_672() = moment(672, 0, 2)
+    @Test fun parado_conquistas() = moment(1000, 2, 2)
 }
