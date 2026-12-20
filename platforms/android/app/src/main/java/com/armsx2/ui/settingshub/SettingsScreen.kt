@@ -30,7 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import com.armsx2.ui.nexus.withGameAccent
-import com.armsx2.ui.emulation.nexusInGameScheme
+import com.armsx2.ui.nexus.ajGraphite
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -114,9 +114,9 @@ fun SettingsScreen(
     val accent = com.armsx2.ui.nexus.rememberGameAccent(game)
     val base = MaterialTheme.colorScheme
     val scheme = androidx.compose.runtime.remember(base, accent) {
-        // Nexus2 (the approved editor): the settings are always the night palette, whatever the phone's light or dark
+        // Nexus2 (owner 20/12, "Grafite neutro"): the settings are always graphite, whatever the phone's light or dark
         // mode; a game's page adds its colour, which only its tab and genre chip wear.
-        base.nexusInGameScheme().withGameAccent(accent)
+        base.ajGraphite().withGameAccent(accent)
     }
     MaterialTheme(colorScheme = scheme) {
         SettingsScreenBody(initialCategory, game, onBack, onOpenAbout, group, viewModel)
