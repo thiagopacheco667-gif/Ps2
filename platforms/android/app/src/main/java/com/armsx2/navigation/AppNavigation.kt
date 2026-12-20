@@ -2,10 +2,13 @@ package com.armsx2.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.EaseIn
 import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,9 +54,31 @@ import com.armsx2.ui.saves.SaveManagerScreen
 import com.armsx2.ui.textures.TextureManagerScreen
 import com.armsx2.ui.settingshub.SettingsScreen
 
+/** Início <-> Biblioteca (approved 17/12, item 3): the new screen fades in over the old one, which stays
+ *  under it at full opacity until the 220 ms are over (its "fade" holds 1 and only drops on the last
+ *  millisecond, when the new screen already covers it); drawn on top so the old one never covers it.
+ *  With the phone's reduced animations, both switch at once. */
+private fun homeLibraryTransform(reduced: Boolean): ContentTransform = if (reduced) {
+    ContentTransform(EnterTransition.None, ExitTransition.None, targetContentZIndex = 1f, sizeTransform = SizeTransform(clip = false))
+} else {
+    ContentTransform(
+        targetContentEnter = fadeIn(tween(durationMillis = 220, easing = EaseOut)) +
+            scaleIn(initialScale = 0.96f, animationSpec = tween(durationMillis = 220, easing = EaseOut)),
+        initialContentExit = fadeOut(keyframes { durationMillis = 220; 1f at 219 }),
+        targetContentZIndex = 1f,
+        sizeTransform = SizeTransform(clip = false),
+    )
+}
+
 @Composable
 fun AppNavigation() {
     val route = UiNavigator.route.value
+    // Where the current screen was opened from, so the Home knows it came from the Library.
+    val routePair = remember { arrayOfNulls<AppRoute>(2).also { it[1] = route } }
+    if (routePair[1] != route) { routePair[0] = routePair[1]; routePair[1] = route }
+    val cameFrom = routePair[0]
+    // Reduced animations on the phone (owner, 19/12, item 8): the screen change is instant.
+    val reducedMotion = com.armsx2.ui.home.rememberReducedMotion()
     val drawerOpen = UiNavigator.drawerOpen.value
 
     BackHandler(enabled = true) { UiNavigator.back() }
@@ -78,6 +104,12 @@ fun AppNavigation() {
             targetState = route,
             modifier = Modifier.fillMaxSize().then(contentModifier).background(MaterialTheme.colorScheme.background),
             transitionSpec = {
+                // Início <-> Biblioteca without going dark (approved 17/12, item 3): the old screen stays
+                // underneath, fully visible, while the new one appears over it in 220 ms (same fade and
+                // 0.96 scale as before, no 70 ms wait). Before, the old one vanished (or faded in 110 ms)
+                // and the new one came in over the empty background.
+                val homeLibrary = (initialState is AppRoute.Home && targetState is AppRoute.Library) ||
+                    (initialState is AppRoute.Library && targetState is AppRoute.Home)
                 val enter = fadeIn(
                     animationSpec = tween(
                         durationMillis = 260,
@@ -111,12 +143,19 @@ fun AppNavigation() {
                 } else {
                     ExitTransition.None
                 }
-                (enter togetherWith exit).using(SizeTransform(clip = false))
+                if (homeLibrary) homeLibraryTransform(reducedMotion)
+                else (enter togetherWith exit).using(SizeTransform(clip = false))
             },
             label = "app-route",
         ) { destination ->
             when (destination) {
-                AppRoute.Home -> com.armsx2.ui.home.HomeDashboard()
+                AppRoute.Home -> {
+                    // Coming back from the Library, the Home's parts arrive faster (approved 17/12, item 3).
+                    val quick = remember { cameFrom is AppRoute.Library }
+                    CompositionLocalProvider(com.armsx2.ui.home.LocalHomeQuickEntrance provides quick) {
+                        com.armsx2.ui.home.HomeDashboard()
+                    }
+                }
                 AppRoute.Library -> HomeScreen(
                     onOpenMenu = { UiNavigator.drawerOpen.value = true },
                     onOpenGameSettings = { UiNavigator.navigate(AppRoute.Settings(game = it)) },

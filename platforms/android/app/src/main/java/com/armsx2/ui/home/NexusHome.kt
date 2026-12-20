@@ -423,16 +423,22 @@ private fun ClockBlock(k: Float) {
  *  other. Only alpha/translation/scale on the layer (no relayout), once per opening, under a second. */
 private enum class Enter { Down, Left, Zoom, Up }
 
+/** True when the Home was opened from the Library: the shorter entrance of the approved screen change
+ *  (17/12, item 3). Steps start 40 ms apart from 0 (not 60 + 120 ms each), 380 ms (440 ms for the covers). */
+internal val LocalHomeQuickEntrance = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 private fun Modifier.entrance(step: Int, style: Enter): Modifier {
     val a = remember { androidx.compose.animation.core.Animatable(0f) }
     // Reduced animations on the phone (owner, 19/12, item 8): everything is in place at once.
     val reduced = rememberReducedMotion()
+    val quick = LocalHomeQuickEntrance.current
     LaunchedEffect(Unit) {
         if (reduced) { a.snapTo(1f); return@LaunchedEffect }
         com.armsx2.ui.nexus.NexusBoot.awaitHome()
-        kotlinx.coroutines.delay(60L + step * 120L)
-        a.animateTo(1f, tween(if (style == Enter.Zoom) 620 else 520, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        kotlinx.coroutines.delay(if (quick) step * 40L else 60L + step * 120L)
+        val ms = if (quick) (if (style == Enter.Zoom) 440 else 380) else (if (style == Enter.Zoom) 620 else 520)
+        a.animateTo(1f, tween(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
     return this.graphicsLayer {
         val v = a.value
