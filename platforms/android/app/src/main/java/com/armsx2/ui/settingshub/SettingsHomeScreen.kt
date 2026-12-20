@@ -72,7 +72,7 @@ internal fun SettingsHomeContent(profile: String, firstFocus: Modifier = Modifie
             Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 18.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
                     Text("NEXUS 2", fontFamily = com.armsx2.ui.theme.NexusSaira, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                        letterSpacing = 1.92.sp, color = Aj.Blue, lineHeight = 16.sp)
+                        letterSpacing = 1.92.sp, color = Aj.Muted, lineHeight = 16.sp)
                     Text(str("nexus.nav.settings"), fontSize = 30.sp, fontWeight = FontWeight.Light, lineHeight = 34.5.sp, letterSpacing = 0.3.sp, color = Aj.Text)
                 }
                 AjIconButton(R.drawable.ic_aj_search, str("nexus.settings.searchAll")) {

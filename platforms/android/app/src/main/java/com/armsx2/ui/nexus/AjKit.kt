@@ -87,6 +87,9 @@ object Aj {
     val SegOn = Color(0xFF2B3039)
     val SegOnEdge = Color(0xFF3A414D)
     val GridOff = Color(0xFF22262E)
+    /** Neutral chip and pill. */
+    val Chip = Color(0xFF262B34)
+    val ChipText = Color(0xFFD6DCE6)
 
     /** The page background: graphite, a touch lighter at the top. */
     val Background = Brush.verticalGradient(0f to Color(0xFF14171C), 0.52f to Color(0xFF101216), 1f to Color(0xFF0C0D10))
@@ -290,13 +293,13 @@ fun AjRow(
     }
 }
 
-/** The pill at the end of a row (`.dS-pill`): 13 px semibold #8CC0FF on rgba(140,192,255,.14). */
+/** The pill at the end of a row: 13 px semibold, neutral in the graphite palette (owner 20/12, "Grafite neutro"). */
 @Composable
 fun AjPill(text: String) {
     Text(
         text,
-        Modifier.clip(RoundedCornerShape(50)).background(Aj.Blue.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 5.dp),
-        fontFamily = Aj.Font, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Aj.Blue, maxLines = 1,
+        Modifier.clip(RoundedCornerShape(50)).background(Aj.Chip).padding(horizontal = 10.dp, vertical = 5.dp),
+        fontFamily = Aj.Font, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Aj.ChipText, maxLines = 1,
     )
 }
 
@@ -305,9 +308,9 @@ fun AjPill(text: String) {
 fun AjChip(text: String, accent: Color? = null) {
     Text(
         text,
-        Modifier.clip(RoundedCornerShape(50)).background(accent?.copy(alpha = 0.16f) ?: Aj.Blue.copy(alpha = 0.10f))
+        Modifier.clip(RoundedCornerShape(50)).background(accent?.copy(alpha = 0.16f) ?: Aj.Chip)
             .padding(horizontal = 10.dp, vertical = 3.dp),
-        fontFamily = Aj.Font, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = accent ?: Aj.Soft, maxLines = 1,
+        fontFamily = Aj.Font, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = accent ?: Aj.ChipText, maxLines = 1,
     )
 }
 
@@ -375,7 +378,7 @@ fun AjSegmented(
 fun AjOutlineButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Box(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).border(1.dp, Aj.Blue.copy(alpha = 0.35f), shape).clickable(onClick = onClick),
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).border(1.dp, Aj.SegOnEdge, shape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, fontFamily = Aj.Font, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Aj.Soft)
