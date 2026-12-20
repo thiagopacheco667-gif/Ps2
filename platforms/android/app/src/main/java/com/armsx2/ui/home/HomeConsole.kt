@@ -167,7 +167,8 @@ internal fun ShelfPlaque(games: List<GameInfo>, k: Float, modifier: Modifier = M
 internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
     var hour by remember { androidx.compose.runtime.mutableIntStateOf(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) }
     LaunchedEffect(Unit) { while (true) { delay(60_000); hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) } }
-    val greet = str(when { hour < 5 -> "nexus.home.greet.dawn"; hour < 12 -> "nexus.home.greet.morning"; hour < 18 -> "nexus.home.greet.afternoon"; else -> "nexus.home.greet.evening" })
+    // A phrase of the time of day (owner, 20/12, "Entre fios"): three per period, one drawn at each entry into the Home.
+    val period = when { hour < 5 -> "dawn"; hour < 12 -> "morning"; hour < 18 -> "afternoon"; else -> "evening" }
     // The light plays once per valid entry into the Home (owner, 15/12: HomeEntry), not on every composition.
     val entry = HomeEntry.count.intValue
     val ph = remember { Animatable(1f) }
@@ -188,9 +189,8 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
         while (true) { wave.snapTo(0f); wave.animateTo(1f, tween(5200, easing = androidx.compose.animation.core.LinearEasing)) }
     }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Capitals only for what is printed on the console (owner, 19/12, item 1): the greeting is written normally, .01em.
-        Text(greet, fontSize = (11 * k).sp, letterSpacing = (0.11f * k).sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF8CC0FF), maxLines = 1,
-            fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
+        val pick = remember(entry, period) { kotlin.random.Random.nextInt(3) + 1 }
+        GreetingBetweenLines(str("nexus.home.greet.$period.$pick"), night = hour < 5 || hour >= 18, k = k)
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
                 append("Nexus"); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF8CC0FF))); append("2"); pop()
@@ -223,6 +223,51 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
                     drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.375f to Color(0xFFEAF2FF), 0.5f to Color.White, 0.625f to Color(0xFFEAF2FF), 1f to Color.Transparent,
                         startX = c - band / 2f, endX = c + band / 2f), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
                 })
+    }
+}
+
+/**
+ * The greeting "Entre fios" (owner, 20/12): the phrase of the time of day in blue between two short lines, with a
+ * glowing moon in front of it only at dawn and at night. The phrase itself sits on the centre line, under the logo:
+ * the moon hangs in the left gap and an equal empty gap balances it on the right, so both lines stay the same
+ * distance from the words. The moon is drawn outside the row's height, so the logo below doesn't move down.
+ */
+@Composable
+internal fun GreetingBetweenLines(text: String, night: Boolean, k: Float) {
+    val line = Color(0xFF4A5E8E)
+    val moon = 26.dp * k
+    val gap = 12.dp * k
+    val inner = 8.dp * k
+    Row(Modifier.height(18.dp * k), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(26.dp * k).height(1.dp).background(line))
+        Spacer(Modifier.width(gap))
+        if (night) {
+            Box(Modifier.width(moon).height(18.dp * k), contentAlignment = Alignment.Center) { GlowMoon(Modifier.requiredSize(moon)) }
+            Spacer(Modifier.width(inner))
+        }
+        // Capitals only for what is printed on the console (owner, 19/12, item 1): the greeting is written normally.
+        Text(text, fontSize = (16 * k).sp, letterSpacing = (0.3f * k).sp, fontWeight = FontWeight.Normal, color = Color(0xFF8CC0FF),
+            maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
+        if (night) Spacer(Modifier.width(inner + moon))
+        Spacer(Modifier.width(gap))
+        Box(Modifier.width(26.dp * k).height(1.dp).background(line))
+    }
+}
+
+/** The moon of "Lua em destaque" (owner, 20/12): a light crescent with a soft blue halo around it. */
+@Composable
+private fun GlowMoon(modifier: Modifier) {
+    val crescent = remember {
+        androidx.compose.ui.graphics.vector.PathParser()
+            .parsePathString("M10.6 1.6a6.4 6.4 0 1 0 3.8 10.6A5.6 5.6 0 0 1 10.6 1.6z").toPath()
+    }
+    Canvas(modifier) {
+        val c = Offset(size.width / 2f, size.height / 2f)
+        // Halo: 9 dp beyond the moon on each side, #3C8CFF at .45 fading out at 65% of its radius.
+        val r = size.width / 2f + size.width * 9f / 26f
+        drawCircle(Brush.radialGradient(0f to Color(0xFF3C8CFF).copy(alpha = 0.45f), 0.65f to Color(0xFF3C8CFF).copy(alpha = 0f), center = c, radius = r), r, c)
+        val sc = size.width / 16f
+        withTransform({ scale(sc, sc, pivot = Offset.Zero) }) { drawPath(crescent, Color(0xFFC8DCFF)) }
     }
 }
 
