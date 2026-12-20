@@ -1,5 +1,11 @@
 package com.armsx2.ui.settingshub
 
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,17 +23,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import com.armsx2.ui.nexus.withGameAccent
+import com.armsx2.ui.emulation.nexusInGameScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,10 +58,7 @@ import com.armsx2.GameInfo
 import com.armsx2.i18n.str
 import com.armsx2.navigation.SettingsCategory
 import com.armsx2.ui.common.ArmsBackdrop
-import com.armsx2.ui.common.ArmsTopBar
-import com.armsx2.ui.common.GlassPanel
 import com.armsx2.ui.common.RoundAction
-import com.armsx2.ui.common.SectionTitle
 import com.armsx2.ui.settings.controllerFocusable
 import com.armsx2.ui.settings.AppTab
 import com.armsx2.ui.settings.AudioTab
@@ -69,7 +69,6 @@ import com.armsx2.ui.settings.OverlayTab
 import com.armsx2.ui.settings.PadTab
 import com.armsx2.ui.settings.PerformanceTab
 import com.armsx2.ui.settings.RendererTab
-import com.armsx2.ui.settings.SegmentedRow
 import com.armsx2.ui.settings.SkinsTab
 import com.armsx2.ui.settings.LocalSettingsScrollState
 import com.armsx2.ui.settings.LocalSettingsSearchOpenSections
@@ -115,7 +114,9 @@ fun SettingsScreen(
     val accent = com.armsx2.ui.nexus.rememberGameAccent(game)
     val base = MaterialTheme.colorScheme
     val scheme = androidx.compose.runtime.remember(base, accent) {
-        base.withGameAccent(accent)
+        // Nexus2 (the approved editor): the settings are always the night palette, whatever the phone's light or dark
+        // mode; a game's page adds its colour, which only its tab and genre chip wear.
+        base.nexusInGameScheme().withGameAccent(accent)
     }
     MaterialTheme(colorScheme = scheme) {
         SettingsScreenBody(initialCategory, game, onBack, onOpenAbout, group, viewModel)
@@ -138,17 +139,6 @@ private fun SettingsScreenBody(
     // re-load()s the ViewModel, which re-hydrates settingsState/scope/serial together (no bleed).
     val scopeContext = game ?: com.armsx2.runtime.MainActivityRuntime.currentGame.value
     var scopeGame by remember(game?.uri) { mutableStateOf(game) }
-    // Launch the game whose per-game settings are on screen (the "Play" action in the top bar).
-    // Return to Home first so the settings route isn't left on the back stack behind the game.
-    val playScoped: (com.armsx2.GameInfo) -> Unit = { g ->
-        com.armsx2.navigation.UiNavigator.navigate(com.armsx2.navigation.AppRoute.Home)
-        // Match the working library cover-tap launch: a file:// game must be passed as a
-        // bare filesystem path, not "file:///…", or the native boot rejects the path and
-        // kicks straight back to the library (the flash-then-library symptom). Same
-        // conversion HomeViewModel.launch / HomeShortcuts use.
-        val launchPath = if (g.uri.scheme == "file") g.uri.path ?: g.uri.toString() else g.uri.toString()
-        com.armsx2.runtime.MainActivityRuntime.launchGame(launchPath, g)
-    }
     var showReset by remember { mutableStateOf(false) }
     var showResetGame by remember { mutableStateOf(false) }
     // Settings-search "jump to control": holds the resolved label of the target row while the
@@ -241,91 +231,61 @@ private fun SettingsScreenBody(
         onDispose { SettingsCategoryNav.cycle = null }
     }
 
-    ArmsBackdrop {
+    // Nexus2 (the approved editor's Configurações, owner 19/12; app 20/12): the night background, a bar with drawn
+    // 48 dp buttons, the game's card, segmented tabs and the rows in glass cards — no repeated title.
+    val pageTitle = onlyGroup?.let { str(it.titleKey) }
+        ?: groupOf(displayedCategory)?.let { str(it.titleKey) }
+        ?: str("action.settings")
+    val gameTitle = scopeGame?.displayTitle(com.armsx2.EnglishTitles.enabled.value)
+    ArmsBackdrop(backgroundLayer = { Box(Modifier.fillMaxSize().background(com.armsx2.ui.nexus.Aj.Background)) }) {
         CompositionLocalProvider(LocalSettingsScrollState provides screenScroll) {
+          com.armsx2.ui.nexus.AjText {
             Column(
                 Modifier
                     .fillMaxSize()
                     .verticalScroll(screenScroll)
-                    .padding(bottom = 8.dp),
+                    .padding(bottom = 24.dp),
             ) {
-                ArmsTopBar(
-                    title = scopeGame?.title ?: onlyGroup?.let { str(it.titleKey) } ?: str("action.settings"),
-                    subtitle = if (scopeGame == null) str("scope.global") else str("scope.game"),
-                    leading = {
-                        // Registered in the settings nav so a controller reaches it (up from the chips).
-                        Box(Modifier.controllerFocusable("settings.action.back", CircleShape, onConfirm = onBack)) {
-                            RoundAction("←", str("action.back"), onBack)
-                        }
-                    },
-                    actions = {
-                        // Top-bar actions registered in the settings nav so a controller can reach them
-                        // (D-pad up from the category chips, then left/right across the bar), not just touch.
-                        // Play: only in per-game scope — launches the game these settings belong to.
-                        scopeGame?.let { g ->
-                            Box(Modifier.controllerFocusable("settings.action.play", CircleShape, onConfirm = { playScoped(g) })) {
-                                RoundAction(
-                                    "▶", str("action.play"), { playScoped(g) },
-                                    glyphColor = androidx.compose.ui.graphics.Color(0xFF3DDC84),
-                                )
-                            }
-                        }
-                        Box(Modifier.controllerFocusable("settings.action.search", CircleShape, onConfirm = openSearch)) {
-                            RoundAction("⌕", str("action.search"), openSearch)
-                        }
-                        // Only offer Reset where there is something to reset. Controls owns no
-                        // Settings fields (its state lives in ControllerMappings) but IS
-                        // resettable via resetAllControls — it was previously excluded here AND
-                        // its own resetTunables had no call site, so controls had no working
-                        // reset at all. Hotkeys/Skins still have none of their own.
-                        if (categoryHasResettableSettings(displayedCategory) ||
-                            displayedCategory == SettingsCategory.Controls) {
-                            Box(Modifier.controllerFocusable("settings.action.reset", CircleShape, onConfirm = { showReset = true })) {
-                                RoundAction("↺", str("action.reset"), { showReset = true })
-                            }
-                        }
-                    },
+                SettingsTopBar(
+                    title = pageTitle,
+                    subtitle = if (gameTitle == null) str("nexus.settings.forAllGames") else str("nexus.settings.onlyFor").replace("{game}", gameTitle),
+                    onBack = onBack,
+                    onSearch = openSearch,
+                    // Only offer Reset where there is something to reset. Controls owns no Settings fields (its state
+                    // lives in ControllerMappings) but is resettable via resetAllControls. Hotkeys/Skins have none.
+                    onReset = if (categoryHasResettableSettings(displayedCategory) || displayedCategory == SettingsCategory.Controls) {
+                        { showReset = true }
+                    } else null,
                 )
-                if (scopeContext != null) {
-                    // Global ↔ Per-Game switch. Re-load()s the ViewModel for the chosen scope, which
-                    // re-hydrates the shared settingsState/scope/serial together (every tab follows).
-                    Box(Modifier.padding(horizontal = 8.dp)) {
-                        SegmentedRow(
-                            label = str("settings.scope.label"),
-                            options = listOf(str("scope.global"), str("scope.game")),
-                            selectedIndex = if (scopeGame == null) 0 else 1,
-                            description = scopeContext.title,
-                            onChange = { idx ->
-                                val next = if (idx == 0) null else scopeContext
-                                if ((next == null) != (scopeGame == null)) {
-                                    scopeGame = next
-                                    viewModel.load(ui.category, next)
-                                }
-                            },
-                        )
-                    }
-                }
-                if (contentReady && simpleMode) {
-                    Spacer(Modifier.height(10.dp))
-                    GlassPanel(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentPadding = 16.dp) {
-                        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-                            SectionTitle(str("nexus.settings.simple.title"))
-                            Spacer(Modifier.height(12.dp))
-                            com.armsx2.ui.settings.QuickProfilesSection(viewModel.settings.value) {
-                                com.armsx2.ui.InGameOverlay.saveSettings(it)
+                if (scopeContext != null && game == null) {
+                    // Opened from the global entry while a game runs: switch between every game and that one. Re-load()s
+                    // the ViewModel for the chosen scope, which re-hydrates settingsState/scope/serial together.
+                    com.armsx2.ui.nexus.AjSegmented(
+                        options = listOf(str("nexus.settings.scopeAll"), str("nexus.settings.scopeThis")),
+                        selected = if (scopeGame == null) 0 else 1,
+                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                        inner = true,
+                        focusId = { i -> Modifier.controllerFocusable("settings.scope.$i", RoundedCornerShape(12.dp), onConfirm = {
+                            val next = if (i == 0) null else scopeContext
+                            if ((next == null) != (scopeGame == null)) { scopeGame = next; viewModel.load(ui.category, next) }
+                        }) },
+                        onSelect = { idx ->
+                            val next = if (idx == 0) null else scopeContext
+                            if ((next == null) != (scopeGame == null)) {
+                                scopeGame = next
+                                viewModel.load(ui.category, next)
                             }
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
+                        },
+                    )
                 }
-                if (contentReady && !simpleMode && scopeGame != null) {
+                if (contentReady && scopeGame != null) {
                     NexusGameSettingsHeader(
                         game = scopeGame!!,
                         settings = viewModel.settings.value,
                         onResetAll = { showResetGame = true },
                     )
                 }
-                if (contentReady && !simpleMode) {
+                if (contentReady) {
                     SettingsCategoryBar(
                         selected = displayedCategory,
                         gameSpecific = scopeGame != null,
@@ -334,7 +294,8 @@ private fun SettingsScreenBody(
                             if (category == SettingsCategory.About) onOpenAbout() else viewModel.selectCategory(category)
                         },
                     )
-                    Spacer(Modifier.height(10.dp))
+                    // Sistema e arquivos and Desempenho also reach the screens that are not settings pages.
+                    GroupLinks(onlyGroup)
                     // Nexus2: in a game's scope, rows this game overrides get "↺ Global".
                     val overriddenFields = remember(viewModel.settings.value, scopeGame) { viewModel.overriddenFields() }
                     CompositionLocalProvider(
@@ -346,11 +307,11 @@ private fun SettingsScreenBody(
                                 ?: emptySet()
                         ),
                     ) {
-                        SettingsPanel(displayedCategory, viewModel, Modifier.fillMaxWidth())
+                        SettingsPanel(displayedCategory, viewModel, scopeGame != null, Modifier.fillMaxWidth())
                     }
-                    Spacer(Modifier.height(16.dp))
                 }
             }
+          }
         }
         // Jump-to-top for long pages — a game's giant cheat list especially. Floats over the
         // content once you're well down the page and taps smooth-scroll home. Touch affordance;
@@ -423,24 +384,78 @@ private fun BoxScope.SettingsScrollTopButton(scroll: ScrollState) {
     }
 }
 
+/** The bar of a settings page (`.dS-bar`): back, the section's name over who it is for, search and reset, all 48 dp. */
+@Composable
+private fun SettingsTopBar(title: String, subtitle: String, onBack: () -> Unit, onSearch: () -> Unit, onReset: (() -> Unit)?) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        // Registered in the settings nav so a controller reaches the bar (up from the tabs, then left/right).
+        Box(Modifier.controllerFocusable("settings.action.back", shape, onConfirm = onBack)) {
+            com.armsx2.ui.nexus.AjIconButton(com.armsx2.R.drawable.ic_aj_back, str("action.back"), onClick = onBack)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 24.sp, lineHeight = 28.8.sp, fontWeight = FontWeight.Medium, color = com.armsx2.ui.nexus.Aj.Text,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(subtitle, fontSize = 13.sp, color = com.armsx2.ui.nexus.Aj.Muted, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
+        Box(Modifier.controllerFocusable("settings.action.search", shape, onConfirm = onSearch)) {
+            com.armsx2.ui.nexus.AjIconButton(com.armsx2.R.drawable.ic_aj_search, str("action.search"), onClick = onSearch)
+        }
+        if (onReset != null) {
+            Box(Modifier.controllerFocusable("settings.action.reset", shape, onConfirm = onReset)) {
+                com.armsx2.ui.nexus.AjIconButton(com.armsx2.R.drawable.ic_aj_reset, str("nexus.settings.resetDefaults"), onClick = onReset)
+            }
+        }
+    }
+}
+
+/** Rows to the screens a group gathers that are not settings pages (live diagnostics, the device test, files). */
+@Composable
+private fun GroupLinks(group: SettingsGroup?) {
+    val links = when (group) {
+        SettingsGroup.Diagnostics -> listOf(
+            Triple(str("nexus.settings.link.live"), com.armsx2.R.drawable.ic_aj_pulse, com.armsx2.navigation.AppRoute.Diagnostics),
+            Triple(str("nexus.settings.link.bench"), com.armsx2.R.drawable.ic_aj_rocket, com.armsx2.navigation.AppRoute.NexusPerformance),
+        )
+        SettingsGroup.System -> listOf(
+            Triple(str("nexus.settings.link.files"), com.armsx2.R.drawable.ic_aj_sys, com.armsx2.navigation.AppRoute.Tools),
+        )
+        else -> return
+    }
+    Spacer(Modifier.height(14.dp))
+    com.armsx2.ui.nexus.AjCard(Modifier.padding(horizontal = 12.dp)) {
+        links.forEach { (label, icon, route) ->
+            com.armsx2.ui.nexus.AjRow(
+                label, Modifier.controllerFocusable("settings.link.$label", RoundedCornerShape(14.dp), onConfirm = {
+                    com.armsx2.navigation.UiNavigator.openFrom(route)
+                }),
+                icon = icon, chevron = true, minHeight = 56.dp,
+                onClick = { com.armsx2.navigation.UiNavigator.openFrom(route) },
+            )
+        }
+    }
+}
+
 @Composable
 private fun SettingsPanel(
     category: SettingsCategory,
     viewModel: SettingsViewModel,
+    gameScope: Boolean,
     modifier: Modifier,
 ) {
-    GlassPanel(modifier = modifier.padding(horizontal = 8.dp), contentPadding = 16.dp) {
-        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-            SectionTitle(categoryTitle(category))
+    Column(modifier.padding(horizontal = 12.dp)) {
+        // Only a game's own page marks rows (changed here / set by the game database), so only there the legend.
+        if (gameScope && categoryHasResettableSettings(category)) {
             Spacer(Modifier.height(12.dp))
-            // Only the tabs that own game settings have rows that take a mark.
-            if (categoryHasResettableSettings(category)) {
-                com.armsx2.ui.settings.OverrideLegend()
-                Spacer(Modifier.height(8.dp))
-            }
-            Box(Modifier.fillMaxWidth()) {
-                CategoryContent(category, viewModel)
-            }
+            com.armsx2.ui.settings.OverrideLegend(inset = 10.dp)
+        }
+        Box(Modifier.fillMaxWidth()) {
+            CategoryContent(category, viewModel)
         }
     }
 }
@@ -452,11 +467,8 @@ private fun SettingsCategoryBar(
     onlyGroup: SettingsGroup? = null,
     onSelect: (SettingsCategory) -> Unit,
 ) {
-    // Row + horizontalScroll (NOT LazyRow): controllerFocusable registers each tab via a
-    // SideEffect that only runs for COMPOSED children. A LazyRow leaves every off-screen
-    // tab (Skins / Advanced, past On-Screen) unregistered and unreachable, so
-    // the controller got stuck at the last visible tab. A plain Row composes them all;
-    // each selected chip's bringIntoView then scrolls it into view as the selector moves.
+    // Every tab is composed (a segmented bar, not a lazy list): controllerFocusable registers each part through a
+    // SideEffect that only runs for composed children.
     val sections = settingsSections().filterNot {
         // General is redundant per-game (redirects to Performance); Info only makes
         // sense for a specific game, so hide it in the global settings.
@@ -468,113 +480,59 @@ private fun SettingsCategoryBar(
             (gameSpecific && groupOf(it.category)?.perGame != true) ||
             (onlyGroup != null && it.category !in onlyGroup.categories)
     }
-    // Nexus2: first the groups (skipped on a group page), then (only when the group holds several) its tabs.
     val visible = sections.map { it.category }.toSet()
     val groups = SettingsGroup.entries.filter { g -> g.categories.any { it in visible } }
     val selectedGroup = groupOf(selected)
-    if (onlyGroup == null) Box(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Spacer(Modifier.size(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                groups.forEach { group ->
-                    val active = group == selectedGroup
-                    val target = group.categories.first { it in visible }
-                    val bringIntoView = remember { BringIntoViewRequester() }
-                    LaunchedEffect(active) {
-                        if (active) runCatching { bringIntoView.bringIntoView() }
-                    }
-                    FilterChip(
-                        modifier = Modifier.height(40.dp)
-                            .bringIntoViewRequester(bringIntoView)
-                            .controllerFocusable(
-                                "settings.chip.group.${group.name}",
-                                RoundedCornerShape(6.dp),
-                                onConfirm = { if (!active) onSelect(target) },
-                            ),
-                        selected = active,
-                        onClick = { if (!active) onSelect(target) },
-                        label = { Text(str(group.titleKey), maxLines = 1, style = MaterialTheme.typography.labelLarge) },
-                        leadingIcon = {
-                            Box(Modifier.size(17.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    group.glyph,
-                                    fontSize = 13.sp,
-                                    color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
-                        shape = RoundedCornerShape(6.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = Color.Transparent,
-                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                    )
-                }
-            }
-            Spacer(Modifier.size(8.dp))
-        }
+    if (onlyGroup == null && groups.size > 1) {
+        // The game's page: its sections, the chosen one in the game's colour with dark text (6:1 or more on every
+        // genre, owner 19/12 item 2 of Ajustes).
+        val accent = MaterialTheme.colorScheme.primary
+        com.armsx2.ui.nexus.AjSegmented(
+            options = groups.map { str(it.titleKey) },
+            selected = groups.indexOf(selectedGroup).coerceAtLeast(0),
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp),
+            accent = accent,
+            focusId = { i ->
+                val g = groups[i]
+                Modifier.controllerFocusable("settings.chip.group.${g.name}", RoundedCornerShape(12.dp), onConfirm = {
+                    if (g != selectedGroup) onSelect(g.categories.first { it in visible })
+                })
+            },
+            onSelect = { i -> onSelect(groups[i].categories.first { it in visible }) },
+        )
     }
     val subSections = sections.filter { selectedGroup != null && it.category in selectedGroup.categories }
-    if (subSections.size > 1) Box(Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Edge spacing belongs to the scrollable CONTENT, not its viewport. This
-            // lets the final chip scroll fully into view before the trailing inset.
-            Spacer(Modifier.size(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                subSections.forEach { section ->
-                    val active = section.category == selected
-                    // Keep the SELECTED chip on-screen. controllerFocusable's bringIntoView
-                    // fires on FOCUS, but L1/R1 changes the selection without moving focus —
-                    // so past roughly Network the active tab scrolled off the right edge and
-                    // you were flicking blind. Requesting it whenever selection lands here
-                    // covers both the shoulder path and a touch tap.
-                    val bringIntoView = remember { BringIntoViewRequester() }
-                    LaunchedEffect(active) {
-                        if (active) runCatching { bringIntoView.bringIntoView() }
-                    }
-                    FilterChip(
-                        modifier = Modifier.height(36.dp)
-                            .bringIntoViewRequester(bringIntoView)
-                            .controllerFocusable(
-                                "settings.chip.${section.category.name}",
-                                RoundedCornerShape(6.dp),
-                                onConfirm = { onSelect(section.category) },
-                            ),
-                        selected = active,
-                        onClick = { onSelect(section.category) },
-                        label = { Text(str(section.titleKey), maxLines = 1, style = MaterialTheme.typography.labelLarge) },
-                        leadingIcon = {
-                            Box(Modifier.size(17.dp), contentAlignment = Alignment.Center) {
-                                Text(
-                                    section.glyph,
-                                    fontSize = 13.sp,
-                                    color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        },
-                        shape = RoundedCornerShape(6.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = Color.Transparent,
-                            labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            iconColor = MaterialTheme.colorScheme.primary,
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        ),
-                    )
-                }
-            }
-            Spacer(Modifier.size(8.dp))
-        }
+    if (subSections.size > 1) {
+        com.armsx2.ui.nexus.AjSegmented(
+            options = subSections.map { str(it.titleKey) },
+            selected = subSections.indexOfFirst { it.category == selected }.coerceAtLeast(0),
+            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp),
+            icons = subSections.map { tabIcon(it.category) },
+            focusId = { i ->
+                Modifier.controllerFocusable("settings.chip.${subSections[i].category.name}", RoundedCornerShape(12.dp), onConfirm = {
+                    onSelect(subSections[i].category)
+                })
+            },
+            onSelect = { i -> onSelect(subSections[i].category) },
+        )
     }
+}
+
+/** The editor's drawn icon for each tab. */
+private fun tabIcon(category: SettingsCategory): Int = when (category) {
+    SettingsCategory.Graphics -> com.armsx2.R.drawable.ic_aj_gfx
+    SettingsCategory.Patches -> com.armsx2.R.drawable.ic_aj_patch
+    SettingsCategory.Performance -> com.armsx2.R.drawable.ic_aj_perf
+    SettingsCategory.Advanced -> com.armsx2.R.drawable.ic_aj_wrench
+    SettingsCategory.Audio -> com.armsx2.R.drawable.ic_aj_audio
+    SettingsCategory.Controls -> com.armsx2.R.drawable.ic_aj_pad
+    SettingsCategory.Hotkeys -> com.armsx2.R.drawable.ic_aj_ff
+    SettingsCategory.Skins -> com.armsx2.R.drawable.ic_aj_snap
+    SettingsCategory.General -> com.armsx2.R.drawable.ic_aj_gear
+    SettingsCategory.Info -> com.armsx2.R.drawable.ic_aj_about
+    SettingsCategory.Network -> com.armsx2.R.drawable.ic_aj_friends
+    SettingsCategory.OnScreen -> com.armsx2.R.drawable.ic_aj_perf
+    SettingsCategory.About -> com.armsx2.R.drawable.ic_aj_about
 }
 
 /** Nexus2: the seven sections of Settings. Each holds one or more of the existing tabs, which keep
@@ -661,41 +619,51 @@ internal fun categoryTitle(category: SettingsCategory): String = when (category)
 
 
 /**
- * Nexus2: header of a game's own settings: cover, name, region, the profile its values match,
- * which rows are inherited vs. custom, and "restore this game's defaults" (back to Global).
+ * Nexus2: the card of a game's own settings (the editor's `.dS-game`): cover, name, its genre in the game's colour, region
+ * and the profile its values match; what a game page does, and the button back to every game's settings.
  */
 @Composable
 private fun NexusGameSettingsHeader(game: com.armsx2.GameInfo, settings: com.armsx2.config.Settings, onResetAll: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val genre = remember(game.serial) { com.armsx2.ui.nexus.GameGenre.of(ctx, game.serial) }
+    val accent = MaterialTheme.colorScheme.primary
+    val shape = RoundedCornerShape(20.dp)
+    Column(
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp).clip(shape)
+            .background(com.armsx2.ui.nexus.Aj.CardFill).border(1.dp, com.armsx2.ui.nexus.Aj.CardBorder, shape).padding(14.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            com.armsx2.ui.common.GameCoverArt(game, Modifier.size(width = 72.dp, height = 102.dp))
+            com.armsx2.ui.common.GameCoverArt(
+                game,
+                Modifier.size(width = 56.dp, height = 80.dp).shadow(14.dp, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp)),
+            )
             Spacer(Modifier.size(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     game.displayTitle(com.armsx2.EnglishTitles.enabled.value),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onBackground,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = com.armsx2.ui.nexus.Aj.Text,
                     maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.size(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    game.region?.let { com.armsx2.ui.nexus.NexusChip(it) }
-                    com.armsx2.ui.nexus.NexusChip(
-                        str(com.armsx2.ui.settings.currentProfileKey(settings)),
-                        colors.primary,
-                    )
+                    if (genre != null) com.armsx2.ui.nexus.AjChip(str(genre.labelKey), accent)
+                    game.region?.let { com.armsx2.ui.nexus.AjChip(it) }
+                    com.armsx2.ui.nexus.AjChip(str(com.armsx2.ui.settings.currentProfileKey(settings)))
                 }
             }
         }
-        Spacer(Modifier.size(12.dp))
-        Text(str("nexus.gameSettings.inherit"), fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)
-        Spacer(Modifier.size(10.dp))
-        com.armsx2.ui.nexus.NexusSecondaryButton(str("nexus.gameSettings.resetAll"), Modifier.fillMaxWidth(), onClick = onResetAll)
-        Spacer(Modifier.size(4.dp))
-        // The same one-tap profiles as the global page, written to this game only.
-        com.armsx2.ui.settings.QuickProfilesSection(settings, showGlobalBlurPatches = false) { com.armsx2.ui.InGameOverlay.saveSettings(it) }
+        Text(
+            str("nexus.gameSettings.inherit"), Modifier.padding(top = 10.dp),
+            fontSize = 13.sp, lineHeight = 18.sp, color = com.armsx2.ui.nexus.Aj.Muted, maxLines = 3,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        com.armsx2.ui.nexus.AjOutlineButton(
+            str("nexus.gameSettings.resetAll"),
+            Modifier.padding(top = 12.dp).controllerFocusable("settings.game.resetAll", RoundedCornerShape(14.dp), onConfirm = onResetAll),
+            onClick = onResetAll,
+        )
     }
 }

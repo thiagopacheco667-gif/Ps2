@@ -150,3 +150,31 @@ jobs:
             editor-voo_*.png
             platforms/android/app/build/outputs/memcard/
           if-no-files-found: ignore
+
+      # Configurações (fourth stage, owner 20/12): the Ajustes list, the Gráficos page (every game and one game) and the
+      # in-game menu, each beside the editor's approved "Depois". The app's pictures are drawn by SettingsEditorCompareTest.
+      - name: Configurações, editor x app
+        if: always()
+        continue-on-error: true
+        working-directory: .
+        run: |
+          python -m pip install --quiet playwright pillow
+          for m in aj ajgraf ajjogo ig; do python tools/nexus_visual_compare/capture_editor.py editor-$m.png --$m || true; done
+          A=platforms/android/app/build/outputs/ajustes
+          python tools/nexus_visual_compare/side_by_side.py editor-aj.png $A/lista.png ajustes-lista-editor-x-app.png --print --crop topo:0:0.45
+          python tools/nexus_visual_compare/side_by_side.py editor-ajgraf.png $A/graficos.png ajustes-graficos-editor-x-app.png --print --crop topo:0:0.5
+          python tools/nexus_visual_compare/side_by_side.py editor-ajjogo.png $A/jogo.png ajustes-jogo-editor-x-app.png --print --crop topo:0:0.5
+          python tools/nexus_visual_compare/side_by_side.py editor-ig.png $A/menu.png menu-jogo-editor-x-app.png --print --crop topo:0:0.55
+
+      - name: Upload Configurações pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ajustes-editor-x-app
+          path: |
+            ajustes-*-editor-x-app*.png
+            menu-jogo-editor-x-app*.png
+            editor-aj*.png
+            editor-ig.png
+            platforms/android/app/build/outputs/ajustes/
+          if-no-files-found: ignore

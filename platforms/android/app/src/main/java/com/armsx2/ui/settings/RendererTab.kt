@@ -66,6 +66,10 @@ internal data class UpscaleOption(val value: Float, val label: String)
 // Shared so the in-game quick Graphics pane (EmulationMenuScreen) shows the exact same
 // scale list — including the sub-native 0.25/0.5/0.75/Native options that its old
 // hardcoded list omitted.
+/** The option's name in the interface language ("Nativa" in Portuguese; the multipliers read the same everywhere). */
+@Composable
+internal fun UpscaleOption.shownLabel(): String = if (value == 1.0f) str("renderer.upscale.native") else label
+
 internal val UPSCALE_OPTIONS = listOf(
     // Sub-native (issue #207) — fewer pixels = big perf win on low/mid devices,
     // at the cost of sharpness. The GS only clamps the upper bound, so these are
@@ -145,7 +149,7 @@ fun RendererTab(state: MutableState<Settings>) {
             val upscaleIndex = if (showCustom) customIndex else presetIndex
             SegmentedGridRow(
                 label = str("renderer.upscale.label"),
-                options = UPSCALE_OPTIONS.map { it.label } + str("renderer.upscale.custom"),
+                options = UPSCALE_OPTIONS.map { it.shownLabel() } + str("renderer.upscale.custom"),
                 selectedIndex = upscaleIndex,
                 columns = 4,
                 description = str("renderer.upscale.description"),
@@ -407,359 +411,361 @@ fun RendererTab(state: MutableState<Settings>) {
                 field = "deinterlaceMode",
             )
         }
-        SettingsDivider()
-        CollapsibleSection(str("renderer.section.texturesFiltering")) {
-            SegmentedRow(
-                label = str("renderer.textureFiltering.label"),
-                options = listOf("Nearest", "Forced", "PS2", "Sprite"),
-                selectedIndex = s.graphics.textureFiltering.coerceIn(0, 3),
-                description = str("renderer.textureFiltering.description"),
-                onChange = { apply(s.copy(graphics = s.graphics.copy(textureFiltering = it))) },
-                field = "textureFiltering",
-            )
-            SettingsDivider()
-            SegmentedRow(
-                label = str("renderer.texturePreloading.label"),
-                options = listOf("Off", "Partial", "Full"),
-                selectedIndex = s.graphics.texturePreloading.coerceIn(0, 2),
-                description = str("renderer.texturePreloading.description"),
-                onChange = { apply(s.copy(graphics = s.graphics.copy(texturePreloading = it))) },
-                field = "texturePreloading",
-            )
-            SettingsDivider()
-            SegmentedGridRow(
-                label = str("renderer.hardwareDownloadMode.label"),
-                // Index == GSHardwareDownloadMode; "Async" is 5 and must stay last. Keep this list
-                // and the clamp below in sync with the enum AND with the in-game menu's copy in
-                // EmulationMenuScreen — there are two independent pickers for this setting.
-                options = listOf("Accurate", "Force Full", "No Readbacks", "Unsync", "Disabled", "Async"),
-                selectedIndex = s.graphics.hardwareDownloadMode.coerceIn(0, 5),
-                columns = 3,
-                description = str("renderer.hardwareDownloadMode.description"),
-                onChange = { apply(s.copy(graphics = s.graphics.copy(hardwareDownloadMode = it))) },
-                field = "hardwareDownloadMode",
-            )
-        }
-        SettingsDivider()
-        CollapsibleSection(str("renderer.section.displayEffects")) {
-            SegmentedRow(
-                label = str("renderer.displayFilter.label"),
-                options = listOf("Nearest", "Smooth", "Sharp"),
-                selectedIndex = s.graphics.displayBilinear.coerceIn(0, 2),
-                description = str("renderer.displayFilter.description"),
-                onChange = { apply(s.copy(graphics = s.graphics.copy(displayBilinear = it))) },
-                field = "displayBilinear",
-            )
-            SettingsDivider()
-            SegmentedGridRow(
-                label = str("renderer.tvShader.label"),
-                options = listOf("Off", "Scanline", "Diagonal", "Tri", "Wave", "Lottes", "4xRGSS", "NxAGSS"),
-                selectedIndex = s.graphics.tvShader.coerceIn(0, 7),
-                columns = 4,
-                description = str("renderer.tvShader.description"),
-                onChange = { apply(s.copy(graphics = s.graphics.copy(tvShader = it))) },
-                field = "tvShader",
-            )
-            SettingsDivider()
-            ToggleRow(
-                "VSync",
-                s.display.vsyncEnable,
-                description = str("renderer.vsync.description"),
-                field = "vsyncEnable",
-            ) {
-                apply(s.copy(display = s.display.copy(vsyncEnable = it)))
-            }
-            SettingsDivider()
-            ToggleRow(
-                str("renderer.shadeboost.label"),
-                s.graphics.shadeBoost,
-                description = str("renderer.shadeboost.description"),
-                field = "shadeBoost",
-            ) {
-                apply(s.copy(graphics = s.graphics.copy(shadeBoost = it)))
-            }
-            if (s.graphics.shadeBoost) {
-                SettingsDivider()
-                IntSliderRow(
-                    label = str("renderer.brightness.label"),
-                    value = s.graphics.shadeBoostBrightness.coerceIn(1, 100),
-                    min = 1,
-                    max = 100,
-                    description = str("renderer.shadeboost.fiftyIsNormal"),
-                    valueFormatter = { "$it%" },
-                    onChange = { apply(s.copy(graphics = s.graphics.copy(shadeBoostBrightness = it))) },
-                    field = "shadeBoostBrightness",
+        // Nexus2 (the approved editor, 20/12): the sections that start closed share the "Mais opções" card.
+        AjMoreGroup(str("nexus.settings.moreOptions")) {
+            CollapsibleSection(str("renderer.section.texturesFiltering")) {
+                SegmentedRow(
+                    label = str("renderer.textureFiltering.label"),
+                    options = listOf("Nearest", "Forced", "PS2", "Sprite"),
+                    selectedIndex = s.graphics.textureFiltering.coerceIn(0, 3),
+                    description = str("renderer.textureFiltering.description"),
+                    onChange = { apply(s.copy(graphics = s.graphics.copy(textureFiltering = it))) },
+                    field = "textureFiltering",
                 )
-                SettingsDivider()
-                IntSliderRow(
-                    label = str("renderer.contrast.label"),
-                    value = s.graphics.shadeBoostContrast.coerceIn(1, 100),
-                    min = 1,
-                    max = 100,
-                    description = str("renderer.shadeboost.fiftyIsNormal"),
-                    valueFormatter = { "$it%" },
-                    onChange = { apply(s.copy(graphics = s.graphics.copy(shadeBoostContrast = it))) },
-                    field = "shadeBoostContrast",
-                )
-                SettingsDivider()
-                IntSliderRow(
-                    label = str("renderer.saturation.label"),
-                    value = s.graphics.shadeBoostSaturation.coerceIn(1, 100),
-                    min = 1,
-                    max = 100,
-                    description = str("renderer.shadeboost.fiftyIsNormal"),
-                    valueFormatter = { "$it%" },
-                    onChange = { apply(s.copy(graphics = s.graphics.copy(shadeBoostSaturation = it))) },
-                    field = "shadeBoostSaturation",
-                )
-                SettingsDivider()
-                IntSliderRow(
-                    label = str("renderer.gamma.label"),
-                    value = s.graphics.shadeBoostGamma.coerceIn(1, 100),
-                    min = 1,
-                    max = 100,
-                    description = str("renderer.shadeboost.fiftyIsNormal"),
-                    valueFormatter = { "$it%" },
-                    onChange = { apply(s.copy(graphics = s.graphics.copy(shadeBoostGamma = it))) },
-                    field = "shadeBoostGamma",
-                )
-            }
-            SettingsDivider()
-            ToggleRow(
-                str("renderer.fxaa.label"),
-                s.graphics.fxaa,
-                description = str("renderer.fxaa.description"),
-                field = "fxaa",
-            ) {
-                apply(s.copy(graphics = s.graphics.copy(fxaa = it)))
-            }
-            SettingsDivider()
-            // A picker rather than the on/off toggle this was: with SGSR there are three
-            // mutually exclusive upscalers, and two toggles that silently turn each other off
-            // is a worse way to say that than one list. The UI index is NOT the enum value --
-            // MetalFX is 1 and is Apple-only, so it has no row here.
-            val upscalerValues = listOf(
-                Settings.UPSCALER_OFF, Settings.UPSCALER_FSR1,
-                Settings.UPSCALER_SGSR, Settings.UPSCALER_SGSR_EDGE,
-            )
-            val sgsrOn = s.graphics.upscaler == Settings.UPSCALER_SGSR || s.graphics.upscaler == Settings.UPSCALER_SGSR_EDGE
-            val upscalerOn = s.graphics.upscaler == Settings.UPSCALER_FSR1 || sgsrOn
-            SegmentedRow(
-                label = str("renderer.upscaler.label"),
-                options = listOf(str("common.off"), "FSR 1", "SGSR", "SGSR Edge"),
-                selectedIndex = upscalerValues.indexOf(s.graphics.upscaler).coerceAtLeast(0),
-                onChange = { apply(s.copy(graphics = s.graphics.copy(upscaler = upscalerValues[it]))) },
-                field = "upscaler",
-            )
-            // One slider per upscaler, not one shared. They are never both on screen, and the
-            // ranges genuinely differ: FSR1's RCAS is natively 0..100, SGSR's edge sharpness is
-            // 0..2 with 100 as Qualcomm's default. Sharing a field would redefine an existing FSR
-            // configuration the moment SGSR was picked.
-            if (upscalerOn) {
-                SettingsDivider()
-                if (sgsrOn) {
-                    IntSliderRow(
-                        label = str("renderer.sgsr.sharpness.label"),
-                        value = s.graphics.sgsrSharpness.coerceIn(0, 200),
-                        min = 0,
-                        max = 200,
-                        valueFormatter = { "$it%" },
-                        onChange = { apply(s.copy(graphics = s.graphics.copy(sgsrSharpness = it))) },
-                        field = "sgsrSharpness",
-                    )
-                } else {
-                    IntSliderRow(
-                        label = str("renderer.fsr1.sharpness.label"),
-                        value = s.graphics.fsrSharpness.coerceIn(0, 100),
-                        min = 0,
-                        max = 100,
-                        valueFormatter = { "$it%" },
-                        onChange = { apply(s.copy(graphics = s.graphics.copy(fsrSharpness = it))) },
-                        field = "fsrSharpness",
-                    )
-                }
-            }
-            val fsr1On = upscalerOn
-            // FSR's second pass IS RCAS, a contrast-adaptive sharpener, so the core runs one or
-            // the other and never both. Showing CAS while FSR is on would offer a slider that
-            // does nothing.
-            if (!fsr1On) {
                 SettingsDivider()
                 SegmentedRow(
-                    label = str("renderer.cas.label"),
-                    options = listOf(str("fixes.opt.off"), str("renderer.cas.sharpen"), str("renderer.cas.sharpenResize")),
-                    selectedIndex = s.graphics.casMode.coerceIn(0, 2),
-                    description = str("renderer.cas.description"),
-                    onChange = { apply(s.copy(graphics = s.graphics.copy(casMode = it))) },
-                    field = "casMode",
+                    label = str("renderer.texturePreloading.label"),
+                    options = listOf("Off", "Partial", "Full"),
+                    selectedIndex = s.graphics.texturePreloading.coerceIn(0, 2),
+                    description = str("renderer.texturePreloading.description"),
+                    onChange = { apply(s.copy(graphics = s.graphics.copy(texturePreloading = it))) },
+                    field = "texturePreloading",
                 )
-                if (s.graphics.casMode != 0) {
+                SettingsDivider()
+                SegmentedGridRow(
+                    label = str("renderer.hardwareDownloadMode.label"),
+                    // Index == GSHardwareDownloadMode; "Async" is 5 and must stay last. Keep this list
+                    // and the clamp below in sync with the enum AND with the in-game menu's copy in
+                    // EmulationMenuScreen — there are two independent pickers for this setting.
+                    options = listOf("Accurate", "Force Full", "No Readbacks", "Unsync", "Disabled", "Async"),
+                    selectedIndex = s.graphics.hardwareDownloadMode.coerceIn(0, 5),
+                    columns = 3,
+                    description = str("renderer.hardwareDownloadMode.description"),
+                    onChange = { apply(s.copy(graphics = s.graphics.copy(hardwareDownloadMode = it))) },
+                    field = "hardwareDownloadMode",
+                )
+            }
+            SettingsDivider()
+            CollapsibleSection(str("renderer.section.displayEffects")) {
+                SegmentedRow(
+                    label = str("renderer.displayFilter.label"),
+                    options = listOf("Nearest", "Smooth", "Sharp"),
+                    selectedIndex = s.graphics.displayBilinear.coerceIn(0, 2),
+                    description = str("renderer.displayFilter.description"),
+                    onChange = { apply(s.copy(graphics = s.graphics.copy(displayBilinear = it))) },
+                    field = "displayBilinear",
+                )
+                SettingsDivider()
+                SegmentedGridRow(
+                    label = str("renderer.tvShader.label"),
+                    options = listOf("Off", "Scanline", "Diagonal", "Tri", "Wave", "Lottes", "4xRGSS", "NxAGSS"),
+                    selectedIndex = s.graphics.tvShader.coerceIn(0, 7),
+                    columns = 4,
+                    description = str("renderer.tvShader.description"),
+                    onChange = { apply(s.copy(graphics = s.graphics.copy(tvShader = it))) },
+                    field = "tvShader",
+                )
+                SettingsDivider()
+                ToggleRow(
+                    "VSync",
+                    s.display.vsyncEnable,
+                    description = str("renderer.vsync.description"),
+                    field = "vsyncEnable",
+                ) {
+                    apply(s.copy(display = s.display.copy(vsyncEnable = it)))
+                }
+                SettingsDivider()
+                ToggleRow(
+                    str("renderer.shadeboost.label"),
+                    s.graphics.shadeBoost,
+                    description = str("renderer.shadeboost.description"),
+                    field = "shadeBoost",
+                ) {
+                    apply(s.copy(graphics = s.graphics.copy(shadeBoost = it)))
+                }
+                if (s.graphics.shadeBoost) {
                     SettingsDivider()
                     IntSliderRow(
-                        label = str("renderer.cas.sharpness.label"),
-                        value = s.graphics.casSharpness.coerceIn(0, 100),
-                        min = 0,
+                        label = str("renderer.brightness.label"),
+                        value = s.graphics.shadeBoostBrightness.coerceIn(1, 100),
+                        min = 1,
                         max = 100,
+                        description = str("renderer.shadeboost.fiftyIsNormal"),
                         valueFormatter = { "$it%" },
-                        onChange = { apply(s.copy(graphics = s.graphics.copy(casSharpness = it))) },
-                        field = "casSharpness",
+                        onChange = { apply(s.copy(graphics = s.graphics.copy(shadeBoostBrightness = it))) },
+                        field = "shadeBoostBrightness",
+                    )
+                    SettingsDivider()
+                    IntSliderRow(
+                        label = str("renderer.contrast.label"),
+                        value = s.graphics.shadeBoostContrast.coerceIn(1, 100),
+                        min = 1,
+                        max = 100,
+                        description = str("renderer.shadeboost.fiftyIsNormal"),
+                        valueFormatter = { "$it%" },
+                        onChange = { apply(s.copy(graphics = s.graphics.copy(shadeBoostContrast = it))) },
+                        field = "shadeBoostContrast",
+                    )
+                    SettingsDivider()
+                    IntSliderRow(
+                        label = str("renderer.saturation.label"),
+                        value = s.graphics.shadeBoostSaturation.coerceIn(1, 100),
+                        min = 1,
+                        max = 100,
+                        description = str("renderer.shadeboost.fiftyIsNormal"),
+                        valueFormatter = { "$it%" },
+                        onChange = { apply(s.copy(graphics = s.graphics.copy(shadeBoostSaturation = it))) },
+                        field = "shadeBoostSaturation",
+                    )
+                    SettingsDivider()
+                    IntSliderRow(
+                        label = str("renderer.gamma.label"),
+                        value = s.graphics.shadeBoostGamma.coerceIn(1, 100),
+                        min = 1,
+                        max = 100,
+                        description = str("renderer.shadeboost.fiftyIsNormal"),
+                        valueFormatter = { "$it%" },
+                        onChange = { apply(s.copy(graphics = s.graphics.copy(shadeBoostGamma = it))) },
+                        field = "shadeBoostGamma",
                     )
                 }
+                SettingsDivider()
+                ToggleRow(
+                    str("renderer.fxaa.label"),
+                    s.graphics.fxaa,
+                    description = str("renderer.fxaa.description"),
+                    field = "fxaa",
+                ) {
+                    apply(s.copy(graphics = s.graphics.copy(fxaa = it)))
+                }
+                SettingsDivider()
+                // A picker rather than the on/off toggle this was: with SGSR there are three
+                // mutually exclusive upscalers, and two toggles that silently turn each other off
+                // is a worse way to say that than one list. The UI index is NOT the enum value --
+                // MetalFX is 1 and is Apple-only, so it has no row here.
+                val upscalerValues = listOf(
+                    Settings.UPSCALER_OFF, Settings.UPSCALER_FSR1,
+                    Settings.UPSCALER_SGSR, Settings.UPSCALER_SGSR_EDGE,
+                )
+                val sgsrOn = s.graphics.upscaler == Settings.UPSCALER_SGSR || s.graphics.upscaler == Settings.UPSCALER_SGSR_EDGE
+                val upscalerOn = s.graphics.upscaler == Settings.UPSCALER_FSR1 || sgsrOn
+                SegmentedRow(
+                    label = str("renderer.upscaler.label"),
+                    options = listOf(str("common.off"), "FSR 1", "SGSR", "SGSR Edge"),
+                    selectedIndex = upscalerValues.indexOf(s.graphics.upscaler).coerceAtLeast(0),
+                    onChange = { apply(s.copy(graphics = s.graphics.copy(upscaler = upscalerValues[it]))) },
+                    field = "upscaler",
+                )
+                // One slider per upscaler, not one shared. They are never both on screen, and the
+                // ranges genuinely differ: FSR1's RCAS is natively 0..100, SGSR's edge sharpness is
+                // 0..2 with 100 as Qualcomm's default. Sharing a field would redefine an existing FSR
+                // configuration the moment SGSR was picked.
+                if (upscalerOn) {
+                    SettingsDivider()
+                    if (sgsrOn) {
+                        IntSliderRow(
+                            label = str("renderer.sgsr.sharpness.label"),
+                            value = s.graphics.sgsrSharpness.coerceIn(0, 200),
+                            min = 0,
+                            max = 200,
+                            valueFormatter = { "$it%" },
+                            onChange = { apply(s.copy(graphics = s.graphics.copy(sgsrSharpness = it))) },
+                            field = "sgsrSharpness",
+                        )
+                    } else {
+                        IntSliderRow(
+                            label = str("renderer.fsr1.sharpness.label"),
+                            value = s.graphics.fsrSharpness.coerceIn(0, 100),
+                            min = 0,
+                            max = 100,
+                            valueFormatter = { "$it%" },
+                            onChange = { apply(s.copy(graphics = s.graphics.copy(fsrSharpness = it))) },
+                            field = "fsrSharpness",
+                        )
+                    }
+                }
+                val fsr1On = upscalerOn
+                // FSR's second pass IS RCAS, a contrast-adaptive sharpener, so the core runs one or
+                // the other and never both. Showing CAS while FSR is on would offer a slider that
+                // does nothing.
+                if (!fsr1On) {
+                    SettingsDivider()
+                    SegmentedRow(
+                        label = str("renderer.cas.label"),
+                        options = listOf(str("fixes.opt.off"), str("renderer.cas.sharpen"), str("renderer.cas.sharpenResize")),
+                        selectedIndex = s.graphics.casMode.coerceIn(0, 2),
+                        description = str("renderer.cas.description"),
+                        onChange = { apply(s.copy(graphics = s.graphics.copy(casMode = it))) },
+                        field = "casMode",
+                    )
+                    if (s.graphics.casMode != 0) {
+                        SettingsDivider()
+                        IntSliderRow(
+                            label = str("renderer.cas.sharpness.label"),
+                            value = s.graphics.casSharpness.coerceIn(0, 100),
+                            min = 0,
+                            max = 100,
+                            valueFormatter = { "$it%" },
+                            onChange = { apply(s.copy(graphics = s.graphics.copy(casSharpness = it))) },
+                            field = "casSharpness",
+                        )
+                    }
+                }
+                SettingsDivider()
+                // RetroArch (.slangp) chains run last in the post-process order (after
+                // ShadeBoost/FXAA/CAS), so they close out Display Effects. Presentation-only
+                // section — the tier wiring stays here in apply(), like every other row on
+                // this tab, which is what gives it per-game override for free.
+                // Lifted to ui/common so the in-game pause menu renders the SAME toggle +
+                // picker (it passes its own save lambda). Tier wiring stays here in apply(),
+                // like every other row on this tab — that's what gives it per-game override.
+                com.armsx2.ui.common.ShaderChainSection(
+                    enabled = s.graphics.shaderChainEnabled,
+                    preset = s.graphics.shaderChainPreset,
+                    params = s.graphics.shaderChainParams,
+                    onEnabledChange = { apply(s.copy(graphics = s.graphics.copy(shaderChainEnabled = it))) },
+                    onPresetChange = { apply(s.copy(graphics = s.graphics.copy(shaderChainPreset = it))) },
+                    onParamsChange = { apply(s.copy(graphics = s.graphics.copy(shaderChainParams = it))) },
+                )
+                SettingsDivider()
+                // Where the presets above come from. Not a setting — it only puts files in
+                // <dataroot>/shaders/, which is the folder ShaderChainSection's picker scans —
+                // so it takes no tier and needs no apply(), same as DriverManagerSection.
+                com.armsx2.ui.common.ShaderManagerSection()
             }
             SettingsDivider()
-            // RetroArch (.slangp) chains run last in the post-process order (after
-            // ShadeBoost/FXAA/CAS), so they close out Display Effects. Presentation-only
-            // section — the tier wiring stays here in apply(), like every other row on
-            // this tab, which is what gives it per-game override for free.
-            // Lifted to ui/common so the in-game pause menu renders the SAME toggle +
-            // picker (it passes its own save lambda). Tier wiring stays here in apply(),
-            // like every other row on this tab — that's what gives it per-game override.
-            com.armsx2.ui.common.ShaderChainSection(
-                enabled = s.graphics.shaderChainEnabled,
-                preset = s.graphics.shaderChainPreset,
-                params = s.graphics.shaderChainParams,
-                onEnabledChange = { apply(s.copy(graphics = s.graphics.copy(shaderChainEnabled = it))) },
-                onPresetChange = { apply(s.copy(graphics = s.graphics.copy(shaderChainPreset = it))) },
-                onParamsChange = { apply(s.copy(graphics = s.graphics.copy(shaderChainParams = it))) },
-            )
-            SettingsDivider()
-            // Where the presets above come from. Not a setting — it only puts files in
-            // <dataroot>/shaders/, which is the folder ShaderChainSection's picker scans —
-            // so it takes no tier and needs no apply(), same as DriverManagerSection.
-            com.armsx2.ui.common.ShaderManagerSection()
-        }
-        SettingsDivider()
-        // Its OWN section, not a row at the bottom of Display Effects: buried under the whole
-        // shader manager inside a collapsed section, nobody could find it.
-        CollapsibleSection(str("renderer.section.overlayArt")) {
-            OverlayArtSection()
-        }
-        SettingsDivider()
-        CollapsibleSection(str("renderer.section.blendingAdvanced")) {
-            SegmentedRow(
-                label = str("renderer.blendingAccuracy.label"),
-                options = listOf("Min", "Basic", "Med", "High", "Full", "Max"),
-                selectedIndex = s.graphics.accurateBlendingUnit.coerceIn(0, 5),
-                description = str("renderer.blendingAccuracy.description"),
-                onChange = { apply(s.copy(graphics = s.graphics.copy(accurateBlendingUnit = it))) },
-                field = "accurateBlendingUnit",
-            )
-            // Blending-accuracy companion features (match upstream's grouping under
-            // Blending Accuracy). ROV + Accurate Alpha Test apply live; AA1 needs a
-            // game restart.
-            SettingsDivider()
-            ToggleRow(
-                str("renderer.rov.label"),
-                s.display.hwRov,
-                description = str("renderer.rov.description"),
-                field = "hwRov",
-            ) {
-                apply(s.copy(display = s.display.copy(hwRov = it)))
+            // Its OWN section, not a row at the bottom of Display Effects: buried under the whole
+            // shader manager inside a collapsed section, nobody could find it.
+            CollapsibleSection(str("renderer.section.overlayArt")) {
+                OverlayArtSection()
             }
             SettingsDivider()
-            // Every Android GPU is a tiler, so this is aimed at us even though it landed with
-            // only a desktop UI. Default OFF because it is brand new, not because it is risky.
-            ToggleRow(
-                str("renderer.coalesceRenderPasses.label"),
-                s.display.coalesceRenderPasses,
-                description = str("renderer.coalesceRenderPasses.description"),
-                field = "coalesceRenderPasses",
-            ) {
-                apply(s.copy(display = s.display.copy(coalesceRenderPasses = it)))
+            CollapsibleSection(str("renderer.section.blendingAdvanced")) {
+                SegmentedRow(
+                    label = str("renderer.blendingAccuracy.label"),
+                    options = listOf("Min", "Basic", "Med", "High", "Full", "Max"),
+                    selectedIndex = s.graphics.accurateBlendingUnit.coerceIn(0, 5),
+                    description = str("renderer.blendingAccuracy.description"),
+                    onChange = { apply(s.copy(graphics = s.graphics.copy(accurateBlendingUnit = it))) },
+                    field = "accurateBlendingUnit",
+                )
+                // Blending-accuracy companion features (match upstream's grouping under
+                // Blending Accuracy). ROV + Accurate Alpha Test apply live; AA1 needs a
+                // game restart.
+                SettingsDivider()
+                ToggleRow(
+                    str("renderer.rov.label"),
+                    s.display.hwRov,
+                    description = str("renderer.rov.description"),
+                    field = "hwRov",
+                ) {
+                    apply(s.copy(display = s.display.copy(hwRov = it)))
+                }
+                SettingsDivider()
+                // Every Android GPU is a tiler, so this is aimed at us even though it landed with
+                // only a desktop UI. Default OFF because it is brand new, not because it is risky.
+                ToggleRow(
+                    str("renderer.coalesceRenderPasses.label"),
+                    s.display.coalesceRenderPasses,
+                    description = str("renderer.coalesceRenderPasses.description"),
+                    field = "coalesceRenderPasses",
+                ) {
+                    apply(s.copy(display = s.display.copy(coalesceRenderPasses = it)))
+                }
+                SettingsDivider()
+                // MediaTek Mali / Mali-G57 escape hatch: those drivers are force-excluded from
+                // the fbfetch path natively, which costs a per-primitive texture barrier on a
+                // GPU with no dual-source blend. Default OFF — on is a test, not a fix.
+                ToggleRow(
+                    str("renderer.forceMaliFbFetch.label"),
+                    s.display.forceMaliFbFetch,
+                    description = str("renderer.forceMaliFbFetch.description"),
+                    field = "forceMaliFbFetch",
+                ) {
+                    apply(s.copy(display = s.display.copy(forceMaliFbFetch = it)))
+                }
+                SettingsDivider()
+                // ANGLE for the OpenGL renderer now lives in the graphics-API driver picker
+                // (AngleDriverSection), shown when OpenGL is selected — see RendererBackendSection.
+                ToggleRow(
+                    str("renderer.accurateAlphaTest.label"),
+                    s.display.hwAccurateAlphaTest,
+                    description = str("renderer.accurateAlphaTest.description"),
+                    field = "hwAccurateAlphaTest",
+                ) {
+                    apply(s.copy(display = s.display.copy(hwAccurateAlphaTest = it)))
+                }
+                SettingsDivider()
+                ToggleRow(
+                    str("renderer.hwAa1.label"),
+                    s.display.hwAa1,
+                    description = str("renderer.hwAa1.description"),
+                    field = "hwAa1",
+                ) {
+                    apply(s.copy(display = s.display.copy(hwAa1 = it)))
+                }
+                // Hardware & upscaling compatibility fixes now live in the dedicated
+                // "Fixes" tab (FixesTab) to keep Render focused on quality/display.
+                SettingsDivider()
+                ToggleRow(
+                    str("renderer.hwMipmapping.label"),
+                    s.graphics.hwMipmap,
+                    description = str("renderer.hwMipmapping.description"),
+                    field = "hwMipmap",
+                ) {
+                    apply(s.copy(graphics = s.graphics.copy(hwMipmap = it)))
+                }
+                SettingsDivider()
+                // TriFilter is signed (-1 = Auto). Map enum range onto 0..3.
+                val triLabels = listOf("Auto", "Off", "PS2", "Forced")
+                val triIdx = (s.hwFixes.triFilter + 1).coerceIn(0, 3)
+                SegmentedRow(
+                    label = str("renderer.trilinear.label"),
+                    options = triLabels,
+                    selectedIndex = triIdx,
+                    description = str("renderer.trilinear.description"),
+                    onChange = { apply(s.copy(hwFixes = s.hwFixes.copy(triFilter = it - 1))) },
+                    field = "triFilter",
+                )
+                SettingsDivider()
+                val anisoLabels = listOf("Off", "2x", "4x", "8x", "16x")
+                val anisoVals = listOf(0, 2, 4, 8, 16)
+                val anisoIdx = anisoVals.indexOf(s.hwFixes.maxAnisotropy).coerceAtLeast(0)
+                SegmentedRow(
+                    label = str("renderer.anisotropic.label"),
+                    options = anisoLabels,
+                    selectedIndex = anisoIdx,
+                    description = str("renderer.anisotropic.description"),
+                    onChange = { apply(s.copy(hwFixes = s.hwFixes.copy(maxAnisotropy = anisoVals[it]))) },
+                    field = "maxAnisotropy",
+                )
+                SettingsDivider()
+                // GPU profile override. Auto resolves at device init via
+                // GpuProfileDetector::Resolve (vendor strings + Android ro.soc.*
+                // hints). Mali uses ARM_shader_framebuffer_fetch over texture
+                // barriers; Adreno uses the EXT fetch / generic path; PowerVR
+                // (Imagination) uses EXT/PLS like Adreno but is its own tile-based
+                // GPU family; Xclipse (Samsung Exynos, AMD-RDNA2) forces framebuffer
+                // fetch OFF on Vulkan (its ROAA path is broken) — pick it if the auto
+                // 0x144D vendor guess doesn't fire on your driver. Marginal otherwise.
+                // Changing requires a renderer restart — CheckFeatures
+                // runs once at device init, so we kick MainActivityRuntime.restart() the same way
+                // RestartButton does.
+                SegmentedRow(
+                    label = str("renderer.gpuProfile.label"),
+                    options = listOf("Auto", "Mali", "Adreno", "PowerVR", "Xclipse"),
+                    selectedIndex = s.hwFixes.gpuProfile.coerceIn(0, 4),
+                    description = str("renderer.gpuProfile.description"),
+                    onChange = {
+                        apply(s.copy(hwFixes = s.hwFixes.copy(gpuProfile = it)))
+                    },
+                    field = "gpuProfile",
+                )
+                // Here rather than among the texture pack rows, where it used to sit: a GS dump is a
+                // renderer bug report. The in-game menu's Session page has the one-tap version.
+                SettingsDivider()
+                GsDumpCaptureRow()
             }
-            SettingsDivider()
-            // MediaTek Mali / Mali-G57 escape hatch: those drivers are force-excluded from
-            // the fbfetch path natively, which costs a per-primitive texture barrier on a
-            // GPU with no dual-source blend. Default OFF — on is a test, not a fix.
-            ToggleRow(
-                str("renderer.forceMaliFbFetch.label"),
-                s.display.forceMaliFbFetch,
-                description = str("renderer.forceMaliFbFetch.description"),
-                field = "forceMaliFbFetch",
-            ) {
-                apply(s.copy(display = s.display.copy(forceMaliFbFetch = it)))
-            }
-            SettingsDivider()
-            // ANGLE for the OpenGL renderer now lives in the graphics-API driver picker
-            // (AngleDriverSection), shown when OpenGL is selected — see RendererBackendSection.
-            ToggleRow(
-                str("renderer.accurateAlphaTest.label"),
-                s.display.hwAccurateAlphaTest,
-                description = str("renderer.accurateAlphaTest.description"),
-                field = "hwAccurateAlphaTest",
-            ) {
-                apply(s.copy(display = s.display.copy(hwAccurateAlphaTest = it)))
-            }
-            SettingsDivider()
-            ToggleRow(
-                str("renderer.hwAa1.label"),
-                s.display.hwAa1,
-                description = str("renderer.hwAa1.description"),
-                field = "hwAa1",
-            ) {
-                apply(s.copy(display = s.display.copy(hwAa1 = it)))
-            }
-            // Hardware & upscaling compatibility fixes now live in the dedicated
-            // "Fixes" tab (FixesTab) to keep Render focused on quality/display.
-            SettingsDivider()
-            ToggleRow(
-                str("renderer.hwMipmapping.label"),
-                s.graphics.hwMipmap,
-                description = str("renderer.hwMipmapping.description"),
-                field = "hwMipmap",
-            ) {
-                apply(s.copy(graphics = s.graphics.copy(hwMipmap = it)))
-            }
-            SettingsDivider()
-            // TriFilter is signed (-1 = Auto). Map enum range onto 0..3.
-            val triLabels = listOf("Auto", "Off", "PS2", "Forced")
-            val triIdx = (s.hwFixes.triFilter + 1).coerceIn(0, 3)
-            SegmentedRow(
-                label = str("renderer.trilinear.label"),
-                options = triLabels,
-                selectedIndex = triIdx,
-                description = str("renderer.trilinear.description"),
-                onChange = { apply(s.copy(hwFixes = s.hwFixes.copy(triFilter = it - 1))) },
-                field = "triFilter",
-            )
-            SettingsDivider()
-            val anisoLabels = listOf("Off", "2x", "4x", "8x", "16x")
-            val anisoVals = listOf(0, 2, 4, 8, 16)
-            val anisoIdx = anisoVals.indexOf(s.hwFixes.maxAnisotropy).coerceAtLeast(0)
-            SegmentedRow(
-                label = str("renderer.anisotropic.label"),
-                options = anisoLabels,
-                selectedIndex = anisoIdx,
-                description = str("renderer.anisotropic.description"),
-                onChange = { apply(s.copy(hwFixes = s.hwFixes.copy(maxAnisotropy = anisoVals[it]))) },
-                field = "maxAnisotropy",
-            )
-            SettingsDivider()
-            // GPU profile override. Auto resolves at device init via
-            // GpuProfileDetector::Resolve (vendor strings + Android ro.soc.*
-            // hints). Mali uses ARM_shader_framebuffer_fetch over texture
-            // barriers; Adreno uses the EXT fetch / generic path; PowerVR
-            // (Imagination) uses EXT/PLS like Adreno but is its own tile-based
-            // GPU family; Xclipse (Samsung Exynos, AMD-RDNA2) forces framebuffer
-            // fetch OFF on Vulkan (its ROAA path is broken) — pick it if the auto
-            // 0x144D vendor guess doesn't fire on your driver. Marginal otherwise.
-            // Changing requires a renderer restart — CheckFeatures
-            // runs once at device init, so we kick MainActivityRuntime.restart() the same way
-            // RestartButton does.
-            SegmentedRow(
-                label = str("renderer.gpuProfile.label"),
-                options = listOf("Auto", "Mali", "Adreno", "PowerVR", "Xclipse"),
-                selectedIndex = s.hwFixes.gpuProfile.coerceIn(0, 4),
-                description = str("renderer.gpuProfile.description"),
-                onChange = {
-                    apply(s.copy(hwFixes = s.hwFixes.copy(gpuProfile = it)))
-                },
-                field = "gpuProfile",
-            )
-            // Here rather than among the texture pack rows, where it used to sit: a GS dump is a
-            // renderer bug report. The in-game menu's Session page has the one-tap version.
-            SettingsDivider()
-            GsDumpCaptureRow()
         }
     }
 }

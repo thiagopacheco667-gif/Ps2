@@ -103,11 +103,12 @@ internal fun QuickProfilesSection(
     // "Custom" is not a preset: it is shown whenever the values match none of the profiles (the
     // player tuned something by hand), and picking it changes nothing, so those tweaks are kept.
     val matched = profiles.indexOfFirst { it.matches(s) }
-    SegmentedRow(
-        label = str("nexus.profile.label"),
+    // Nexus2 (the approved editor's "Perfil rápido", 20/12): the profiles as a three-column grid under the section's
+    // label; the pad still reaches them as one row ("segmented-grid:" + the label).
+    SegmentedGridRow(
+        label = "",
         options = profiles.map { str(it.labelKey) } + str("nexus.profile.custom"),
         selectedIndex = if (matched >= 0) matched else profiles.size,
-        description = str("nexus.profile.description"),
         onChange = { i -> profiles.getOrNull(i)?.let { apply(it.applyTo(s)) } },
     )
     SettingsDivider()

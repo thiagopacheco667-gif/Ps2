@@ -7,7 +7,7 @@ here). It opens on the Início with every approved choice on. The repository is 
 and the video frame embedded in the editor were replaced with a plain navy tile (the art belongs to the games'
 publishers); the app's picture shows its empty cases too, so the two sides compare the same thing.
 
-Usage: capture_editor.py OUT.png [--bib | --mc | --mcfly]      (needs: pip install playwright; Google Chrome installed)
+Usage: capture_editor.py OUT.png [--bib | --mc | --mcfly | --aj | --ajgraf | --ajjogo | --ig]      (needs: pip install playwright; Google Chrome installed)
 --bib photographs the Biblioteca instead (second stage, 19/12): the editor is switched to it the way its own "Ver a luz
 de novo" button does, and the picture is taken 7.7 s later, when the entrance light is over, the lid has settled and the
 slow wave over BIBLIOTECA is between two passes (it passes every 5.2 s from 4.15 s on).
@@ -15,6 +15,9 @@ slow wave over BIBLIOTECA is between two passes (it passes every 5.2 s from 4.15
 card has seated, the panel and the guide line are up).
 --mcfly photographs the opening flight at 150, 300 and 450 ms into OUT_0150.png and so on: the page's clock is frozen
 and every animation is stopped at that moment, so the pictures fall on the editor's exact times.
+--aj, --ajgraf, --ajjogo and --ig photograph the Configurações (fourth stage, 20/12), in their approved "Depois" state:
+the Ajustes list (opened the way its card's "Abrir Ajustes" button does), its Gráficos page, the Gráficos page of a game
+(the card's "Página de um jogo", Bully) and the in-game menu ("Abrir menu do jogo", Bully).
 """
 import pathlib, sys
 from playwright.sync_api import sync_playwright
@@ -62,6 +65,31 @@ def memcard_flight(out):
         b.close()
 
 
+AJ = {
+    '--aj': ("document.getElementById('ajopen').click()", None, '#ajscr'),
+    '--ajgraf': ("document.getElementById('ajopen').click()", "document.querySelector('#ajscr [data-go=\"graf\"]').click()", '#ajscr'),
+    '--ajjogo': ("document.getElementById('ajgame').click()", None, '#ajscr'),
+    '--ig': ("document.getElementById('igopen').click()", None, '#igscr'),
+}
+
+
+def settings(out, mode):
+    first, then, el = AJ[mode]
+    with sync_playwright() as p:
+        b = p.chromium.launch(channel='chrome')
+        pg = b.new_page(viewport={'width': 1200, 'height': 1150}, device_scale_factor=3)
+        pg.goto((HERE / 'editor-inicio.html').as_uri(), wait_until='load', timeout=120_000)
+        pg.evaluate('document.fonts.ready')
+        pg.wait_for_timeout(6_000)
+        pg.evaluate(first)
+        pg.wait_for_timeout(1_500)
+        if then:
+            pg.evaluate(then)
+            pg.wait_for_timeout(800)
+        pg.locator(el).screenshot(path=out, animations='allow')
+        b.close()
+
+
 def main(out, bib=False):
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome')
@@ -80,7 +108,10 @@ def main(out, bib=False):
 
 
 if __name__ == '__main__':
-    if '--mc' in sys.argv:
+    mode = next((a for a in sys.argv if a in AJ), None)
+    if mode:
+        settings(sys.argv[1], mode)
+    elif '--mc' in sys.argv:
         memcard(sys.argv[1])
     elif '--mcfly' in sys.argv:
         memcard_flight(sys.argv[1])
