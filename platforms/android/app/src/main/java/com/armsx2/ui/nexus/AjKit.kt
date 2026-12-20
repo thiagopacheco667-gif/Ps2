@@ -65,33 +65,58 @@ import androidx.compose.ui.unit.sp
  * Sizes are the editor's CSS pixels as dp (its phone is 443 px wide, the app's reference phone 443 dp).
  */
 object Aj {
-    val Text = Color(0xFFEAF2FF)
-    val Muted = Color(0xFF8A9BBD)
-    val Soft = Color(0xFFC8DCFF)
-    val Blue = Color(0xFF8CC0FF)
-    val Ink = Color(0xFF050B1C)
+    // Nexus2 (owner 20/12, "Grafite neutro" from the layouts page): neutral greys with no blue cast; the blue only on
+    // switches, the chosen option and the focus ring. The in-game menu does not use these colours.
+    val Text = Color(0xFFECEFF4)
+    val Muted = Color(0xFF9AA2AF)
+    val Soft = Color(0xFFC4CBD6)
+    val Blue = Color(0xFF7FB3FF)
+    val Ink = Color(0xFF101216)
     val Danger = Color(0xFFFF6B7A)
     val DangerText = Color(0xFFFF8A95)
 
-    /** Hairline between rows, rgba(140,192,255,.12). */
-    val Line = Color(0x1F8CC0FF)
-    val CardBorder = Color(0x248CC0FF)
-    val CardTop = Color(0x9E121E3E)
-    val CardBottom = Color(0x800A1430)
-    val IconTile = Color(0x8C2E4070)
-    val ButtonFill = Color(0xB3121E3E)
-    val ButtonBorder = Color(0x2E8CC0FF)
-    val SegTrack = Color(0x990A1430)
-    val SegOn = Color(0x298CC0FF)
-    val SegOnEdge = Color(0x668CC0FF)
-    val GridOff = Color(0x522E4070)
+    /** Hairline between rows. */
+    val Line = Color(0xFF22262D)
+    val CardBorder = Color(0xFF262A32)
+    val CardTop = Color(0xFF181B21)
+    val CardBottom = Color(0xFF181B21)
+    val IconTile = Color(0xFF22262E)
+    val ButtonFill = Color(0xFF181B21)
+    val ButtonBorder = Color(0xFF2C313A)
+    val SegTrack = Color(0xFF1C1F25)
+    val SegOn = Color(0xFF2B3039)
+    val SegOnEdge = Color(0xFF3A414D)
+    val GridOff = Color(0xFF22262E)
+    /** Neutral chip and pill. */
+    val Chip = Color(0xFF262B34)
+    val ChipText = Color(0xFFD6DCE6)
 
-    /** The page background: #0A1430 → #050B1C at 52 % → #01030A. */
-    val Background = Brush.verticalGradient(0f to Color(0xFF0A1430), 0.52f to Color(0xFF050B1C), 1f to Color(0xFF01030A))
+    /** The page background: graphite, a touch lighter at the top. */
+    val Background = Brush.verticalGradient(0f to Color(0xFF14171C), 0.52f to Color(0xFF101216), 1f to Color(0xFF0C0D10))
     val CardFill = Brush.verticalGradient(listOf(CardTop, CardBottom))
 
     val Font = com.armsx2.ui.theme.NexusPlexCondensed
 }
+
+/** The Material colours of the Ajustes pages in the same graphite, for the parts they draw with the theme. */
+fun androidx.compose.material3.ColorScheme.ajGraphite(): androidx.compose.material3.ColorScheme = copy(
+    primary = Aj.Blue,
+    onPrimary = Aj.Ink,
+    primaryContainer = Aj.SegOn,
+    onPrimaryContainer = Aj.Text,
+    secondary = Aj.Blue,
+    onSecondary = Aj.Ink,
+    secondaryContainer = Aj.SegOn,
+    onSecondaryContainer = Aj.Text,
+    background = Color(0xFF101216),
+    onBackground = Aj.Text,
+    surface = Color(0xFF181B21),
+    onSurface = Aj.Text,
+    surfaceVariant = Color(0xFF22262E),
+    onSurfaceVariant = Aj.Muted,
+    outline = Aj.SegOnEdge,
+    outlineVariant = Aj.CardBorder,
+)
 
 /** Inside an [AjCard]: rows draw their hairline (the editor's `.dS-row + .dS-row::before`). */
 val LocalAjInCard = staticCompositionLocalOf { false }
@@ -268,13 +293,13 @@ fun AjRow(
     }
 }
 
-/** The pill at the end of a row (`.dS-pill`): 13 px semibold #8CC0FF on rgba(140,192,255,.14). */
+/** The pill at the end of a row: 13 px semibold, neutral in the graphite palette (owner 20/12, "Grafite neutro"). */
 @Composable
 fun AjPill(text: String) {
     Text(
         text,
-        Modifier.clip(RoundedCornerShape(50)).background(Aj.Blue.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 5.dp),
-        fontFamily = Aj.Font, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Aj.Blue, maxLines = 1,
+        Modifier.clip(RoundedCornerShape(50)).background(Aj.Chip).padding(horizontal = 10.dp, vertical = 5.dp),
+        fontFamily = Aj.Font, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Aj.ChipText, maxLines = 1,
     )
 }
 
@@ -283,9 +308,9 @@ fun AjPill(text: String) {
 fun AjChip(text: String, accent: Color? = null) {
     Text(
         text,
-        Modifier.clip(RoundedCornerShape(50)).background(accent?.copy(alpha = 0.16f) ?: Aj.Blue.copy(alpha = 0.10f))
+        Modifier.clip(RoundedCornerShape(50)).background(accent?.copy(alpha = 0.16f) ?: Aj.Chip)
             .padding(horizontal = 10.dp, vertical = 3.dp),
-        fontFamily = Aj.Font, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = accent ?: Aj.Soft, maxLines = 1,
+        fontFamily = Aj.Font, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = accent ?: Aj.ChipText, maxLines = 1,
     )
 }
 
@@ -353,7 +378,7 @@ fun AjSegmented(
 fun AjOutlineButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(14.dp)
     Box(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).border(1.dp, Aj.Blue.copy(alpha = 0.35f), shape).clickable(onClick = onClick),
+        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).border(1.dp, Aj.SegOnEdge, shape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, fontFamily = Aj.Font, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Aj.Soft)
