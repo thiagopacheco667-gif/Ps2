@@ -103,6 +103,8 @@ def bar(out):
         pg.evaluate('document.fonts.ready')
         pg.clock.run_for(6_000)
         pg.wait_for_timeout(1_500)
+        # Stop the clock from flowing with real time, so only run_for moves it (taking a picture takes time too).
+        pg.clock.pause_at(pg.evaluate('Date.now()') + 50)
 
         def shot(ms):
             box = pg.locator('#phone').bounding_box()
