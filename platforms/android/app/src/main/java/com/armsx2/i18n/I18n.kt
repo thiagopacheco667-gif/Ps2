@@ -650,6 +650,8 @@ private val BASE_EN: Map<String, String> = mapOf(
     "nexus.settings.audio.desc" to "Volume, latency and sync",
     "nexus.settings.emulation.desc" to "Accuracy, speed, recompilers, core options",
     "nexus.settings.graphics.desc" to "Renderer, resolution, aspect ratio, filters, patches",
+    "nexus.ingame.speed" to "Speed",
+    "renderer.upscale.native" to "Native",
     "nexus.ingame.settingsForGame" to "Settings for this game",
     "nexus.ingame.saveState" to "Save state",
     "nexus.ingame.loadState" to "Load state",

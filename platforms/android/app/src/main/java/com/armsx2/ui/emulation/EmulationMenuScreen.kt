@@ -1,5 +1,6 @@
 package com.armsx2.ui.emulation
 
+import com.armsx2.ui.settings.shownLabel
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
@@ -789,7 +790,11 @@ private fun FriendsButton(onOpenFriends: () -> Unit) {
             .clickable(onClick = onOpenFriends),
         contentAlignment = Alignment.Center,
     ) {
-        com.armsx2.ui.friends.FriendsGlyphWithBadge(color = com.armsx2.ui.nexus.Aj.Soft, glyphSize = 20.sp)
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_aj_friends),
+            contentDescription = null, tint = com.armsx2.ui.nexus.Aj.Soft, modifier = Modifier.size(20.dp),
+        )
+        com.armsx2.ui.friends.FriendsCountBadge(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
     }
 }
 
@@ -1027,7 +1032,7 @@ private fun PerformanceOverview(settings: com.armsx2.config.Settings) {
     val items = listOf(
         str("nexus.ingame.ov.fps") to (if (fps > 0.5f) "${fps.roundToInt()}" else na),
         str("nexus.ingame.ov.speed") to (if (settings.frameLimit.frameLimitEnable) "${settings.frameLimit.nominalSpeedPercent}%" else str("setup.toggle.off")),
-        str("nexus.ingame.ov.res") to (com.armsx2.ui.settings.UPSCALE_OPTIONS.firstOrNull { it.value == settings.output.upscaleFloat }?.label
+        str("nexus.ingame.ov.res") to (com.armsx2.ui.settings.UPSCALE_OPTIONS.firstOrNull { it.value == settings.output.upscaleFloat }?.shownLabel()
             ?: "${(settings.output.upscaleFloat * 100f).roundToInt()}%"),
     )
     // The editor's tiles (`.iD-tile`): the value large and light, its name under it in plain case.
@@ -1130,7 +1135,6 @@ private fun InGameUiSection(state: EmulationMenuUiState, viewModel: EmulationMen
         MenuSwitchRow(str("secondScreen.label"), com.armsx2.SecondScreen.enabled.value) { on ->
             com.armsx2.SecondScreen.set(context.applicationContext, on)
         }
-        Spacer(Modifier.height(6.dp))
         MenuSwitchRow(str("perf.frameLimit.label"), state.settings.frameLimit.frameLimitEnable, field = "frameLimitEnable") { value ->
             viewModel.updateSettings { it.copy(frameLimit = it.frameLimit.copy(frameLimitEnable = value)) }
         }
@@ -1351,7 +1355,7 @@ private fun GraphicsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
         title = str("renderer.upscale.label"),
         // Share the full settings-tab list so the sub-native 0.25/0.5/0.75/Native
         // options aren't dropped in the in-game quick menu.
-        options = com.armsx2.ui.settings.UPSCALE_OPTIONS.map { it.value to it.label },
+        options = com.armsx2.ui.settings.UPSCALE_OPTIONS.map { it.value to it.shownLabel() },
         selected = settings.output.upscaleFloat,
         onSelect = viewModel::setUpscale,
         field = "upscaleFloat",
@@ -1658,26 +1662,19 @@ private fun GraphicsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
 private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMenuViewModel) {
     val settings = state.settings
     PerformanceOverview(settings)
-    MenuSwitchRow(str("perf.autoTune.label"), settings.emuCore.autoTune, description = str("perf.autoTune.description"), field = "autoTune") {
-        viewModel.updateSettings { current -> current.copy(emuCore = current.emuCore.copy(autoTune = it)) }
-    }
-    SectionCard(str("perf.speedLimit.label"), field = "nominalSpeedPercent") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (settings.frameLimit.frameLimitEnable) "${settings.frameLimit.nominalSpeedPercent}%" else str("setup.toggle.off"),
-                modifier = Modifier.weight(1f),
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Switch(
-                checked = settings.frameLimit.frameLimitEnable,
-                onCheckedChange = { enabled ->
-                    viewModel.updateSettings { it.copy(frameLimit = it.frameLimit.copy(frameLimitEnable = enabled)) }
-                },
-            )
+    // The editor's "Velocidade" card: the automatic tuning and the speed limit together.
+    SectionCard(str("nexus.ingame.speed")) {
+        MenuSwitchRow(str("perf.autoTune.label"), settings.emuCore.autoTune, description = str("perf.autoTune.description"), field = "autoTune") {
+            viewModel.updateSettings { current -> current.copy(emuCore = current.emuCore.copy(autoTune = it)) }
         }
-        Spacer(Modifier.height(8.dp))
+        MenuSwitchRow(
+            str("perf.speedLimit.label"),
+            settings.frameLimit.frameLimitEnable,
+            description = if (settings.frameLimit.frameLimitEnable) "${settings.frameLimit.nominalSpeedPercent}%" else str("setup.toggle.off"),
+            field = "nominalSpeedPercent",
+        ) { enabled ->
+            viewModel.updateSettings { it.copy(frameLimit = it.frameLimit.copy(frameLimitEnable = enabled)) }
+        }
         HorizontalOptionRow(
             options = listOf(50, 75, 90, 100, 110, 125, 150, 200).map { it to "$it%" },
             selected = settings.frameLimit.nominalSpeedPercent,
@@ -1691,23 +1688,18 @@ private fun PerformancePane(state: EmulationMenuUiState, viewModel: EmulationMen
         MenuSwitchRow(str("overlay.toggle.fps"), settings.osd.osdShowFps, field = "osdShowFps") { value ->
             viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowFps = value)) }
         }
-        Spacer(Modifier.height(6.dp))
         MenuSwitchRow(str("overlay.toggle.emulationSpeed"), settings.osd.osdShowSpeed, field = "osdShowSpeed") { value ->
             viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowSpeed = value)) }
         }
-        Spacer(Modifier.height(6.dp))
         MenuSwitchRow(str("overlay.toggle.cpuUsage"), settings.osd.osdShowCpu, field = "osdShowCpu") { value ->
             viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowCpu = value)) }
         }
-        Spacer(Modifier.height(6.dp))
         MenuSwitchRow(str("overlay.toggle.gpuUsage"), settings.osd.osdShowGpu, field = "osdShowGpu") { value ->
             viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowGpu = value)) }
         }
-        Spacer(Modifier.height(6.dp))
         MenuSwitchRow(str("overlay.toggle.internalResolution"), settings.osd.osdShowResolution, field = "osdShowResolution") { value ->
             viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowResolution = value)) }
         }
-        Spacer(Modifier.height(6.dp))
         MenuSwitchRow(str("overlay.toggle.onScreenNotifications"), settings.osd.osdShowMessages, field = "osdShowMessages") { value ->
             viewModel.updateSettings { it.copy(osd = it.osd.copy(osdShowMessages = value)) }
         }
@@ -1848,13 +1840,9 @@ private fun RecompilerSection(state: EmulationMenuUiState, viewModel: EmulationM
     val settings = state.settings
     Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
         MenuSwitchRow("EE (R5900)", settings.cpu.recEE, field = "recEE") { value -> viewModel.updateSettings { it.copy(cpu = it.cpu.copy(recEE = value)) } }
-        Spacer(Modifier.height(6.dp))
         MenuSwitchRow("IOP (R3000)", settings.cpu.recIOP, field = "recIOP") { value -> viewModel.updateSettings { it.copy(cpu = it.cpu.copy(recIOP = value)) } }
-        Spacer(Modifier.height(6.dp))
         MenuSwitchRow("VU0", settings.cpu.recVU0, field = "recVU0") { value -> viewModel.updateSettings { it.copy(cpu = it.cpu.copy(recVU0 = value)) } }
-        Spacer(Modifier.height(6.dp))
         MenuSwitchRow("VU1", settings.cpu.recVU1, field = "recVU1") { value -> viewModel.updateSettings { it.copy(cpu = it.cpu.copy(recVU1 = value)) } }
-        Spacer(Modifier.height(6.dp))
         MenuSwitchRow("Fastmem", settings.cpu.enableFastmem, field = "enableFastmem") { value -> viewModel.updateSettings { it.copy(cpu = it.cpu.copy(enableFastmem = value)) } }
     }
 }
@@ -1950,7 +1938,6 @@ private fun ControlsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVi
         // swamp this pane, and you set them once rather than mid-session.
     }
     CompactAction(str("pad.controllerMapping"), "⌁", Modifier.fillMaxWidth(), viewModel::openControlsManager)
-    Spacer(Modifier.height(6.dp))
     CompactAction(str("pad.editTouchLayout"), "✥", Modifier.fillMaxWidth(), viewModel::editTouchControls)
     Spacer(Modifier.height(6.dp))
     // Sits with the touch layout because it's the same job: what the on-screen pad LOOKS
@@ -2215,6 +2202,15 @@ internal fun SectionCard(title: String, field: String? = null, restart: Boolean 
     // Nexus2 (the approved editor, 20/12): a label over a card (`.iD-lab` + `.iD-card`). Rows span the card and draw a
     // hairline between them; anything else in it keeps 14 dp from the edges.
     val tint = com.armsx2.ui.settings.rowTint(field, fillAlpha = 0.42f, outlineAlpha = 0.34f)
+    if (com.armsx2.ui.nexus.LocalAjInCard.current) {
+        // Already inside a card (a closed group): the title over the content, between hairlines, no second card.
+        Column(Modifier.fillMaxWidth().ajRowLine(14.dp, 14.dp).padding(start = 14.dp, end = 14.dp, top = 12.dp)) {
+            Text(title, Modifier.overrideMarker(tint, 16.sp).padding(bottom = 8.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                color = com.armsx2.ui.nexus.Aj.Muted)
+            androidx.compose.runtime.CompositionLocalProvider(com.armsx2.ui.nexus.LocalAjCardInset provides 14.dp) { content() }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(

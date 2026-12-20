@@ -66,6 +66,10 @@ internal data class UpscaleOption(val value: Float, val label: String)
 // Shared so the in-game quick Graphics pane (EmulationMenuScreen) shows the exact same
 // scale list — including the sub-native 0.25/0.5/0.75/Native options that its old
 // hardcoded list omitted.
+/** The option's name in the interface language ("Nativa" in Portuguese; the multipliers read the same everywhere). */
+@Composable
+internal fun UpscaleOption.shownLabel(): String = if (value == 1.0f) str("renderer.upscale.native") else label
+
 internal val UPSCALE_OPTIONS = listOf(
     // Sub-native (issue #207) — fewer pixels = big perf win on low/mid devices,
     // at the cost of sharpness. The GS only clamps the upper bound, so these are
@@ -145,7 +149,7 @@ fun RendererTab(state: MutableState<Settings>) {
             val upscaleIndex = if (showCustom) customIndex else presetIndex
             SegmentedGridRow(
                 label = str("renderer.upscale.label"),
-                options = UPSCALE_OPTIONS.map { it.label } + str("renderer.upscale.custom"),
+                options = UPSCALE_OPTIONS.map { it.shownLabel() } + str("renderer.upscale.custom"),
                 selectedIndex = upscaleIndex,
                 columns = 4,
                 description = str("renderer.upscale.description"),

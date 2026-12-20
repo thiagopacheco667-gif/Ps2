@@ -44,18 +44,20 @@ fun RendererBackendSection(state: MutableState<Settings>) {
 
     if (settings.output.renderer == "vulkan") {
         SettingsDivider()
-        com.armsx2.ui.common.DriverManagerSection()
+        androidx.compose.foundation.layout.Box(Modifier.ajBleedPad()) { com.armsx2.ui.common.DriverManagerSection() }
     } else if (settings.output.renderer == "opengl") {
         // OpenGL's "custom driver" is ANGLE — the GL analogue of the Vulkan driver list.
         SettingsDivider()
-        com.armsx2.ui.common.AngleDriverSection(settings.display.useAngleOpenGL) { on ->
-            InGameOverlay.saveSettings(settings.copy(display = settings.display.copy(useAngleOpenGL = on)))
+        androidx.compose.foundation.layout.Box(Modifier.ajBleedPad()) {
+            com.armsx2.ui.common.AngleDriverSection(settings.display.useAngleOpenGL) { on ->
+                InGameOverlay.saveSettings(settings.copy(display = settings.display.copy(useAngleOpenGL = on)))
+            }
         }
     }
 
     SettingsDivider()
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.End,
     ) {
         OutlinedButton(onClick = MainActivityRuntime::restart, shape = RoundedCornerShape(13.dp)) {
@@ -63,3 +65,6 @@ fun RendererBackendSection(state: MutableState<Settings>) {
         }
     }
 }
+
+/** Inside a card the driver blocks keep the rows' 16 dp from its edges (the approved editor's rows), 12 dp above and below. */
+private fun Modifier.ajBleedPad(): Modifier = this.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)

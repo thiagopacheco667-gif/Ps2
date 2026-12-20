@@ -70,6 +70,9 @@ internal object Nx {
     val CapsuleEdge: Color get() = accent.value.copy(alpha = 0.40f)
 }
 
+/** The night palette of the in-game menu in the interface blue, for the settings pages too. */
+internal fun ColorScheme.nexusInGameScheme(): ColorScheme = nexusInGame(Color(0xFF8CC0FF))
+
 /** The menu's colours: the app's own blues instead of the game's cover colour. */
 internal fun ColorScheme.nexusInGame(accent: Color = Nx.Blue): ColorScheme = copy(
     primary = accent,

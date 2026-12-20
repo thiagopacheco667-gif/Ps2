@@ -144,7 +144,11 @@ fun rememberGameAccent(game: GameInfo?): Color? {
  */
 fun ColorScheme.withGameAccent(accent: Color?): ColorScheme {
     if (accent == null) return this
-    val onAccent = if (accent.luminance() > 0.45f) Color(0xFF101317) else Color.White
+    // Nexus2 (owner 19/12, Ajustes item 2): the text colour with the higher contrast on the accent. The old 0.45 cut chose
+    // white on 7 of 11 genre colours at 2.3–3.2:1; the night ink passes 6:1 on every one.
+    val ink = Color(0xFF050B1C)
+    fun contrast(a: Color, b: Color): Float { val hi = maxOf(a.luminance(), b.luminance()); val lo = minOf(a.luminance(), b.luminance()); return (hi + 0.05f) / (lo + 0.05f) }
+    val onAccent = if (contrast(accent, ink) >= contrast(accent, Color.White)) ink else Color.White
     return copy(
         primary = accent,
         onPrimary = onAccent,
