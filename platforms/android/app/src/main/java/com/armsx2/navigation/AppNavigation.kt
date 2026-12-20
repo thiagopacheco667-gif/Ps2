@@ -5,10 +5,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.EaseIn
 import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -55,9 +55,9 @@ import com.armsx2.ui.textures.TextureManagerScreen
 import com.armsx2.ui.settingshub.SettingsScreen
 
 /** Início <-> Biblioteca (approved 17/12, item 3): the new screen fades in over the old one, which stays
- *  under it at full opacity until the 220 ms are over; drawn on top so the old one never covers it.
+ *  under it at full opacity until the 220 ms are over (its "fade" holds 1 and only drops on the last
+ *  millisecond, when the new screen already covers it); drawn on top so the old one never covers it.
  *  With the phone's reduced animations, both switch at once. */
-@OptIn(ExperimentalAnimationApi::class)
 private fun homeLibraryTransform(reduced: Boolean): ContentTransform {
     val t = if (reduced) {
         EnterTransition.None togetherWith ExitTransition.None
@@ -65,7 +65,7 @@ private fun homeLibraryTransform(reduced: Boolean): ContentTransform {
         (
             fadeIn(tween(durationMillis = 220, easing = EaseOut)) +
                 scaleIn(initialScale = 0.96f, animationSpec = tween(durationMillis = 220, easing = EaseOut))
-            ) togetherWith ExitTransition.KeepUntilTransitionsFinished
+            ) togetherWith fadeOut(keyframes { durationMillis = 220; 1f at 219 })
     }
     t.targetContentZIndex = 1f
     return t.using(SizeTransform(clip = false))
