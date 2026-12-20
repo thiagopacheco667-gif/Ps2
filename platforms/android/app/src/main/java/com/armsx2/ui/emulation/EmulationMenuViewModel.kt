@@ -20,7 +20,7 @@ enum class EmulationMenuTab(val titleKey: String) {
     Fixes("nexus.ingame.compatibility"),
     Controls("nexus.ingame.controls"),
     Options("nexus.ingame.systemTools"),
-    Achievements("nexus.ingame.achievementsTab"),
+    Achievements("ra.title"),
     // No Friends tab. It lived at the end of a rail that scrolls, so reaching it meant knowing it
     // was there and then hunting for it — it is a header button with its own overlay instead.
 }
