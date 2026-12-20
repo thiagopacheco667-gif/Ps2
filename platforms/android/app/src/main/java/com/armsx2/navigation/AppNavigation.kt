@@ -58,17 +58,16 @@ import com.armsx2.ui.settingshub.SettingsScreen
  *  under it at full opacity until the 220 ms are over (its "fade" holds 1 and only drops on the last
  *  millisecond, when the new screen already covers it); drawn on top so the old one never covers it.
  *  With the phone's reduced animations, both switch at once. */
-private fun homeLibraryTransform(reduced: Boolean): ContentTransform {
-    val t = if (reduced) {
-        EnterTransition.None togetherWith ExitTransition.None
-    } else {
-        (
-            fadeIn(tween(durationMillis = 220, easing = EaseOut)) +
-                scaleIn(initialScale = 0.96f, animationSpec = tween(durationMillis = 220, easing = EaseOut))
-            ) togetherWith fadeOut(keyframes { durationMillis = 220; 1f at 219 })
-    }
-    t.targetContentZIndex = 1f
-    return t.using(SizeTransform(clip = false))
+private fun homeLibraryTransform(reduced: Boolean): ContentTransform = if (reduced) {
+    ContentTransform(EnterTransition.None, ExitTransition.None, targetContentZIndex = 1f, sizeTransform = SizeTransform(clip = false))
+} else {
+    ContentTransform(
+        targetContentEnter = fadeIn(tween(durationMillis = 220, easing = EaseOut)) +
+            scaleIn(initialScale = 0.96f, animationSpec = tween(durationMillis = 220, easing = EaseOut)),
+        initialContentExit = fadeOut(keyframes { durationMillis = 220; 1f at 219 }),
+        targetContentZIndex = 1f,
+        sizeTransform = SizeTransform(clip = false),
+    )
 }
 
 @Composable
