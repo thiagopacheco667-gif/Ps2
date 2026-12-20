@@ -245,36 +245,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
         )
     }
 
-    // Nexus2 (the approved editor's in-game menu, owner 19/12, item 6): buttons, switches and focus in the interface
-    // blue #8CC0FF; the game's genre colour only on its own chip (in action games the whole menu was red and the red of
-    // Fechar disappeared in it).
-    val accent = com.armsx2.ui.nexus.Aj.Blue
-    androidx.compose.runtime.SideEffect { Nx.accent.value = accent }
-    val baseScheme = MaterialTheme.colorScheme
-    val menuScheme = androidx.compose.runtime.remember(baseScheme, accent) { baseScheme.nexusInGame(accent) }
-    // Nexus2 (item 10): the menu reads in the editor's interface face, IBM Plex Sans Condensed.
-    val baseType = MaterialTheme.typography
-    val menuType = androidx.compose.runtime.remember(baseType) {
-        val face = com.armsx2.ui.theme.NexusPlexCondensed
-        baseType.copy(
-            displayLarge = baseType.displayLarge.copy(fontFamily = face),
-            displayMedium = baseType.displayMedium.copy(fontFamily = face),
-            displaySmall = baseType.displaySmall.copy(fontFamily = face),
-            headlineLarge = baseType.headlineLarge.copy(fontFamily = face),
-            headlineMedium = baseType.headlineMedium.copy(fontFamily = face),
-            headlineSmall = baseType.headlineSmall.copy(fontFamily = face),
-            titleLarge = baseType.titleLarge.copy(fontFamily = face),
-            titleMedium = baseType.titleMedium.copy(fontFamily = face),
-            titleSmall = baseType.titleSmall.copy(fontFamily = face),
-            bodyLarge = baseType.bodyLarge.copy(fontFamily = face),
-            bodyMedium = baseType.bodyMedium.copy(fontFamily = face),
-            bodySmall = baseType.bodySmall.copy(fontFamily = face),
-            labelLarge = baseType.labelLarge.copy(fontFamily = face),
-            labelMedium = baseType.labelMedium.copy(fontFamily = face),
-            labelSmall = baseType.labelSmall.copy(fontFamily = face),
-        )
-    }
-    MaterialTheme(colorScheme = menuScheme, typography = menuType) {
+    NexusMenuTheme {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxWidth < 700.dp
         // The one place the layout is chosen is the one place that tells the pad which way it
@@ -524,7 +495,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
 }
 
 @Composable
-private fun MenuPage(
+internal fun MenuPage(
     state: EmulationMenuUiState,
     viewModel: EmulationMenuViewModel,
     compact: Boolean,
@@ -1070,7 +1041,7 @@ private fun PerformanceOverview(settings: com.armsx2.config.Settings) {
                     .padding(12.dp),
             ) {
                 Text(value, fontSize = 22.sp, fontWeight = FontWeight.Light, color = com.armsx2.ui.nexus.Aj.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
+                    style = androidx.compose.material3.LocalTextStyle.current.copy(fontFeatureSettings = "tnum"))
                 Text(label, fontSize = 12.sp, color = com.armsx2.ui.nexus.Aj.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp))
             }
@@ -2574,4 +2545,39 @@ private fun NexusPauseMusicSection() {
             }
         }
     }
+}
+
+/** The in-game menu's colours and type (also used by the editor × app test). */
+@Composable
+internal fun NexusMenuTheme(content: @Composable () -> Unit) {
+    // Nexus2 (the approved editor's in-game menu, owner 19/12, item 6): buttons, switches and focus in the interface
+    // blue #8CC0FF; the game's genre colour only on its own chip (in action games the whole menu was red and the red of
+    // Fechar disappeared in it).
+    val accent = com.armsx2.ui.nexus.Aj.Blue
+    androidx.compose.runtime.SideEffect { Nx.accent.value = accent }
+    val baseScheme = MaterialTheme.colorScheme
+    val menuScheme = androidx.compose.runtime.remember(baseScheme, accent) { baseScheme.nexusInGame(accent) }
+    // Nexus2 (item 10): the menu reads in the editor's interface face, IBM Plex Sans Condensed.
+    val baseType = MaterialTheme.typography
+    val menuType = androidx.compose.runtime.remember(baseType) {
+        val face = com.armsx2.ui.theme.NexusPlexCondensed
+        baseType.copy(
+            displayLarge = baseType.displayLarge.copy(fontFamily = face),
+            displayMedium = baseType.displayMedium.copy(fontFamily = face),
+            displaySmall = baseType.displaySmall.copy(fontFamily = face),
+            headlineLarge = baseType.headlineLarge.copy(fontFamily = face),
+            headlineMedium = baseType.headlineMedium.copy(fontFamily = face),
+            headlineSmall = baseType.headlineSmall.copy(fontFamily = face),
+            titleLarge = baseType.titleLarge.copy(fontFamily = face),
+            titleMedium = baseType.titleMedium.copy(fontFamily = face),
+            titleSmall = baseType.titleSmall.copy(fontFamily = face),
+            bodyLarge = baseType.bodyLarge.copy(fontFamily = face),
+            bodyMedium = baseType.bodyMedium.copy(fontFamily = face),
+            bodySmall = baseType.bodySmall.copy(fontFamily = face),
+            labelLarge = baseType.labelLarge.copy(fontFamily = face),
+            labelMedium = baseType.labelMedium.copy(fontFamily = face),
+            labelSmall = baseType.labelSmall.copy(fontFamily = face),
+        )
+    }
+    MaterialTheme(colorScheme = menuScheme, typography = menuType) { com.armsx2.ui.nexus.AjText(content) }
 }
