@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -134,6 +135,42 @@ internal fun NexusStatusStrip(modifier: Modifier = Modifier) {
         if (cpu > 0.5f) Stat({ drawChip() }, "${cpu.roundToInt()}%")
         if (gpu > 0.5f) Stat({ drawGpu() }, "${gpu.roundToInt()}%")
     }
+}
+
+/**
+ * Nexus2 (the approved editor's in-game menu, 20/12): the same readings as one quiet line under the game's name,
+ * "58 FPS · bateria 82% · 41 °C · 23:10", each only when there is a reading.
+ */
+@Composable
+internal fun NexusStatusLine(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val (battery, _) = com.armsx2.ui.common.batteryLevel()
+    val temp = remember { mutableFloatStateOf(Thermals.NONE) }
+    LaunchedEffect(Unit) {
+        temp.floatValue = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                Thermals.poll(context, 0L)
+                Thermals.cpu.takeIf { it != Thermals.NONE } ?: Thermals.battery
+            }.getOrDefault(Thermals.NONE)
+        }
+    }
+    val pattern = remember { if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a" }
+    val fmt = remember(pattern) { java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault()) }
+    var now by remember { androidx.compose.runtime.mutableStateOf(fmt.format(java.util.Date())) }
+    LaunchedEffect(fmt) { while (true) { now = fmt.format(java.util.Date()); kotlinx.coroutines.delay(10_000) } }
+    val fps = InGameOverlay.fpsAtOpen.floatValue
+    val batteryWord = com.armsx2.i18n.str("nexus.ingame.battery")
+    val parts = buildList {
+        if (fps > 0.5f) add("${fps.roundToInt()} FPS")
+        if (battery >= 0) add("$batteryWord $battery%")
+        if (temp.floatValue != Thermals.NONE) add("${temp.floatValue.roundToInt()} °C")
+        add(now)
+    }
+    Text(
+        parts.joinToString(" · "), modifier,
+        fontFamily = com.armsx2.ui.nexus.Aj.Font, fontSize = 12.sp, color = com.armsx2.ui.nexus.Aj.Muted, maxLines = 1,
+        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
+    )
 }
 
 @Composable

@@ -95,6 +95,22 @@ object Aj {
 /** Inside an [AjCard]: rows draw their hairline (the editor's `.dS-row + .dS-row::before`). */
 val LocalAjInCard = staticCompositionLocalOf { false }
 
+/** Padding of the card a row sits in (the in-game menu's cards keep their other content inset); rows reach the card's
+ *  edges through [ajBleed]. */
+val LocalAjCardInset = staticCompositionLocalOf { 0.dp }
+
+/** Lets a row span its card edge to edge when the card pads its content by [LocalAjCardInset]. */
+@Composable
+fun Modifier.ajBleed(): Modifier {
+    val edge = LocalAjCardInset.current
+    if (edge == 0.dp) return this
+    return this.layout { measurable, constraints ->
+        val e = edge.roundToPx()
+        val p = measurable.measure(constraints.copy(minWidth = (constraints.minWidth + e * 2).coerceAtMost(constraints.maxWidth + e * 2), maxWidth = constraints.maxWidth + e * 2))
+        layout(constraints.maxWidth, p.height) { p.placeRelative(-e, 0) }
+    }
+}
+
 /** The editor's interface face (IBM Plex Sans Condensed) at its own line heights, for a screen of the Configurações. */
 @Composable
 fun AjText(content: @Composable () -> Unit) {

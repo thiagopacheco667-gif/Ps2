@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import com.armsx2.ui.nexus.ajFocusRing
+import com.armsx2.ui.nexus.ajBleed
 import com.armsx2.ui.nexus.ajRowLine
 import com.armsx2.ui.nexus.ajSwitchSemantics
 import com.armsx2.ui.nexus.Aj
@@ -815,7 +816,7 @@ fun ToggleRow(
  *  changes (the marks still mean what they did). */
 @Composable
 private fun Modifier.ajRowBase(tint: RowTint): Modifier =
-    this.then(if (LocalAjInCard.current) Modifier.ajRowLine() else Modifier)
+    this.ajBleed().then(if (LocalAjInCard.current) Modifier.ajRowLine() else Modifier)
         .then(if (tint.mark != OverrideMark.None) Modifier.background(tint.container) else Modifier)
 
 @Composable

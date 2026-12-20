@@ -1,5 +1,12 @@
 package com.armsx2.ui.emulation
 
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.layout.heightIn
+import com.armsx2.ui.nexus.ajSwitchSemantics
+import com.armsx2.ui.nexus.ajRowLine
+import com.armsx2.ui.nexus.ajBleed
 import com.armsx2.ui.nexus.withGameAccent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -193,6 +200,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
     }
     BackHandler(onBack = {
         when {
+            MenuConfirm.ask.value != null -> MenuConfirm.ask.value = null
             discsOpen -> SwapDiscPanel.open.value = false
             friendsOpen -> friendsOpen = false
             else -> closeMenu()
@@ -218,30 +226,52 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
         )
     }
 
-    // Nexus2: the menu takes the running game's colour (from its cover, computed once per game).
-    val gameAccent = com.armsx2.ui.nexus.rememberGameAccent(MainActivityRuntime.currentGame.value)
-    val baseScheme = MaterialTheme.colorScheme
-    // Redesign (owner's request): the menu wears the app's own "PS2 clássico" blues, not the cover's
-    // colour, so it reads as part of Nexus2's system. The game's colour stays on the Home.
-    // Accent = the game's genre colour (action red, adventure blue…) over the Nexus2 night blue.
-    val accent = gameAccent ?: Color(0xFF8CC0FF)
+    // Nexus2 (owner 19/12, in-game item 1): Reiniciar and Fechar ask first, Cancelar already chosen, like the
+    // close shortcut. The game's name says which game.
+    MenuConfirm.ask.value?.let { ask ->
+        val title = MainActivityRuntime.currentGame.value?.title ?: "PlayStation 2"
+        val closing = ask == MenuConfirm.CLOSE
+        com.armsx2.ui.common.ConfirmOverlay(
+            title = str(if (closing) "nexus.ingame.confirmClose.title" else "nexus.ingame.confirmRestart.title").replace("{game}", title),
+            message = str(if (closing) "nexus.ingame.confirmClose.body" else "nexus.ingame.confirmRestart.body"),
+            confirmLabel = str(if (closing) "nexus.ingame.closeGame" else "memcard.restart"),
+            destructive = true,
+            idPrefix = "menu-$ask",
+            onConfirm = {
+                MenuConfirm.ask.value = null
+                if (closing) MainActivityRuntime.closeGame() else MainActivityRuntime.restart()
+            },
+            onDismiss = { MenuConfirm.ask.value = null },
+        )
+    }
+
+    // Nexus2 (the approved editor's in-game menu, owner 19/12, item 6): buttons, switches and focus in the interface
+    // blue #8CC0FF; the game's genre colour only on its own chip (in action games the whole menu was red and the red of
+    // Fechar disappeared in it).
+    val accent = com.armsx2.ui.nexus.Aj.Blue
     androidx.compose.runtime.SideEffect { Nx.accent.value = accent }
+    val baseScheme = MaterialTheme.colorScheme
     val menuScheme = androidx.compose.runtime.remember(baseScheme, accent) { baseScheme.nexusInGame(accent) }
-    // Nexus2 (owner's request): the in-game menu reads in Inter throughout; the app's display face
-    // stays for the app's own screens.
+    // Nexus2 (item 10): the menu reads in the editor's interface face, IBM Plex Sans Condensed.
     val baseType = MaterialTheme.typography
     val menuType = androidx.compose.runtime.remember(baseType) {
-        val inter = com.armsx2.ui.theme.NexusInter
+        val face = com.armsx2.ui.theme.NexusPlexCondensed
         baseType.copy(
-            displayLarge = baseType.displayLarge.copy(fontFamily = inter),
-            displayMedium = baseType.displayMedium.copy(fontFamily = inter),
-            displaySmall = baseType.displaySmall.copy(fontFamily = inter),
-            headlineLarge = baseType.headlineLarge.copy(fontFamily = inter),
-            headlineMedium = baseType.headlineMedium.copy(fontFamily = inter),
-            headlineSmall = baseType.headlineSmall.copy(fontFamily = inter),
-            titleLarge = baseType.titleLarge.copy(fontFamily = inter),
-            titleMedium = baseType.titleMedium.copy(fontFamily = inter),
-            titleSmall = baseType.titleSmall.copy(fontFamily = inter),
+            displayLarge = baseType.displayLarge.copy(fontFamily = face),
+            displayMedium = baseType.displayMedium.copy(fontFamily = face),
+            displaySmall = baseType.displaySmall.copy(fontFamily = face),
+            headlineLarge = baseType.headlineLarge.copy(fontFamily = face),
+            headlineMedium = baseType.headlineMedium.copy(fontFamily = face),
+            headlineSmall = baseType.headlineSmall.copy(fontFamily = face),
+            titleLarge = baseType.titleLarge.copy(fontFamily = face),
+            titleMedium = baseType.titleMedium.copy(fontFamily = face),
+            titleSmall = baseType.titleSmall.copy(fontFamily = face),
+            bodyLarge = baseType.bodyLarge.copy(fontFamily = face),
+            bodyMedium = baseType.bodyMedium.copy(fontFamily = face),
+            bodySmall = baseType.bodySmall.copy(fontFamily = face),
+            labelLarge = baseType.labelLarge.copy(fontFamily = face),
+            labelMedium = baseType.labelMedium.copy(fontFamily = face),
+            labelSmall = baseType.labelSmall.copy(fontFamily = face),
         )
     }
     MaterialTheme(colorScheme = menuScheme, typography = menuType) {
@@ -297,10 +327,10 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                         .fillMaxHeight()
                         .fillMaxWidth(0.96f)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
-                    shape = if (menuLeft) RoundedCornerShape(topEnd = 12.dp, bottomEnd = 12.dp)
-                        else RoundedCornerShape(topStart = 12.dp, bottomStart = 12.dp),
+                    shape = if (menuLeft) RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
+                        else RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
                     color = Nx.Glass, // frosted glass: night blue over the blurred game
-                    border = BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.05f)))),
+                    border = BorderStroke(1.dp, Color(0x298CC0FF)),
                     // Set explicitly: with a translucent colour Surface cannot work out the text
                     // colour, and untinted text (action titles) came out black.
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -527,18 +557,19 @@ private fun MenuPage(
                 .verticalScroll(scrollState)
                 .padding(bottom = 18.dp),
         ) {
-            if (compact) CompactMenuTabs(state.tab, viewModel::selectTab)
-            MenuHeader(compact, state.hardcore, state.richPresence, state.gameCRC, onOpenFriends, onResume, viewModel)
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                color = Nx.Hair,
-            )
+            MenuHeader(compact, state.hardcore, state.richPresence, state.gameCRC, onOpenFriends, onResume, viewModel, state.saveSlot)
+            if (compact) {
+                // The editor's "Ajustes deste jogo" label over the tabs.
+                Text(str("nexus.ingame.settingsForGame"), Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+                    fontSize = 13.sp, fontWeight = FontWeight.Medium, color = com.armsx2.ui.nexus.Aj.Muted)
+                CompactMenuTabs(state.tab, viewModel::selectTab)
+            }
             // Switching category: the new page rises in and fades up (a short, cheap layer animation;
             // only the shown pane is composed, so the pad's registry never sees two pages at once).
             val enter = remember(state.tab) { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(state.tab) { enter.animateTo(1f, tween(240, easing = EaseOut)) }
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp)
+                Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 12.dp)
                     .graphicsLayer {
                         alpha = 0.25f + 0.75f * enter.value
                         translationY = (1f - enter.value) * 14.dp.toPx()
@@ -577,7 +608,7 @@ private fun CompactMenuTabs(selected: EmulationMenuTab, onSelect: (EmulationMenu
         Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp),
+            .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         EmulationMenuTab.entries.forEach { tab ->
@@ -652,33 +683,34 @@ private fun MenuTab(tab: EmulationMenuTab, active: Boolean, onSelect: (Emulation
     // the strip on short screens. Resolves against the nearest scrollable ancestor.
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(active) { if (active) runCatching { bring.bringIntoView() } }
-    // Redesign: the same capsule as the wide layout's column, laid out in a row.
+    // The editor's tabs (`.iD-tab`): 44 px pills; the chosen one light glass with a blue edge (owner 19/12, item 4).
     val shape = RoundedCornerShape(50)
-    val fill by animateColorAsState(if (active) Nx.Capsule else Color.Transparent, tween(200), label = "tab-fill")
-    val edge by animateColorAsState(if (active) Nx.CapsuleEdge else Color.Transparent, tween(200), label = "tab-edge")
+    val fill by animateColorAsState(if (active) com.armsx2.ui.nexus.Aj.SegOn else Color.Transparent, tween(200), label = "tab-fill")
+    val edge by animateColorAsState(if (active) Color(0x6B8CC0FF) else Color.Transparent, tween(200), label = "tab-edge")
     Row(
         Modifier
-            .padding(top = 8.dp)
             .bringIntoViewRequester(bring)
+            .heightIn(min = 44.dp)
             .clip(shape)
             .background(fill)
             .border(1.dp, edge, shape)
+            .semantics { role = androidx.compose.ui.semantics.Role.Tab; selected = active }
             .clickable { onSelect(tab) }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         androidx.compose.material3.Icon(
             androidx.compose.ui.res.painterResource(tabIcon(tab)),
             contentDescription = null,
-            tint = if (active) Nx.Blue else Nx.Text2,
-            modifier = Modifier.size(17.dp),
+            tint = if (active) com.armsx2.ui.nexus.Aj.Blue else com.armsx2.ui.nexus.Aj.Muted,
+            modifier = Modifier.size(18.dp),
         )
         Text(
             text = str(tab.titleKey),
-            color = if (active) Nx.Text else Nx.Text2,
-            fontSize = 13.sp,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (active) com.armsx2.ui.nexus.Aj.Text else com.armsx2.ui.nexus.Aj.Muted,
+            fontSize = 14.sp,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
         )
     }
@@ -691,12 +723,12 @@ private fun MenuTab(tab: EmulationMenuTab, active: Boolean, onSelect: (Emulation
 // a distinct "open" glyph so there aren't two gears.
 /** Nexus2: one stroke icon per tab (the emoji glyphs differed by device font). */
 private fun tabIcon(tab: EmulationMenuTab): Int = when (tab) {
-    EmulationMenuTab.Graphics -> com.armsx2.R.drawable.ic_nx_texture
-    EmulationMenuTab.Fixes -> com.armsx2.R.drawable.ic_nx_pulse
-    EmulationMenuTab.Performance -> com.armsx2.R.drawable.ic_nx_gauge
-    EmulationMenuTab.Controls -> com.armsx2.R.drawable.ic_nx_pad
-    EmulationMenuTab.Options -> com.armsx2.R.drawable.ic_nx_settings
-    EmulationMenuTab.Achievements -> com.armsx2.R.drawable.ic_trophy
+    EmulationMenuTab.Graphics -> com.armsx2.R.drawable.ic_aj_gfx
+    EmulationMenuTab.Fixes -> com.armsx2.R.drawable.ic_aj_wrench
+    EmulationMenuTab.Performance -> com.armsx2.R.drawable.ic_aj_perf
+    EmulationMenuTab.Controls -> com.armsx2.R.drawable.ic_aj_pad
+    EmulationMenuTab.Options -> com.armsx2.R.drawable.ic_aj_gear
+    EmulationMenuTab.Achievements -> com.armsx2.R.drawable.ic_aj_trophy
 }
 
 @Suppress("unused")
@@ -710,20 +742,21 @@ private fun tabGlyph(tab: EmulationMenuTab): String = when (tab) {
 }
 
 /**
- * Redesign: who is playing — the cover with its PS2 disc sliding out from behind it, the title and
- * whether the game runs on its own settings. The disc spins as the menu opens and, after three
- * seconds, slows to a stop and stays still: the system has paused. Visual only.
+ * Who is playing (the editor's `.iD-top`): the cover with its PS2 disc sliding out from behind it, the title, the genre in
+ * the game's colour (the only place the menu wears it) and whose settings run. The disc spins as the menu opens and, after
+ * three seconds, slows to a stop: the system has paused. Visual only.
  */
 @Composable
-private fun MenuIdentity(compact: Boolean, hardcore: Boolean) {
+private fun MenuIdentity(compact: Boolean, hardcore: Boolean, trailing: @Composable () -> Unit = {}) {
     val game = MainActivityRuntime.currentGame.value
     val custom = remember(game?.settingsKey, InGameOverlay.settingsState.value) {
         game?.settingsKey?.let { com.armsx2.config.ConfigStore.loadOverrides(it)?.length() ?: 0 }?.let { it > 0 } == true
     }
-    val coverW = if (compact) 42.dp else 48.dp
-    val coverH = if (compact) 58.dp else 66.dp
+    val coverW = 50.dp
+    val coverH = 70.dp
     val disc = coverH - 4.dp
     val angle = com.armsx2.ui.nexus.rememberSpinDownAngle(game?.serial ?: game?.title)
+    val genreColor = com.armsx2.ui.nexus.rememberGameAccent(game) ?: com.armsx2.ui.nexus.Aj.Blue
     Row(
         Modifier.fillMaxWidth().padding(start = if (compact) 0.dp else 14.dp, end = if (compact) 0.dp else 10.dp, top = if (compact) 0.dp else 14.dp, bottom = if (compact) 0.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -742,35 +775,58 @@ private fun MenuIdentity(compact: Boolean, hardcore: Boolean) {
                         .clip(RoundedCornerShape(6.dp)),
                 )
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text("NEXUS2", fontSize = 9.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 3.sp, color = Nx.Blue, maxLines = 1)
             Text(
                 game?.title ?: "PlayStation 2",
-                fontSize = if (compact) 15.sp else 14.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,
-                lineHeight = 17.sp,
+                lineHeight = 20.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                color = Nx.Text,
+                color = com.armsx2.ui.nexus.Aj.Text,
             )
-            Spacer(Modifier.height(4.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                HeaderChip(
-                    str(if (custom) "nexus.ingame.profileCustom" else "nexus.ingame.profileGlobal"),
-                    highlight = custom,
-                )
-                // The genre whose colour the menu wears (only when the index knows it).
+            Spacer(Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // The genre whose colour this is (only when the index knows it).
                 val ctx = androidx.compose.ui.platform.LocalContext.current
                 val genre = remember(game?.serial) { com.armsx2.ui.nexus.GameGenre.of(ctx, game?.serial) }
-                if (genre != null) HeaderChip(str(genre.labelKey), highlight = true)
+                if (genre != null) com.armsx2.ui.nexus.AjChip(str(genre.labelKey), genreColor)
+                Text(
+                    str(if (custom) "nexus.ingame.profileCustom" else "nexus.ingame.profileGlobal"),
+                    fontSize = 12.sp, color = com.armsx2.ui.nexus.Aj.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
                 if (hardcore) HardcoreBadge()
             }
+            if (compact) NexusStatusLine(Modifier.padding(top = 6.dp))
         }
+        trailing()
     }
 }
 
+/** Friends (and remote play hosting), a 48 px button (`.iD-fr`). */
+@Composable
+private fun FriendsButton(onOpenFriends: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    val label = str("friends.title")
+    Box(
+        Modifier.size(48.dp)
+            .controllerFocusable("menu.friends", shape, onConfirm = onOpenFriends)
+            .clip(shape).background(Color.White.copy(alpha = 0.05f)).border(1.dp, Color(0x2E8CC0FF), shape)
+            .semantics { contentDescription = label }
+            .clickable(onClick = onOpenFriends),
+        contentAlignment = Alignment.Center,
+    ) {
+        com.armsx2.ui.friends.FriendsGlyphWithBadge(color = com.armsx2.ui.nexus.Aj.Soft, glyphSize = 20.sp)
+    }
+}
+
+/**
+ * The top of the menu, as the approved editor draws it (owner 19/12, in-game items 1 to 4): Continuar large and first;
+ * Salvar and Carregar estado right under it, with the quick slot's date; fast-forward, swap disc and restart as named
+ * icons in one grid; Fechar jogo on its own line in red. Restart and close ask first ([MenuConfirm]).
+ */
 @Composable
 private fun MenuHeader(
     compact: Boolean,
@@ -780,75 +836,141 @@ private fun MenuHeader(
     onOpenFriends: () -> Unit,
     onResume: () -> Unit,
     viewModel: EmulationMenuViewModel,
+    saveSlot: Int = 0,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(horizontal = if (compact) 12.dp else 14.dp, vertical = 12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 16.dp, bottom = 6.dp)) {
         // Compact: the game's identity heads the sheet. Wide: it heads the category column instead.
         if (compact) {
-            MenuIdentity(compact = true, hardcore = hardcore)
-            Spacer(Modifier.height(10.dp))
+            MenuIdentity(compact = true, hardcore = hardcore) {
+                Spacer(Modifier.width(10.dp))
+                FriendsButton(onOpenFriends)
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                NexusStatusLine(Modifier.weight(1f))
+                FriendsButton(onOpenFriends)
+            }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            NexusStatusStrip(Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            com.armsx2.ui.common.ClockIndicator()
+        val resumeShape = RoundedCornerShape(16.dp)
+        Row(
+            Modifier.padding(top = 14.dp).fillMaxWidth().heightIn(min = 54.dp)
+                .controllerFocusable("menu.resume", resumeShape, onConfirm = onResume)
+                .clip(resumeShape).background(com.armsx2.ui.nexus.Aj.Blue)
+                .clickable(onClick = onResume),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_aj_play),
+                contentDescription = null,
+                tint = com.armsx2.ui.nexus.Aj.Ink,
+                modifier = Modifier.size(18.dp),
+            )
             Spacer(Modifier.width(10.dp))
-            Surface(
-                onClick = onResume,
-                modifier = Modifier.controllerFocusable("menu.resume", RoundedCornerShape(50), onConfirm = onResume),
-                shape = RoundedCornerShape(50),
-                color = colors.primary,
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    androidx.compose.material3.Icon(
-                        androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_play),
-                        contentDescription = null,
-                        tint = colors.onPrimary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Text(str("action.resume"), color = colors.onPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1)
-                }
+            Text(str("action.resume"), color = com.armsx2.ui.nexus.Aj.Ink, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, maxLines = 1)
+        }
+        Row(Modifier.padding(top = 8.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Save / Load open the slot picker (thumbnails, autosave and its switches), as before.
+            HeaderButton(str("nexus.ingame.saveState"), com.armsx2.R.drawable.ic_aj_save, "menu.state.save", Modifier.weight(1f)) {
+                com.armsx2.ui.WindowImpl.openInGameScreen(com.armsx2.ui.InGameScreen.SaveState)
             }
-            // Friends (and remote play hosting), always reachable from the header.
-            Spacer(Modifier.width(8.dp))
-            Surface(
-                onClick = onOpenFriends,
-                modifier = Modifier.controllerFocusable("menu.friends", RoundedCornerShape(50), onConfirm = onOpenFriends),
-                shape = RoundedCornerShape(50),
-                color = Color.White.copy(alpha = 0.07f),
-                border = BorderStroke(1.dp, Nx.Edge),
-            ) {
-                Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                    com.armsx2.ui.friends.FriendsGlyphWithBadge(color = colors.onSurface, glyphSize = 18.sp)
-                }
+            HeaderButton(str("nexus.ingame.loadState"), com.armsx2.R.drawable.ic_aj_load, "menu.state.load", Modifier.weight(1f)) {
+                com.armsx2.ui.WindowImpl.openInGameScreen(com.armsx2.ui.InGameScreen.LoadState)
             }
         }
-        Spacer(Modifier.height(12.dp))
+        val stamps = rememberSlotStamps(saveSlot)
+        Text(
+            slotLine(saveSlot, stamps[saveSlot]),
+            Modifier.fillMaxWidth().padding(top = 6.dp),
+            fontSize = 12.sp, color = com.armsx2.ui.nexus.Aj.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
         QuickActions(viewModel)
+        val closeShape = RoundedCornerShape(14.dp)
+        val askClose = { MenuConfirm.ask.value = MenuConfirm.CLOSE }
+        Row(
+            Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(min = 48.dp)
+                .controllerFocusable("menu.close", closeShape, onConfirm = askClose)
+                .clip(closeShape).border(1.dp, com.armsx2.ui.nexus.Aj.Danger.copy(alpha = 0.5f), closeShape)
+                .clickable(onClick = askClose),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_aj_power),
+                contentDescription = null,
+                tint = com.armsx2.ui.nexus.Aj.DangerText,
+                modifier = Modifier.size(19.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(str("nexus.ingame.closeGame"), color = com.armsx2.ui.nexus.Aj.DangerText, fontWeight = FontWeight.Medium, fontSize = 15.sp)
+        }
     }
+}
+
+/** A 48 px button of the header (`.iD-b`): blue icon and 15 px text on light glass. */
+@Composable
+private fun HeaderButton(title: String, icon: Int, id: String, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier.heightIn(min = 48.dp)
+            .controllerFocusable(id, shape, onConfirm = onClick)
+            .clip(shape).background(Color(0x612E4070)).border(1.dp, Color(0x298CC0FF), shape)
+            .clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(icon), null, tint = com.armsx2.ui.nexus.Aj.Blue, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = com.armsx2.ui.nexus.Aj.Text, maxLines = 1)
+    }
+}
+
+/** When each save-state slot was last written, read once per open (and when the slot changes). The running VM knows the
+ *  exact path of each slot (getGamePathSlot), which is authoritative where a filename match is a guess. */
+@Composable
+private fun rememberSlotStamps(saveSlot: Int): Map<Int, Long> {
+    val stamps by androidx.compose.runtime.produceState(initialValue = emptyMap<Int, Long>(), saveSlot) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                (0..9).mapNotNull { slot ->
+                    val path = kr.co.iefriends.pcsx2.NativeApp.getGamePathSlot(slot)
+                    if (path.isNullOrBlank()) return@mapNotNull null
+                    val f = java.io.File(path)
+                    if (f.isFile && f.lastModified() > 0L) slot to f.lastModified() else null
+                }.toMap()
+            }.getOrDefault(emptyMap())
+        }
+    }
+    return stamps
+}
+
+/** "Slot 1 · salvo hoje às 23:10", or "Slot 1 · vazio". */
+@Composable
+private fun slotLine(slot: Int, stamp: Long?): String {
+    val n = (slot + 1).toString()
+    if (stamp == null) return str("nexus.ingame.slotEmpty").replace("{n}", n)
+    val today = android.text.format.DateUtils.isToday(stamp)
+    val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(stamp))
+    val whenText = if (today) str("nexus.ingame.todayAt").replace("{time}", time)
+        else java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(stamp))
+    return str("nexus.ingame.slotSaved").replace("{n}", n).replace("{when}", whenText)
+}
+
+/** Restart and close ask before they act (owner 19/12, in-game item 1). */
+internal object MenuConfirm {
+    const val CLOSE = "close"
+    const val RESTART = "restart"
+    val ask = mutableStateOf<String?>(null)
 }
 
 @Composable
 private fun HeaderChip(text: String, highlight: Boolean) {
-    Text(
-        text,
-        modifier = Modifier.clip(RoundedCornerShape(50))
-            .background(if (highlight) Nx.Capsule else Color.White.copy(alpha = 0.06f))
-            .padding(horizontal = 8.dp, vertical = 2.dp),
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Medium,
-        color = if (highlight) Nx.Blue else Nx.Text2,
-        maxLines = 1,
-    )
+    com.armsx2.ui.nexus.AjChip(text, if (highlight) com.armsx2.ui.nexus.Aj.Blue else null)
 }
 
 /**
- * Nexus2: what the old "Geral" tab held (fast-forward, restart, swap disc, close, and the arcade
- * buttons when an arcade game runs), as one row of quick actions under the header. Same calls.
+ * Nexus2: what the old "Geral" tab held (fast-forward, swap disc, restart, and the arcade buttons when an arcade game
+ * runs), as the editor's grid of named icons (`.iD-qa`: three per line, 62 px). Same calls; restart asks first.
  */
 @Composable
 private fun QuickActions(viewModel: EmulationMenuViewModel) {
@@ -857,35 +979,37 @@ private fun QuickActions(viewModel: EmulationMenuViewModel) {
         MenuAction(str("action.fastForward"), "", "⏩", if (ff) Success else null) {
             MainActivityRuntime.instance?.toggleFastForward(); viewModel.resume()
         },
-        MenuAction(str("memcard.restart"), "", "↻", null, MainActivityRuntime::restart),
         // Nexus2: the library in a panel, not the system file picker (which stays one tap away in it).
         MenuAction(str("action.swapDisc"), "", "⏏", null) { SwapDiscPanel.open.value = true },
-    ) + arcadeActions(viewModel) + listOf(
-        MenuAction(str("action.close"), "", "■", Danger) { MainActivityRuntime.closeGame() },
-    )
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        actions.forEachIndexed { index, item ->
-            val id = "pause.action.$index"
-            val active = com.armsx2.ui.settings.SettingsControllerNav.isSelected(id)
-            Surface(
-                onClick = item.action,
-                modifier = Modifier.controllerFocusable(id, RoundedCornerShape(50), onConfirm = item.action),
-                shape = RoundedCornerShape(50),
-                color = if (active) Nx.Capsule else Color.White.copy(alpha = 0.05f),
-                border = BorderStroke(1.dp, if (active) Nx.CapsuleEdge else Nx.Edge),
-                contentColor = Nx.Text,
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    ActionGlyph(item.glyph, item.accent ?: Nx.Blue)
-                    Text(item.title, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        MenuAction(str("memcard.restart"), "", "↻", null) { MenuConfirm.ask.value = MenuConfirm.RESTART },
+    ) + arcadeActions(viewModel)
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        actions.chunked(3).forEachIndexed { row, items ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items.forEachIndexed { col, item ->
+                    val index = row * 3 + col
+                    val id = "pause.action.$index"
+                    val on = item.accent != null
+                    val shape = RoundedCornerShape(14.dp)
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 62.dp)
+                            .controllerFocusable(id, shape, onConfirm = item.action)
+                            .clip(shape)
+                            .background(if (on) com.armsx2.ui.nexus.Aj.SegOn else Color.White.copy(alpha = 0.04f))
+                            .border(1.dp, if (on) Color(0x738CC0FF) else com.armsx2.ui.nexus.Aj.Line, shape)
+                            .semantics { if (on) stateDescription = "on" }
+                            .clickable(onClick = item.action)
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        ActionGlyph(item.glyph, com.armsx2.ui.nexus.Aj.Blue, 20.dp)
+                        Spacer(Modifier.height(5.dp))
+                        Text(item.title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = com.armsx2.ui.nexus.Aj.Soft, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis)
+                    }
                 }
+                repeat(3 - items.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -893,17 +1017,19 @@ private fun QuickActions(viewModel: EmulationMenuViewModel) {
 
 /** One icon family for the actions: the app's stroke icons where one fits, the glyph otherwise. */
 @Composable
-private fun ActionGlyph(glyph: String, tint: Color) {
+private fun ActionGlyph(glyph: String, tint: Color, size: androidx.compose.ui.unit.Dp = 15.dp) {
     val icon = when (glyph) {
-        "⏩" -> com.armsx2.R.drawable.ic_nx_rocket
-        "↻" -> com.armsx2.R.drawable.ic_nx_refresh
-        "⏏" -> com.armsx2.R.drawable.ic_nx_disc
-        "▤" -> com.armsx2.R.drawable.ic_nx_card
-        "✦" -> com.armsx2.R.drawable.ic_nx_patch
-        "⚙" -> com.armsx2.R.drawable.ic_nx_settings
-        "⚑" -> com.armsx2.R.drawable.ic_nx_info
-        "⧉" -> com.armsx2.R.drawable.ic_nx_texture
-        "♪" -> com.armsx2.R.drawable.ic_nx_audio
+        "⏩" -> com.armsx2.R.drawable.ic_aj_ff
+        "↻" -> com.armsx2.R.drawable.ic_aj_refresh
+        "⏏" -> com.armsx2.R.drawable.ic_aj_disc
+        "▤" -> com.armsx2.R.drawable.ic_aj_card
+        "✦" -> com.armsx2.R.drawable.ic_aj_patch
+        "⚙" -> com.armsx2.R.drawable.ic_aj_gear
+        "⚑" -> com.armsx2.R.drawable.ic_aj_bug
+        "⧉" -> com.armsx2.R.drawable.ic_aj_gfx
+        "♪" -> com.armsx2.R.drawable.ic_aj_audio
+        "↥" -> com.armsx2.R.drawable.ic_aj_save
+        "↧" -> com.armsx2.R.drawable.ic_aj_load
         else -> null
     }
     if (icon != null) {
@@ -911,7 +1037,7 @@ private fun ActionGlyph(glyph: String, tint: Color) {
             androidx.compose.ui.res.painterResource(icon),
             contentDescription = null,
             tint = tint,
-            modifier = Modifier.size(15.dp),
+            modifier = Modifier.size(size),
         )
     } else {
         Text(glyph, color = tint, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -933,17 +1059,20 @@ private fun PerformanceOverview(settings: com.armsx2.config.Settings) {
         str("nexus.ingame.ov.res") to (com.armsx2.ui.settings.UPSCALE_OPTIONS.firstOrNull { it.value == settings.output.upscaleFloat }?.label
             ?: "${(settings.output.upscaleFloat * 100f).roundToInt()}%"),
     )
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The editor's tiles (`.iD-tile`): the value large and light, its name under it in plain case.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (label, value) ->
             val tile = RoundedCornerShape(16.dp)
             Column(
                 Modifier.weight(1f).clip(tile)
-                    .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.02f))))
-                    .border(1.dp, Nx.Hair, tile)
-                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                    .background(Color.White.copy(alpha = 0.04f))
+                    .border(1.dp, com.armsx2.ui.nexus.Aj.Line, tile)
+                    .padding(12.dp),
             ) {
-                Text(value, fontSize = 20.sp, fontWeight = FontWeight.Light, color = Nx.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(label.uppercase(), fontSize = 9.sp, letterSpacing = 2.sp, color = Nx.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(value, fontSize = 22.sp, fontWeight = FontWeight.Light, color = com.armsx2.ui.nexus.Aj.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
+                Text(label, fontSize = 12.sp, color = com.armsx2.ui.nexus.Aj.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp))
             }
         }
     }
@@ -960,24 +1089,26 @@ private fun MenuGroup(title: String, initiallyExpanded: Boolean = false, content
         expanded = !expanded
         com.armsx2.MenuSfx.play(if (expanded) com.armsx2.MenuSfx.Event.TOGGLE_ON else com.armsx2.MenuSfx.Event.TOGGLE_OFF)
     }
-    val shape = RoundedCornerShape(16.dp)
+    // The editor's closed group (`.iD-card` with a row that opens it): the rows open inside the same card.
+    val shape = RoundedCornerShape(18.dp)
     val turn by androidx.compose.animation.core.animateFloatAsState(if (expanded) 90f else 0f, tween(200), label = "group-chevron")
     Column(
-        Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.035f)).border(1.dp, Nx.Hair, shape),
+        Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.035f)).border(1.dp, com.armsx2.ui.nexus.Aj.Line, shape),
     ) {
         Row(
             Modifier.fillMaxWidth()
                 .controllerFocusable("group.$title", shape, onConfirm = toggle)
                 .clickable(onClick = toggle)
-                .padding(horizontal = 16.dp, vertical = 13.dp),
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Nx.Text, modifier = Modifier.weight(1f))
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = com.armsx2.ui.nexus.Aj.Text, modifier = Modifier.weight(1f))
             androidx.compose.material3.Icon(
-                androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_chevron),
+                androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_aj_chev),
                 contentDescription = null,
-                tint = Nx.Text2,
-                modifier = Modifier.size(15.dp).graphicsLayer { rotationZ = turn },
+                tint = com.armsx2.ui.nexus.Aj.Muted,
+                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = turn },
             )
         }
         AnimatedVisibility(
@@ -985,10 +1116,9 @@ private fun MenuGroup(title: String, initiallyExpanded: Boolean = false, content
             enter = androidx.compose.animation.expandVertically(tween(220, easing = EaseOut)) + fadeIn(tween(200)),
             exit = androidx.compose.animation.shrinkVertically(tween(180, easing = EaseIn)) + fadeOut(tween(140)),
         ) {
-            Column(
-                Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) { content() }
+            androidx.compose.runtime.CompositionLocalProvider(com.armsx2.ui.nexus.LocalAjInCard provides true) {
+                Column(Modifier.fillMaxWidth()) { content() }
+            }
         }
     }
 }
@@ -1097,7 +1227,7 @@ private fun InGameUiSection(state: EmulationMenuUiState, viewModel: EmulationMen
 private fun SaveStateSection(state: EmulationMenuUiState, viewModel: EmulationMenuViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val settings = state.settings
-    SectionCard(str("savestate.title.loadManage")) {
+    SectionCard(str("nexus.ingame.quickSlot")) {
         // When each slot was last written. Ten chips numbered 1..10 say nothing about which
         // hold anything or how old they are, so picking a slot to overwrite after a long
         // session was guesswork -- the Save Manager has had the dates all along, but the quick
@@ -1110,23 +1240,8 @@ private fun SaveStateSection(state: EmulationMenuUiState, viewModel: EmulationMe
         // the native side already knows the exact path for each slot — and it is authoritative
         // where the filename match is a guess that silently returns nothing when the serial is
         // absent or formatted differently, which is what made this show "Empty" for every slot.
-        val slotStamps by androidx.compose.runtime.produceState(
-            // Re-read when the menu's slot selection changes, which is the only thing that
-            // happens in here after a save; a save also bumps the file, and the menu is short-
-            // lived enough that one read per open is the right granularity.
-            initialValue = emptyMap<Int, Long>(), state.saveSlot,
-        ) {
-            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    (0..9).mapNotNull { slot ->
-                        val path = kr.co.iefriends.pcsx2.NativeApp.getGamePathSlot(slot)
-                        if (path.isNullOrBlank()) return@mapNotNull null
-                        val f = java.io.File(path)
-                        if (f.isFile && f.lastModified() > 0L) slot to f.lastModified() else null
-                    }.toMap()
-                }.getOrDefault(emptyMap())
-            }
-        }
+        val slotStamps = rememberSlotStamps(state.saveSlot)
+        Spacer(Modifier.height(10.dp))
         Text(
             "${str("memcard.slot1").substringBefore(' ')} ${state.saveSlot + 1}",
             style = MaterialTheme.typography.titleMedium,
@@ -1144,9 +1259,9 @@ private fun SaveStateSection(state: EmulationMenuUiState, viewModel: EmulationMe
         Row(
             Modifier
                 .fillMaxWidth()
-                .bleedHorizontal(13.dp)
+                .bleedHorizontal(14.dp)
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 13.dp),
+                .padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             repeat(10) { slot ->
@@ -1160,18 +1275,7 @@ private fun SaveStateSection(state: EmulationMenuUiState, viewModel: EmulationMe
                 )
             }
         }
-        Spacer(Modifier.height(9.dp))
-        // Save / Load open the rich slot picker (thumbnails + autosave + the
-        // auto-save/-load toggles), matching the old UI. The slot chips above stay
-        // the quick-slot selector used by the on-screen / hotkey quick-save.
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CompactAction(str("savestate.title.save"), "↥", Modifier.weight(1f)) {
-                com.armsx2.ui.WindowImpl.openInGameScreen(com.armsx2.ui.InGameScreen.SaveState)
-            }
-            CompactAction(str("touch.stateAction.load"), "↧", Modifier.weight(1f)) {
-                com.armsx2.ui.WindowImpl.openInGameScreen(com.armsx2.ui.InGameScreen.LoadState)
-            }
-        }
+        Spacer(Modifier.height(12.dp))
     }
 }
 
@@ -1910,26 +2014,21 @@ private fun OptionsPane(state: EmulationMenuUiState, viewModel: EmulationMenuVie
     // what you can do (tools), and the switches (parameters). Same rows and calls as before.
     NexusGameInfoSection(state, viewModel)
     SectionCard(str("nexus.ingame.sysTools")) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CompactAction(str("memcard.title"), "▤", Modifier.weight(1f), viewModel::openMemcard)
-                CompactAction(str("patches.dialog.patchesAndCheats"), "✦", Modifier.weight(1f), viewModel::openPatches)
+        // The editor's Ferramentas: one value row each, the GS dump folded into the problem report's row text.
+        CompactAction(str("memcard.title"), "▤", Modifier.fillMaxWidth(), viewModel::openMemcard)
+        CompactAction(str("patches.dialog.patchesAndCheats"), "✦", Modifier.fillMaxWidth(), viewModel::openPatches)
+        CompactAction(str("renderer.gsDump.label"), "⧉", Modifier.fillMaxWidth()) {
+            com.armsx2.ui.bugreport.askGsDumpChoice {
+                runCatching { kr.co.iefriends.pcsx2.NativeApp.captureGsDump(1) }
+                android.widget.Toast.makeText(context, gsDumpQueued, android.widget.Toast.LENGTH_LONG).show()
+                com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NOTIFY)
+                viewModel.resume()
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CompactAction(str("renderer.gsDump.label"), "⧉", Modifier.weight(1f)) {
-                    com.armsx2.ui.bugreport.askGsDumpChoice {
-                        runCatching { kr.co.iefriends.pcsx2.NativeApp.captureGsDump(1) }
-                        android.widget.Toast.makeText(context, gsDumpQueued, android.widget.Toast.LENGTH_LONG).show()
-                        com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.NOTIFY)
-                        viewModel.resume()
-                    }
-                }
-                CompactAction(str("bugreport.menu.title"), "⚑", Modifier.weight(1f)) {
-                    com.armsx2.ui.bugreport.BugReportFlow.openInGame(context)
-                }
-            }
-            CompactAction(str("action.allSettings"), "⚙", Modifier.fillMaxWidth(), viewModel::openFullSettings)
         }
+        CompactAction(str("bugreport.menu.title"), "⚑", Modifier.fillMaxWidth()) {
+            com.armsx2.ui.bugreport.BugReportFlow.openInGame(context)
+        }
+        CompactAction(str("action.allSettings"), "⚙", Modifier.fillMaxWidth(), viewModel::openFullSettings)
     }
     SaveStateSection(state, viewModel)
     NexusPauseMusicSection()
@@ -2142,27 +2241,40 @@ private data class MenuAction(
 
 @Composable
 internal fun SectionCard(title: String, field: String? = null, restart: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    // Nexus2: a titled group on a hairline, not a bordered card: the menu lists groups, not tiles.
+    // Nexus2 (the approved editor, 20/12): a label over a card (`.iD-lab` + `.iD-card`). Rows span the card and draw a
+    // hairline between them; anything else in it keeps 14 dp from the edges.
     val tint = com.armsx2.ui.settings.rowTint(field, fillAlpha = 0.42f, outlineAlpha = 0.34f)
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        HorizontalDivider(color = Nx.Hair)
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                title.uppercase(),
-                modifier = Modifier.padding(horizontal = 6.dp).overrideMarker(tint, MaterialTheme.typography.labelMedium.lineHeight),
-                fontSize = 11.sp,
+                title,
+                modifier = Modifier.overrideMarker(tint, 16.sp),
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
-                letterSpacing = 3.sp,
-                color = Color(0xFF8FB6F0),
+                color = com.armsx2.ui.nexus.Aj.Muted,
             )
             if (restart) {
                 Spacer(Modifier.width(6.dp))
                 RestartBadge()
             }
         }
-        Spacer(Modifier.height(8.dp))
-        content()
+        val shape = RoundedCornerShape(18.dp)
+        androidx.compose.runtime.CompositionLocalProvider(
+            com.armsx2.ui.nexus.LocalAjInCard provides true,
+            com.armsx2.ui.nexus.LocalAjCardInset provides 14.dp,
+        ) {
+            Column(
+                Modifier.fillMaxWidth().clip(shape).background(Color.White.copy(alpha = 0.035f)).border(1.dp, com.armsx2.ui.nexus.Aj.Line, shape)
+                    .layout { m, c ->
+                        // The first row's hairline sits under the card's own edge.
+                        val line = 1.dp.roundToPx()
+                        val p = m.measure(c)
+                        layout(p.width, (p.height - line).coerceAtLeast(0)) { p.place(0, -line) }
+                    }
+                    .padding(horizontal = 14.dp),
+                content = content,
+            )
+        }
     }
 }
 
@@ -2229,9 +2341,9 @@ private fun <T> HorizontalOptionRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .bleedHorizontal(13.dp)
+            .bleedHorizontal(14.dp)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 13.dp),
+            .padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         options.forEach { (value, label) ->
@@ -2242,24 +2354,24 @@ private fun <T> HorizontalOptionRow(
 
 @Composable
 private fun OptionChip(label: String, selected: Boolean, controllerId: String? = null, onClick: () -> Unit) {
-    // Redesign: capsules; the active one is filled blue glass with a blue edge and bright text, the
-    // rest are quiet outlines. The change fades.
-    val shape = RoundedCornerShape(50)
-    val fill by animateColorAsState(if (selected) Nx.Capsule else Color.Transparent, tween(180), label = "chip-fill")
-    val edge by animateColorAsState(if (selected) Nx.CapsuleEdge else Color.White.copy(alpha = 0.12f), tween(180), label = "chip-edge")
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.controllerFocusable(controllerId, shape, onConfirm = onClick),
-        shape = shape,
-        color = fill,
-        border = BorderStroke(1.dp, edge),
+    // The editor's inner choices: 40 px, radius 12; the chosen one light glass with a blue edge.
+    val shape = RoundedCornerShape(12.dp)
+    val fill by animateColorAsState(if (selected) com.armsx2.ui.nexus.Aj.SegOn else Color(0x522E4070), tween(180), label = "chip-fill")
+    val edge by animateColorAsState(if (selected) com.armsx2.ui.nexus.Aj.SegOnEdge else Color.Transparent, tween(180), label = "chip-edge")
+    Box(
+        Modifier.heightIn(min = 40.dp)
+            .controllerFocusable(controllerId, shape, onConfirm = onClick)
+            .clip(shape).background(fill).border(1.dp, edge, shape)
+            .semantics { this.selected = selected }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            color = if (selected) Nx.Text else Nx.Text2,
+            color = if (selected) com.armsx2.ui.nexus.Aj.Text else com.armsx2.ui.nexus.Aj.Soft,
             fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 2,
         )
     }
@@ -2276,58 +2388,63 @@ private fun MenuSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val tint = com.armsx2.ui.settings.rowTint(field, fillAlpha = if (enabled) 0.42f else 0.24f, outlineAlpha = 0.34f)
-    // Nexus2: a plain line unless the value is this game's own (then the override tint shows).
-    val flat = tint.mark == com.armsx2.ui.settings.OverrideMark.None
-    Surface(
-        onClick = { if (enabled) onCheckedChange(!checked) },
-        modifier = Modifier
+    val marked = tint.mark != com.armsx2.ui.settings.OverrideMark.None
+    val flip = { if (enabled) onCheckedChange(!checked) }
+    // The editor's row (`.iD-row`): 56 px at least, the title 15 px, up to two lines of description, its switch.
+    Row(
+        Modifier
             .fillMaxWidth()
-            .controllerFocusable(
-                "pause.switch.$title",
-                onConfirm = { if (enabled) onCheckedChange(!checked) },
-            ),
-        enabled = enabled,
-        shape = RoundedCornerShape(12.dp),
-        color = if (flat) Color.Transparent else tint.container,
-        border = if (flat) null else BorderStroke(1.dp, tint.border),
+            .then(menuRowBase(marked, tint.container))
+            .controllerFocusable("pause.switch.$title", RoundedCornerShape(14.dp), onConfirm = flip)
+            .ajSwitchSemantics(title, checked, str("nexus.a11y.on"), str("nexus.a11y.off"))
+            .clickable(enabled = enabled, onClick = flip)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title,
-                        modifier = Modifier.weight(1f, fill = false).overrideMarker(tint, MaterialTheme.typography.titleSmall.lineHeight),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                    )
-                    if (restart) {
-                        Spacer(Modifier.width(8.dp))
-                        RestartBadge()
-                    }
-                }
-                if (description != null) {
-                    Text(
-                        description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    modifier = Modifier.weight(1f, fill = false).overrideMarker(tint, 19.sp),
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (enabled) com.armsx2.ui.nexus.Aj.Text else com.armsx2.ui.nexus.Aj.Muted,
+                    maxLines = 2,
+                )
+                if (restart) {
+                    Spacer(Modifier.width(8.dp))
+                    RestartBadge()
                 }
             }
-            Spacer(Modifier.width(12.dp))
-            NexusSwitch(checked, enabled)
+            if (description != null) {
+                Text(
+                    description,
+                    Modifier.padding(top = 2.dp),
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
+                    color = com.armsx2.ui.nexus.Aj.Muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
+        Spacer(Modifier.width(12.dp))
+        com.armsx2.ui.nexus.AjSwitch(checked, if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.5f })
     }
 }
 
+/** What a menu row shares: it reaches the card's edges, draws its hairline, and the tint of a value this game changes. */
+@Composable
+private fun menuRowBase(marked: Boolean, fill: Color): Modifier =
+    Modifier.ajBleed()
+        .then(if (com.armsx2.ui.nexus.LocalAjInCard.current) Modifier.ajRowLine(14.dp, 14.dp) else Modifier)
+        .then(if (marked) Modifier.background(fill) else Modifier)
+
 /** Label + current value, cycled in place: tap/confirm and Right advance, Left steps back.
  *  The compact menu has no picker of its own and a segmented control doesn't fit its width,
- *  so multi-option settings cycle rather than expand. */
+ *  so multi-option settings cycle rather than expand. Drawn as the editor's value row (`.iD-row` with a chevron). */
 @Composable
 private fun MenuCycleRow(
     title: String,
@@ -2336,45 +2453,39 @@ private fun MenuCycleRow(
     onStep: (Int) -> Unit,
 ) {
     val tint = com.armsx2.ui.settings.rowTint(field, fillAlpha = 0.42f, outlineAlpha = 0.34f)
-    val flat = tint.mark == com.armsx2.ui.settings.OverrideMark.None
-    Surface(
-        onClick = { onStep(1) },
-        modifier = Modifier
+    val marked = tint.mark != com.armsx2.ui.settings.OverrideMark.None
+    Row(
+        Modifier
             .fillMaxWidth()
+            .then(menuRowBase(marked, tint.container))
             .controllerFocusable(
                 "pause.cycle.$title",
+                RoundedCornerShape(14.dp),
                 onConfirm = { onStep(1) },
                 onLeft = { onStep(-1) },
                 onRight = { onStep(1) },
-            ),
-        shape = RoundedCornerShape(12.dp),
-        color = if (flat) Color.Transparent else tint.container,
-        border = if (flat) null else BorderStroke(1.dp, tint.border),
-    ) {
-        Row(
-            Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                title,
-                modifier = Modifier.weight(1f).overrideMarker(tint, MaterialTheme.typography.titleSmall.lineHeight),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
             )
-            Spacer(Modifier.width(10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("‹", color = Nx.Text2, fontSize = 15.sp)
-                Text(
-                    valueLabel,
-                    modifier = Modifier.padding(horizontal = 8.dp),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Nx.Blue,
-                )
-                Text("›", color = Nx.Text2, fontSize = 15.sp)
-            }
-        }
+            .clickable { onStep(1) }
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            title,
+            modifier = Modifier.weight(1f).overrideMarker(tint, 19.sp),
+            fontSize = 15.sp,
+            lineHeight = 19.sp,
+            fontWeight = FontWeight.Medium,
+            color = com.armsx2.ui.nexus.Aj.Text,
+            maxLines = 2,
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(valueLabel, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = com.armsx2.ui.nexus.Aj.Soft, maxLines = 1)
+        Spacer(Modifier.width(6.dp))
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_aj_chev),
+            contentDescription = null, tint = com.armsx2.ui.nexus.Aj.Muted, modifier = Modifier.size(16.dp),
+        )
     }
 }
 
@@ -2395,22 +2506,23 @@ private fun RestartBadge() {
 
 @Composable
 private fun CompactAction(title: String, glyph: String, modifier: Modifier, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.controllerFocusable("pause.compact.$title", onConfirm = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = Color.White.copy(alpha = 0.045f),
-        border = BorderStroke(1.dp, Nx.Hair),
-        contentColor = Nx.Text,
+    // A value row with a chevron (the editor's Ferramentas: Memory cards, Patches e cheats…).
+    Row(
+        modifier
+            .then(menuRowBase(false, Color.Transparent))
+            .controllerFocusable("pause.compact.$title", RoundedCornerShape(14.dp), onConfirm = onClick)
+            .clickable(onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            ActionGlyph(glyph, Nx.Blue)
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2)
-        }
+        ActionGlyph(glyph, com.armsx2.ui.nexus.Aj.Blue, 18.dp)
+        Text(title, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = com.armsx2.ui.nexus.Aj.Text, maxLines = 2, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_aj_chev),
+            contentDescription = null, tint = com.armsx2.ui.nexus.Aj.Muted, modifier = Modifier.size(16.dp),
+        )
     }
 }
 
