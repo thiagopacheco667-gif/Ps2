@@ -81,6 +81,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -440,7 +441,10 @@ private fun Modifier.entrance(step: Int, style: Enter): Modifier {
         val ms = if (quick) (if (style == Enter.Zoom) 440 else 380) else (if (style == Enter.Zoom) 620 else 520)
         a.animateTo(1f, tween(ms, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
-    return this.graphicsLayer {
+    // While alpha is below 1 Android draws the layer offscreen and cuts it at its bounds; the covers reach above
+    // theirs, so their top was missing until the fade ended (owner, 21/12). The layer gets room on every side and
+    // the content keeps its size and place.
+    return this.layerBleed(EntranceBleed).graphicsLayer {
         val v = a.value
         val r = 1f - v
         alpha = v
@@ -450,7 +454,22 @@ private fun Modifier.entrance(step: Int, style: Enter): Modifier {
             Enter.Zoom -> { val k = 0.82f + 0.18f * v; scaleX = k; scaleY = k }
             Enter.Up -> translationY = r * 56.dp.toPx()
         }
-    }
+    }.padding(EntranceBleed)
+}
+
+private val EntranceBleed = 40.dp
+
+/** Measures what follows [bleed] larger on every side and reports the original size: with a matching padding
+ *  inside, the layers in between grow without moving anything. */
+private fun Modifier.layerBleed(bleed: androidx.compose.ui.unit.Dp) = this.layout { measurable, c ->
+    val b = bleed.roundToPx()
+    val p = measurable.measure(androidx.compose.ui.unit.Constraints(
+        minWidth = if (c.minWidth > 0) c.minWidth + 2 * b else 0,
+        maxWidth = if (c.hasBoundedWidth) c.maxWidth + 2 * b else c.maxWidth,
+        minHeight = if (c.minHeight > 0) c.minHeight + 2 * b else 0,
+        maxHeight = if (c.hasBoundedHeight) c.maxHeight + 2 * b else c.maxHeight,
+    ))
+    layout((p.width - 2 * b).coerceAtLeast(0), (p.height - 2 * b).coerceAtLeast(0)) { p.place(-b, -b) }
 }
 
 /** The game page's look: a night-blue gradient, and the last game's cover enlarged and blurred at

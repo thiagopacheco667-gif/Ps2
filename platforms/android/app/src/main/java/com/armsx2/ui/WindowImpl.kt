@@ -218,6 +218,8 @@ object WindowImpl {
                 // Transient top-left "Welcome Back!" banner (and any future brief note) — hosted
                 // here for the same reason as the keyboard: reachable above every surface.
                 com.armsx2.ui.WelcomeBannerOverlay(this)
+                // Heat warning (owner, 21/12): a small pill at the top, centred, when the Home greeting isn't showing it.
+                com.armsx2.ui.HeatPillOverlay(this)
 
                 // Authors the app-wide confirmation prompt (GlobalConfirm.ask). It is composed
                 // here, but drawn by PadModalHost above — this call renders nothing itself.
