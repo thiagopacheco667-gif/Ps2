@@ -44,6 +44,9 @@ val NexusPlexCondensed = FontFamily(
     Font(R.font.plex_cond_semibold, FontWeight.SemiBold),
 )
 
+/** Oxanium (SIL OFL 1.1, res/font; license in assets/licenses): only the Home greeting (owner, 21/12, "Fonte 1"). */
+val NexusOxanium = FontFamily(Font(R.font.oxanium_regular, FontWeight.Normal))
+
 val ArmsTypography = Typography(
     displayLarge = TextStyle(
         fontSize = 36.sp,

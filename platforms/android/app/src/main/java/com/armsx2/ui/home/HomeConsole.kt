@@ -75,6 +75,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.armsx2.ui.Thermometer
+import com.armsx2.ui.HeatNotice
+import com.armsx2.ui.HeatAmber
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.wrapContentHeight
 import com.armsx2.GameInfo
 import com.armsx2.PlayTime
 import com.armsx2.R
@@ -190,7 +197,7 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
     }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val pick = remember(entry, period) { kotlin.random.Random.nextInt(3) + 1 }
-        GreetingBetweenLines(str("nexus.home.greet.$period.$pick"), night = hour < 5 || hour >= 18, k = k)
+        GreetingOrHeat(str("nexus.home.greet.$period.$pick"), night = hour < 5 || hour >= 18, k = k, reduced = reduced)
         Text(
             androidx.compose.ui.text.buildAnnotatedString {
                 append("Nexus"); pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF8CC0FF))); append("2"); pop()
@@ -226,6 +233,60 @@ internal fun BrandHero(k: Float, modifier: Modifier = Modifier) {
     }
 }
 
+private const val HEAT_HOME_MS = 4600L
+
+/** The greeting row; while the phone is hot the warning takes its place for a few seconds, then the greeting
+ *  comes back (owner, 21/12, "Aviso B"): nothing covers the logo. */
+@Composable
+private fun GreetingOrHeat(text: String, night: Boolean, k: Float, reduced: Boolean) {
+    DisposableEffect(Unit) {
+        HeatNotice.homeHosts.intValue += 1
+        onDispose { HeatNotice.homeHosts.intValue -= 1 }
+    }
+    val heat = HeatNotice.celsius.value
+    val token = HeatNotice.token.intValue
+    val covered = HeatNotice.gameCoversHome()
+    // The few seconds only count while the row can be seen: after the boot logo, and with no game over the Home.
+    LaunchedEffect(token, covered) {
+        if (HeatNotice.celsius.value == null || covered) return@LaunchedEffect
+        com.armsx2.ui.nexus.NexusBoot.awaitHome()
+        delay(HEAT_HOME_MS)
+        HeatNotice.dismiss(token)
+    }
+    var shown by remember { mutableStateOf(heat) }
+    val fade = remember { Animatable(1f) }
+    LaunchedEffect(heat) {
+        if (heat != shown) {
+            if (!reduced) fade.animateTo(0f, tween(200))
+            shown = heat
+        }
+        if (reduced) fade.snapTo(1f) else fade.animateTo(1f, tween(200))
+    }
+    // ModulateAlpha: an offscreen layer would cut the moon's halo, which is drawn outside the row.
+    Box(Modifier.graphicsLayer { alpha = fade.value; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }) {
+        val c = shown
+        if (c == null) GreetingBetweenLines(text, night, k) else HeatBetweenLines(str("nexus.home.heat").replace("%d", c.toString()), k)
+    }
+}
+
+/** The heat warning drawn like "Entre fios", in amber, with a thermometer where the moon hangs. */
+@Composable
+private fun HeatBetweenLines(text: String, k: Float) {
+    val line = HeatAmber.copy(alpha = 0.55f)
+    Row(Modifier.height(18.dp * k), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(26.dp * k).height(1.dp).background(line))
+        Spacer(Modifier.width(12.dp * k))
+        Thermometer(Modifier.size(width = 10.dp * k, height = 18.dp * k))
+        Spacer(Modifier.width(8.dp * k))
+        Text(text, fontSize = (16 * k).sp, lineHeight = (20 * k).sp, fontWeight = FontWeight.Medium, color = HeatAmber,
+            maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed,
+            modifier = Modifier.wrapContentHeight(unbounded = true))
+        Spacer(Modifier.width(8.dp * k + 10.dp * k))
+        Spacer(Modifier.width(12.dp * k))
+        Box(Modifier.width(26.dp * k).height(1.dp).background(line))
+    }
+}
+
 /**
  * The greeting "Entre fios" (owner, 20/12): the phrase of the time of day in blue between two short lines, with a
  * glowing moon in front of it only at dawn and at night. The phrase itself sits on the centre line, under the logo:
@@ -238,6 +299,16 @@ internal fun GreetingBetweenLines(text: String, night: Boolean, k: Float) {
     val moon = 26.dp * k
     val gap = 12.dp * k
     val inner = 8.dp * k
+    val density = LocalDensity.current
+    val style = TextStyle(fontFamily = com.armsx2.ui.theme.NexusOxanium, fontSize = (17 * k).sp, lineHeight = (21 * k).sp,
+        letterSpacing = (0.4f * k).sp, fontWeight = FontWeight.Normal,
+        shadow = Shadow(Color(0xFF3C8CFF).copy(alpha = 0.45f), Offset.Zero, with(density) { 6.dp.toPx() }))
+    val textW = rememberTextMeasurer().measure(text, style, maxLines = 1, softWrap = false).size.width
+    // Both lines, both gaps and, at night, the moon's room on each side.
+    val fixed = with(density) { (26.dp * k * 2f + gap * 2f + if (night) (moon + inner) * 2f else 0.dp).toPx() }
+    // Real pixels: the interface-size setting scales the density, not the screen.
+    val room = LocalContext.current.resources.displayMetrics.widthPixels
+    val fit = ((room - fixed) / textW.coerceAtLeast(1)).coerceIn(0.7f, 1f)
     Row(Modifier.height(18.dp * k), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(26.dp * k).height(1.dp).background(line))
         Spacer(Modifier.width(gap))
@@ -246,8 +317,8 @@ internal fun GreetingBetweenLines(text: String, night: Boolean, k: Float) {
             Spacer(Modifier.width(inner))
         }
         // Capitals only for what is printed on the console (owner, 19/12, item 1): the greeting is written normally.
-        Text(text, fontSize = (16 * k).sp, letterSpacing = (0.3f * k).sp, fontWeight = FontWeight.Normal, color = Color(0xFF8CC0FF),
-            maxLines = 1, softWrap = false, fontFamily = com.armsx2.ui.theme.NexusPlexCondensed)
+        Text(text, style = style.copy(fontSize = style.fontSize * fit), color = Color(0xFF8CC0FF),
+            maxLines = 1, softWrap = false, modifier = Modifier.wrapContentHeight(unbounded = true))
         if (night) Spacer(Modifier.width(inner + moon))
         Spacer(Modifier.width(gap))
         Box(Modifier.width(26.dp * k).height(1.dp).background(line))

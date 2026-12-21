@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
 import com.armsx2.i18n.I18n
+import com.armsx2.ui.HeatNotice
 import com.armsx2.ui.WelcomeBanner
 
 /**
@@ -19,8 +20,8 @@ import com.armsx2.ui.WelcomeBanner
  * not a problem), but NOT the temperature warning — charging while playing is exactly when a device
  * gets hottest.
  *
- * Shown through [WelcomeBanner], the transient in-game banner hosted at the Compose root, so it
- * reaches the player over a running game as well as in the library.
+ * Low battery is shown through [WelcomeBanner]; heat through [HeatNotice] (in the Home greeting's place, or a
+ * small pill at the top), so it reaches the player over a running game as well as in the library.
  */
 object BatteryWatcher {
     /** Warn at or below this charge percentage. */
@@ -106,7 +107,7 @@ object BatteryWatcher {
             when {
                 celsius >= HOT_C && !hotWarned -> {
                     hotWarned = true
-                    WelcomeBanner.show(I18n.get("battery.hot.warn").format(celsius))
+                    HeatNotice.show(celsius)
                 }
                 celsius <= HOT_REARM_C -> hotWarned = false
             }
