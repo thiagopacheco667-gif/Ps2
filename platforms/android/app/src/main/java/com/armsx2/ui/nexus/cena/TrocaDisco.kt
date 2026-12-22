@@ -42,13 +42,13 @@ private const val PX1 = 28f
 private const val PY1 = 96f
 private const val PK1 = 0.92f
 internal const val ESTANTE_X = 665f
-/** Where the shelf ends on the panel's side: a case is gone before its edge gets here (owner's video, 22/12: the third
- *  case to the left stood on the panel). The panel ends at 406. */
-private const val ESTANTE_ESQ = 414f
-private const val BASE = 266f
-internal const val CASO_H = 176f
-internal const val CASO_W = CASO_H * 0.696f
-private const val PASSO = 104f
+/** Where the shelf ends on the panel's side: a disc is gone before its edge gets here. The panel ends at 406. */
+private const val ESTANTE_ESQ = 412f
+/** The floor the discs stand on, and the middle one's diameter. */
+private const val BASE = 262f
+internal const val CD = 172f
+internal const val PASSO1 = 130f
+internal const val PASSO2 = 78f
 
 /** Where the editor's box sits on a screen: [s] px per dp, from ([x], [y]). Upright, only the shelf's half is shown. */
 internal class Quadro(w: Float, h: Float) {
@@ -78,41 +78,47 @@ internal fun Pena.fechar(x: Float, y: Float) {
     linha(x + 5f, y - 5f, x - 5f, y + 5f, 1.8f, hex(0xD9E6FF), round = true)
 }
 
-/** How far from the shelf's middle the case [d] places away stands. */
-internal fun lugarCaso(d: Float): Float { val ad = abs(d); return sign(d) * (min(ad, 1f) * PASSO * 1.12f + max(0f, ad - 1f) * PASSO * 0.80f) }
+/** How far from the shelf's middle the disc [d] places away stands. */
+internal fun lugarCd(d: Float): Float { val ad = abs(d); return sign(d) * (min(ad, 1f) * PASSO1 + max(0f, ad - 1f) * PASSO2) }
 
-/** The cases on their arc: the middle one ([sel], may be between two) facing, the others turned and smaller. */
-internal fun Pena.estante(n: Int, sel: Float, al: Float, noLeitor: String, capaDe: (Int) -> android.graphics.Bitmap?) {
-    val perto = (max(0, floor(sel - 3.4f).toInt())..min(n - 1, floor(sel + 4.4f).toInt())).sortedByDescending { abs(it - sel) }
+/**
+ * The loose discs standing on the floor (owner, 22/12: "cds soltos e não capas"): the middle one ([sel], may be between
+ * two) facing and turning by [giro], the others smaller, turned aside and dimmer. [parte]: 0 all, 1 all but the middle
+ * one, 2 only the middle one — so that while the shelf rests only the turning disc is drawn again.
+ */
+internal fun Pena.estante(n: Int, sel: Float, al: Float, noLeitor: String, giro: Float = 0f, parte: Int = 0, discoDe: (Int) -> DiscoArte?) {
+    val meio = Math.round(sel)
+    val perto = (max(0, floor(sel - 3.2f).toInt())..min(n - 1, floor(sel + 4.2f).toInt())).sortedByDescending { abs(it - sel) }
     for (i in perto) {
-        val d = i - sel; val ad = abs(d); if (ad > 3.4f) continue
-        val e = 1f - cl(ad); val s = mix(mix(0.72f, 0.60f, cl(ad - 1f)), 1f, e * e * (3f - 2f * e))
-        val al2 = (if (ad > 2f) 1f - cl(ad - 2.2f) else 1f) * al
-        val hh = CASO_H * s; val ww = hh * 0.696f; val b = capaDe(i)
-        val esq = ESTANTE_X + lugarCaso(d) - ww / 2f * (1f - 0.16f * cl(ad))
-        val a = al2 * cl((esq - ESTANTE_ESQ) / 18f)
+        if (parte == 1 && i == meio || parte == 2 && i != meio) continue
+        val d = i - sel; val ad = abs(d); if (ad >= 3.2f) continue
+        val e = 1f - cl(ad); val z = mix(mix(0.70f, 0.56f, cl(ad - 1f)), 1f, e * e * (3f - 2f * e))
+        val w = CD * z; val r = w / 2f; val sx = 1f - 0.2f * cl(ad); val cx = ESTANTE_X + lugarCd(d)
+        val a = (if (ad > 2f) 1f - cl(ad - 2.2f) else 1f) * cl((cx - r * sx - ESTANTE_ESQ) / 14f) * al
         if (a <= 0f) continue
+        val arte = discoDe(i); val ang = if (i == meio) giro * e else 0f
+        fun cd() { if (arte != null) disco(arte, 0f, 0f, w, ang) else { circ(0f, 0f, r, hex(0x101B38)); circTraco(0f, 0f, r - 0.5f, 1f, rgba(0xC8DCFF, 0.18f)); circ(0f, 0f, r * 0.12f, hex(0x071026)) } }
+        save {
+            // The floor's faint reflection.
+            ga *= a * 0.15f
+            c.clipRect(cx - w, BASE + 2f, cx + w, BASE + 2f + w * 0.13f)
+            c.translate(cx, BASE + 3f + r); c.scale(sx, -1f); cd()
+        }
         save {
             ga *= a
-            val y = BASE - hh; val sg = sign(d)
-            c.translate(ESTANTE_X + lugarCaso(d), 0f)
-            // Turned: narrower, its edge rising away from the middle.
-            c.concat(android.graphics.Matrix().apply { setValues(floatArrayOf(1f - 0.16f * cl(ad), 0f, 0f, -cl(ad) * 0.07f * sg, 1f, 0f, 0f, 0f, 1f)) })
-            if (b != null) save {
-                c.translate(0f, 2f * BASE + 3f); c.scale(1f, -1f); ga *= 0.16f
-                c.clipRect(-ww / 2f, BASE - hh * 0.10f, ww / 2f, BASE)
-                capa(b, -ww / 2f, y, ww, hh)
-            }
-            val dim = 0.5f * cl(ad * 0.8f)
+            c.translate(cx, BASE - r)
+            save { c.scale(sx, 1f); circ(0f, 0f, r * 0.985f, hex(0x0A0F1C), Sombra(rgba(0, 0.6f), 16f, 8f)) }
+            // Turned aside, its edge shows on the side away from the middle.
+            if (ad > 0.02f) save { c.translate(-sign(d) * 2.6f * cl(ad), 0f); c.scale(sx, 1f); circ(0f, 0f, r, hex(0x8FA6CE)) }
+            save { c.scale(sx, 1f); cd(); if (ad > 0.01f) circ(0f, 0f, r, rgba(0x030816, 0.46f * cl(ad * 0.8f))) }
+        }
+        if (i == 0 && noLeitor.isNotEmpty()) letras?.let { l ->
             save {
-                c.translate(-ww / 2f, y); c.scale(s, s)
-                if (b != null) estojo(b, 0f, 0f, CASO_W, CASO_H, 3f, Sombra(rgba(0, 0.6f), 16f, 9f), dim = dim)
-                else { rr(0f, 0f, CASO_W, CASO_H, 3f, hex(0x101B38), Sombra(rgba(0, 0.6f), 16f, 9f)); rrTraco(0f, 0f, CASO_W, CASO_H, 3f, 1f, rgba(0xC8DCFF, 0.18f)) }
-            }
-            if (i == 0 && noLeitor.isNotEmpty()) {
-                rect(-ww / 2f, y + hh - 20f * s, ww, 20f * s, rgba(0x050B1C, 0.86f))
-                circ(-ww / 2f + 10f * s, y + hh - 10f * s, 2.6f * s, hex(0x3EDB6A))
-                letras?.let { txt(noLeitor, -ww / 2f + 17f * s, y + hh - 6f * s, 12f * s, it.plexM, hex(0xC8DCFF)) }
+                ga *= a
+                val m = largura(noLeitor, 12f * z, l.plexM) + 22f * z; val y = BASE - 14f * z
+                rr(cx - m / 2f, y, m, 18f * z, 9f * z, rgba(0x050B1C, 0.88f))
+                circ(cx - m / 2f + 9f * z, y + 9f * z, 2.6f * z, hex(0x3EDB6A))
+                txt(noLeitor, cx - m / 2f + 15f * z, y + 13f * z, 12f * z, l.plexM, hex(0xC8DCFF))
             }
         }
     }
@@ -211,7 +217,7 @@ internal fun TrocaOverlay() {
                 while (som < Troca.SONS.size && t >= Troca.SONS[som].first) Troca.SONS[som++].second()
                 ms.floatValue = min(Troca.FIM, t)
             }
-        } finally { if (Troca.cena.value === cena) Troca.cena.value = null }
+        } finally { if (Troca.cena.value === cena) { Troca.cena.value = null; CenaArte.soltaEstante() } }
     }
     androidx.compose.foundation.Canvas(
         Modifier.fillMaxSize()
@@ -222,7 +228,7 @@ internal fun TrocaOverlay() {
         drawIntoCanvas { cv ->
             val p = Pena(cv.nativeCanvas, letras)
             p.fundoTroca(q, size.width, size.height)
-            if (t < 300f) p.quadro(q) { p.estante(cena.capas.size, cena.sel.toFloat(), 1f - seg(t, 0f, 300f), cena.noLeitor) { CenaArte.capaPronta(cena.capas[it]) } }
+            if (t < 300f) p.quadro(q) { p.estante(cena.capas.size, cena.sel.toFloat(), 1f - seg(t, 0f, 300f), cena.noLeitor) { CenaArte.soltoPronto(cena.capas[it]) } }
             // Upright the panel is as wide as the screen allows, in the middle.
             val f = if (q.emPe) size.width / (SW * 1.12f + 24f) else q.s
             p.save {

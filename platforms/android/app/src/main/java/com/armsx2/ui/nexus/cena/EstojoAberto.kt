@@ -79,10 +79,10 @@ internal class EstojoTexturas(capa: Bitmap, s: Float) {
             x.rrTraco(2.1f, 2.1f, CW - 4.2f, CH - 4.2f, 1.5f, 0.5f, rgba(0, 0.6f))
             x.rrTraco(2.55f, 2.55f, CW - 5.1f, CH - 5.1f, 1.3f, 0.35f, M_LIP)
             val cx = CW / 2f + 0.6f; val cy = CH / 2f; val r = DD / 2f + 1.1f
-            // Finger notches above and below the well.
+            // Finger notches above and below the well, half the size they were (owner, 22/12: "muito grandes").
             for (dy in floatArrayOf(-r, r)) {
-                x.circ(cx, cy + dy, 6.4f, lg(0f, cy + dy - 6f, 0f, cy + dy + 6f, 0f to rgba(0, 0.75f), 1f to rgba(0, 0.35f)))
-                x.arco(cx, cy + dy, 6.4f, 6.4f, 0.1f * PIf, 0.9f * PIf, 0.35f, M_LIP)
+                x.circ(cx, cy + dy, 3.2f, lg(0f, cy + dy - 3f, 0f, cy + dy + 3f, 0f to rgba(0, 0.75f), 1f to rgba(0, 0.35f)))
+                x.arco(cx, cy + dy, 3.2f, 3.2f, 0.1f * PIf, 0.9f * PIf, 0.35f, M_LIP)
             }
             x.circ(cx, cy, r, rg(cx, cy - 1.5f, r * 0.72f, r, 0f to rgba(0x0A183C, 0.96f), 0.86f to rgba(0x060E26, 0.98f), 1f to hex(0x010204)))
             x.circTraco(cx, cy, r + 0.2f, 0.7f, lg(0f, cy - r, 0f, cy + r, 0f to rgba(0, 0.9f), 0.55f to rgba(0, 0.2f), 1f to M_RIM))
