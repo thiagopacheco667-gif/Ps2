@@ -85,6 +85,22 @@ jobs:
             platforms/android/app/build/outputs/barra/
           if-no-files-found: ignore
 
+      # The same pictures in the log, as the other stages do.
+      - name: Print scene pictures
+        if: always()
+        continue-on-error: true
+        working-directory: .
+        run: |
+          python3 -m pip install --quiet pillow || true
+          python3 - <<'PY'
+          import base64, glob, io, os
+          from PIL import Image
+          D = 'platforms/android/app/build/outputs/'
+          for f in sorted(glob.glob(D + 'cenas/*.png') + glob.glob(D + 'barra/voo_0*.png')):
+              n = os.path.basename(f)[:-4]; b = io.BytesIO(); Image.open(f).convert('RGB').save(b, 'JPEG', quality=90)
+              print('==NEXUS-IMG ' + n + '=='); print(base64.b64encode(b.getvalue()).decode()); print('==NEXUS-END ' + n + '==')
+          PY
+
       # Início: the approved editor and the app side by side (owner, 19/12). The app's picture is drawn by
       # HomeEditorCompareTest above (Robolectric); the editor's comes from the runner's Chrome.
       - name: Set up Python (editor picture)
