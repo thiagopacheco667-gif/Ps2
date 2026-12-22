@@ -80,7 +80,7 @@ fun NetworkTab(state: MutableState<Settings>) {
             str("network.dev9.description"),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp,
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier.settingsIntroPad(),
         )
         HelpText(str("network.dev9.help"))
 

@@ -456,7 +456,12 @@ private fun SettingsPanel(
             Spacer(Modifier.height(12.dp))
             com.armsx2.ui.settings.OverrideLegend(inset = 10.dp)
         }
-        Box(Modifier.fillMaxWidth()) {
+        // The pages that are one plain list of rows sit in a glass card like the others; their folding sections open in it.
+        val lista = category in setOf(SettingsCategory.Audio, SettingsCategory.Network, SettingsCategory.OnScreen, SettingsCategory.Performance, SettingsCategory.Hotkeys)
+        if (lista || category == SettingsCategory.Controls) Spacer(Modifier.height(if (lista) 14.dp else 8.dp))
+        if (lista) com.armsx2.ui.nexus.AjCard {
+            CompositionLocalProvider(com.armsx2.ui.settings.LocalAjMoreGroup provides true) { CategoryContent(category, viewModel) }
+        } else Box(Modifier.fillMaxWidth()) {
             CategoryContent(category, viewModel)
         }
     }

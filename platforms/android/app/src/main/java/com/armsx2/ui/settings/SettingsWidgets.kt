@@ -145,6 +145,11 @@ internal fun SettingsNote(text: String) {
     else Text(text, color = Aj.Muted, fontFamily = Aj.Font, fontSize = 13.sp, lineHeight = 18.sp)
 }
 
+/** A tab's opening line, inside the page's card. */
+@Composable
+internal fun Modifier.settingsIntroPad(): Modifier =
+    if (LocalClassicSettingsStyle.current) padding(bottom = 8.dp) else padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp)
+
 /** A tab's own button row keeps the other rows' distance from the card's edges. */
 @Composable
 internal fun Modifier.settingsRowPad(): Modifier =
@@ -701,7 +706,8 @@ internal fun Modifier.controllerFocusable(
 @Composable
 fun SettingsDivider() {
     if (LocalClassicSettingsStyle.current) { LegacySettingsDivider(); return }
-    // Outside a card it stood alone under the card's edge (22/12): the cards' own gaps separate them.
+    if (LocalAjInCard.current) return
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(Aj.Line))
 }
 
 /** "Mais opções": the closed sections of a tab under one label and in one card, each a row that opens in place
@@ -856,7 +862,8 @@ private fun Modifier.ajRowBase(tint: RowTint): Modifier =
 private fun RowTitle(label: String, field: String?, tint: RowTint, trailing: @Composable () -> Unit = {}) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = Aj.Text, fontFamily = Aj.Font, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium,
-            modifier = Modifier.weight(1f).overrideMarker(tint, 20.sp))
+            // The mark's dot sits inside its capsule, before the name.
+            modifier = Modifier.weight(1f).then(if (tint.mark == OverrideMark.None) Modifier else Modifier.padding(start = 14.dp)).overrideMarker(tint, 20.sp))
         RevertToGlobalButton(field)
         trailing()
     }

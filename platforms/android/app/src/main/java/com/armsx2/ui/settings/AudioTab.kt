@@ -64,7 +64,7 @@ fun AudioTab(state: MutableState<Settings>) {
             str("audio.header.description"),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp,
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier.settingsIntroPad(),
         )
         IntSliderRow(
             label = str("audio.volume.label"),

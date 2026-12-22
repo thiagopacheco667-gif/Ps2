@@ -110,7 +110,7 @@ fun RendererTab(state: MutableState<Settings>) {
         CollapsibleSection(str("nexus.section.quick"), initiallyExpanded = true) {
             QuickProfilesSection(s) { apply(it) }
         }
-        SettingsDivider()
+        if (LocalClassicSettingsStyle.current) SettingsDivider()
         CollapsibleSection(str("renderer.section.displayResolution"), initiallyExpanded = true) {
             // Graphics API (OpenGL / Vulkan) + Vulkan custom-driver picker.
             // from the removed first-run setup renderer page into settings.
