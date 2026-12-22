@@ -790,7 +790,7 @@ private fun TextureManagerRow() {
             .background(rowAura())
             .controllerFocusable("renderer.textureManager", RoundedCornerShape(16.dp), onConfirm = open)
             .clickable(onClick = open)
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .settingsRowPad(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Column {
@@ -801,11 +801,8 @@ private fun TextureManagerRow() {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(2.dp))
-            Text(
+            SettingsNote(
                 str("renderer.texturePacks.manage.description"),
-                color = Colors.pasx2_blue,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
             )
         }
     }
@@ -852,7 +849,7 @@ private fun TexturePackImportRow() {
                 .clip(RoundedCornerShape(16.dp))
                 .background(rowAura())
                 .clickable { folderLauncher.launch(null) }
-                .padding(horizontal = 6.dp, vertical = 5.dp),
+                .settingsRowPad(),
             contentAlignment = Alignment.CenterStart,
         ) {
             Column {
@@ -863,14 +860,11 @@ private fun TexturePackImportRow() {
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(2.dp))
-                Text(
+                SettingsNote(
                     status.value.ifEmpty {
                         activeTextureSerial()?.let { "Copies into textures/$it/replacements" }
                             ?: I18n.get("renderer.importTexturePack.bootFirst")
                     },
-                    color = Colors.pasx2_blue,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
                 )
             }
         }
@@ -887,7 +881,7 @@ private fun TexturePackImportRow() {
                         ),
                     )
                 }
-                .padding(horizontal = 6.dp, vertical = 5.dp),
+                .settingsRowPad(),
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(
@@ -967,7 +961,7 @@ private fun OverlayArtSection() {
             .controllerFocusable("renderer.overlayArt.import", RoundedCornerShape(16.dp),
                 onConfirm = { importer.launch(arrayOf("application/zip", "image/*", "*/*")) })
             .clickable { importer.launch(arrayOf("application/zip", "image/*", "*/*")) }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .settingsRowPad(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
@@ -1011,7 +1005,7 @@ private fun OverlayArtSection() {
                     }
                 }
             }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .settingsRowPad(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
@@ -1057,7 +1051,7 @@ private fun OverlayArtSection() {
             .controllerFocusable("renderer.overlayArt.importFolder", RoundedCornerShape(16.dp),
                 onConfirm = { folderImporter.launch(null) })
             .clickable { folderImporter.launch(null) }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .settingsRowPad(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
@@ -1138,7 +1132,7 @@ private fun ClearShaderCacheRow() {
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
             .clickable { limpa() }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .settingsRowPad(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Column {
@@ -1149,13 +1143,10 @@ private fun ClearShaderCacheRow() {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(2.dp))
-            Text(
+            SettingsNote(
                 status.value.ifEmpty {
                     I18n.get("renderer.clearShaderCache.description")
                 },
-                color = Colors.pasx2_blue,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
             )
         }
     }
@@ -1204,7 +1195,7 @@ private fun GsDumpCaptureRow() {
                     }
                 }
             }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .settingsRowPad(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Column {
@@ -1215,11 +1206,8 @@ private fun GsDumpCaptureRow() {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(2.dp))
-            Text(
+            SettingsNote(
                 str("renderer.gsDump.description"),
-                color = Colors.pasx2_blue,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
             )
         }
     }

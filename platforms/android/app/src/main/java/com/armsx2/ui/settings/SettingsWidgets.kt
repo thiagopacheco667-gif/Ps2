@@ -134,6 +134,22 @@ internal val LocalNavLayer = staticCompositionLocalOf<String?> { null }
 @Composable
 fun settingsScrollState(): ScrollState = LocalSettingsScrollState.current ?: remember { ScrollState(0) }
 
+/** The blue the tabs write in: the settings' own, and in the in-game menu the one it had. */
+@Composable
+internal fun settingsBlue(): Color = if (LocalClassicSettingsStyle.current) com.armsx2.ui.Colors.pasx2_blue else Aj.Blue
+
+/** The note under a tab's own button row: grey and regular like every description, not bold blue (owner's video, 22/12). */
+@Composable
+internal fun SettingsNote(text: String) {
+    if (LocalClassicSettingsStyle.current) Text(text, color = com.armsx2.ui.Colors.pasx2_blue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    else Text(text, color = Aj.Muted, fontFamily = Aj.Font, fontSize = 13.sp, lineHeight = 18.sp)
+}
+
+/** A tab's own button row keeps the other rows' distance from the card's edges. */
+@Composable
+internal fun Modifier.settingsRowPad(): Modifier =
+    if (LocalClassicSettingsStyle.current) padding(horizontal = 6.dp, vertical = 5.dp) else padding(horizontal = 16.dp, vertical = 12.dp)
+
 /** Horizontal background gradient that matches the divider direction. */
 @Composable
 internal fun rowAura() = Brush.horizontalGradient(
@@ -685,8 +701,7 @@ internal fun Modifier.controllerFocusable(
 @Composable
 fun SettingsDivider() {
     if (LocalClassicSettingsStyle.current) { LegacySettingsDivider(); return }
-    if (LocalAjInCard.current) return
-    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(Aj.Line))
+    // Outside a card it stood alone under the card's edge (22/12): the cards' own gaps separate them.
 }
 
 /** "Mais opções": the closed sections of a tab under one label and in one card, each a row that opens in place

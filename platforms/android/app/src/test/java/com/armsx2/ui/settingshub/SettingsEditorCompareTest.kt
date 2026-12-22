@@ -98,16 +98,19 @@ class SettingsEditorCompareTest {
 
     /** Whole pages, top to bottom, in the night blue of 22/12. */
     @Config(qualifiers = "w443dp-h1900dp-port-xhdpi")
-    @Test fun graficosInteira() = page(null, "build/outputs/ajustes/alto_graficos.png", 1900)
+    @Test fun graficosInteira() {
+        // As on the owner's phone: OpenGL and 3x, both marked as changed.
+        setup()
+        val g = com.armsx2.config.ConfigStore.loadGlobal()
+        com.armsx2.config.ConfigStore.saveGlobal(g.copy(output = g.output.copy(renderer = "opengl", upscaleFloat = 3f)))
+        page(null, "build/outputs/ajustes/alto_graficos.png", 1900)
+    }
 
     @Config(qualifiers = "w443dp-h1500dp-port-xhdpi")
     @Test fun controlesInteira() = page(null, "build/outputs/ajustes/alto_controles.png", 1500, SettingsGroup.Controls, SettingsCategory.Controls)
 
     @Config(qualifiers = "w443dp-h1500dp-port-xhdpi")
-    @Test fun sistemaInteira() = page(null, "build/outputs/ajustes/alto_sistema.png", 1500, SettingsGroup.System, SettingsCategory.General)
-
-    @Config(qualifiers = "w443dp-h1500dp-port-xhdpi")
-    @Test fun emulacaoInteira() = page(null, "build/outputs/ajustes/alto_emulacao.png", 1500, SettingsGroup.Emulation, SettingsCategory.Performance)
+    @Test fun audioInteira() = page(null, "build/outputs/ajustes/alto_audio.png", 1500, SettingsGroup.Audio, SettingsCategory.Audio)
 
     @Test fun perfil() {
         setup()

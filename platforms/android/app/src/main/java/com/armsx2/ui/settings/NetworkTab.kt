@@ -306,7 +306,7 @@ fun NetworkTab(state: MutableState<Settings>) {
             hosts.forEachIndexed { i, entry ->
                 Text(
                     "${str("network.host")} ${i + 1}" + if (entry.name.isNotBlank()) ": ${entry.name}" else "",
-                    color = Colors.pasx2_blue,
+                    color = settingsBlue(),
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
@@ -358,7 +358,7 @@ fun NetworkTab(state: MutableState<Settings>) {
         Spacer(Modifier.height(16.dp))
         Text(
             str("network.usb.header"),
-            color = Colors.pasx2_blue,
+            color = settingsBlue(),
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,
             modifier = Modifier.padding(bottom = 4.dp),
@@ -664,7 +664,7 @@ private fun DeviceChooser(
             ) {
                 Text(
                     adapter,
-                    color = if (active) Colors.pasx2_blue else Color(0xFFCCCCCC),
+                    color = if (active) settingsBlue() else Color(0xFFCCCCCC),
                     fontSize = 15.sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                     maxLines = 1,
@@ -672,7 +672,7 @@ private fun DeviceChooser(
                 )
                 Spacer(Modifier.weight(1f))
                 if (active) {
-                    Text(str("network.selected"), color = Colors.pasx2_blue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(str("network.selected"), color = settingsBlue(), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -704,7 +704,7 @@ private fun HddFileRow(fileName: String, onChange: (String) -> Unit, onReset: ()
             }
             Text(
                 str("action.reset"),
-                color = Colors.pasx2_blue,
+                color = settingsBlue(),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable { onReset() }.padding(start = 8.dp),
