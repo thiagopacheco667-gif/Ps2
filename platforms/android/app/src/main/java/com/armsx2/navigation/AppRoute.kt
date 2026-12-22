@@ -113,8 +113,8 @@ object UiNavigator {
 
     /** Switch bar section. No sub-menu blip: it is a peer screen, not a level deeper. */
     fun selectTab(tab: MainTab) {
-        // Nexus2: a soft tick for touching a section, as the pad already had.
-        if (route.value != tab.route) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.TAB)
+        // The bar sounds its own change ([MainBottomBar], NexusSons.bolha); the tick is for coming from a screen without it.
+        if (route.value.mainTab() == null) com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.TAB)
         parents.clear()
         route.value = tab.route
         drawerOpen.value = false

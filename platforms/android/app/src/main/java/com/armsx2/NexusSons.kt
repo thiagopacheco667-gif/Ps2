@@ -7,10 +7,11 @@ import kotlin.random.Random
  * Nexus2 (20/12): the interface sounds the owner approved in the editor ("Nexus 2: sons e som ambiente", 18/12:
  * estilo Vidro), with the phone-speaker fix he asked for on 19/12. Each sound fires where the editor fires it, with
  * the editor's pans, gains and pitches; the clips themselves are the editor's own Web Audio code rendered to files
- * (tools/nexus_sons). Approved (14): Bolha da barra, Troca de tela, Capas passando, Jogar e Continuar, Tampa do CD,
- * Memory card, Estojo na Biblioteca, Anos e ordem, Avisos, Salvar estado, Carregar estado, Captura de tela, Chaves em
- * Ajustes, Ação não permitida. Turned down, and not played: Jogo escolhido, CD girando, Entrar no jogo, Menu dentro do
- * jogo. The ambience ("Luz e poeira") is [NexusAmbient].
+ * (tools/nexus_sons). Approved then: Capas passando, Jogar e Continuar, Tampa do CD, Memory card, Estojo na Biblioteca,
+ * Anos e ordem, Avisos, Salvar estado, Carregar estado, Captura de tela, Chaves em Ajustes, Ação não permitida. Turned
+ * down, and not played: Jogo escolhido, CD girando, Menu dentro do jogo. The ambience ("Luz e poeira") is [NexusAmbient].
+ * From the editor of 22/12 ("som, barra e disco", tools/nexus_sons/entrada_e_barra.py): the bar's "Mini mergulho", which
+ * took the place of the old bubble and screen change, and "Mergulho" on entering a game, by the lid or by a swapped disc.
  */
 object NexusSons {
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -25,20 +26,34 @@ object NexusSons {
     /** The bar is on screen with tab [i] chosen, without a flight (first shown, or reduce motion). */
     fun barAt(i: Int) { if (i <= 1) { tela = i; NexusAmbient.screen(bib = i == 1) } }
 
-    /** Bolha da barra: the bubble leaves tab [from] and lands on [to] (its pans are in the clip). When the Início and
-     *  the Biblioteca swap, the screen change follows at the editor's 820 ms, and the ambience changes chord. */
+    /** Mini mergulho: the bubble leaves tab [from] and lands on [to] (its pans and the landing are in the clip). When the
+     *  Início and the Biblioteca swap, the ambience changes chord. */
     fun bolha(from: Int, to: Int) {
         if (from == to || from !in 0..3 || to !in 0..3) return
         MenuSfx.vidro("nav_$from$to")
         if (to <= 1 && to != tela) {
             tela = to
-            later(820) { troca(toBib = to == 1) }
             NexusAmbient.screen(bib = to == 1)
         }
     }
 
-    /** Troca de tela, between the Início and the Biblioteca. */
-    fun troca(toBib: Boolean) { MenuSfx.vidro(if (toBib) "troca_bib" else "troca_inicio") }
+    /** When the sound of entering a game was last taken care of. */
+    private var entrada = -ENTRADA_VALE
+    private const val ENTRADA_VALE = 6_000L
+
+    /** Entrar no jogo, "Mergulho": from the tap on Continuar; it swells and hits 430 ms later, as the lid latches. */
+    fun entrar() { entrada = SystemClock.uptimeMillis(); MenuSfx.vidro("entrar") }
+
+    /** The scene on screen plays [entrar] itself, at its own moment. */
+    fun entradaNaCena() { entrada = SystemClock.uptimeMillis() }
+
+    /** A game starts, from anywhere: the same sound, unless the lid or the disc has just played it. */
+    fun jogoAbre() { if (SystemClock.uptimeMillis() - entrada > ENTRADA_VALE) entrar() }
+
+    /** Trocar disco: the old disc lets go; the new one seats. */
+    fun discoSolta() { MenuSfx.vidro("disco_solta") }
+    fun discoEncaixa() { MenuSfx.vidro("disco_encaixa", gain = 0.8f) }
+    fun trava(gain: Float = 0.9f) { MenuSfx.vidro("trava", gain = gain) }
 
     private var lastCapa = 0L
 
@@ -65,13 +80,16 @@ object NexusSons {
 
     /**
      * The lid reaching the tray, called every frame of its spring with the angle and speed before and after
-     * (degrees, degrees a second): from above 0.4° to closed, the latch, as loud as the speed (/90, at least .25);
+     * (degrees, degrees a second): the latch as it comes under 0.7°, about 430 ms after it starts down (22/12: it
+     * waited for the lid to go from 0.4° to nothing in one frame, which this spring never does, so it never sounded);
      * the little bounce after it, a tick at .3.
      */
     fun lidFrame(prevAngle: Float, prevSpeed: Float, angle: Float) {
-        if (prevAngle > 0.4f && angle <= 0.02f) MenuSfx.vidro("trava", gain = minOf(1f, kotlin.math.abs(prevSpeed) / 90f).coerceAtLeast(0.25f))
+        if (travou(prevAngle, angle)) trava()
         else if (prevAngle > 0.05f && angle <= 0.001f && kotlin.math.abs(prevSpeed) > 3f) MenuSfx.vidro("quique", gain = 0.3f)
     }
+
+    internal fun travou(prevAngle: Float, angle: Float) = prevAngle > 0.7f && angle <= 0.7f
 
     /** Memory card: the card leaves the slot, the notice at 220 ms and the card seating at one second. */
     fun memoryCard() {
@@ -97,10 +115,11 @@ object NexusSons {
     /** Ajustes' "Ouvir": every approved sound once, in the editor's order. */
     suspend fun preview() {
         val steps: List<Pair<Long, () -> Unit>> = listOf(
-            1400L to { bolha(0, 2) }, 1200L to { troca(true) },
+            1400L to { bolha(0, 2) },
             900L to { listOf(0L, 90L, 170L, 240L, 300L, 360L).forEachIndexed { i, x -> later(x) { MenuSfx.vidro("capas", gain = 1f - i * 0.08f, pan = 0.3f - i * 0.12f, rate = vary()) } } },
             800L to { botaoDown(); later(130) { MenuSfx.vidro("botao_up") } },
             1400L to { tampa(false); later(330) { MenuSfx.vidro("trava") }; later(1100) { tampa(true) } },
+            2600L to { MenuSfx.vidro("entrar") },
             1300L to { memoryCard() }, 600L to { estojo() },
             700L to { anos(); later(140) { anos() }; later(280) { anos() } },
             900L to { aviso() }, 1000L to { salvar() }, 1000L to { carregar() }, 800L to { captura() },

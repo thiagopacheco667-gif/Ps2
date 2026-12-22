@@ -28,7 +28,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -78,7 +80,6 @@ import com.armsx2.i18n.str
 import com.armsx2.runtime.MainActivityRuntime
 import com.armsx2.ui.InGameOverlay
 import com.armsx2.ui.achievements.AchievementItem
-import com.armsx2.ui.common.GameCoverArt
 import com.armsx2.ui.settings.controllerFocusable
 import com.armsx2.ui.settings.overrideMarker
 import com.armsx2.ui.touch.TouchControls
@@ -90,11 +91,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.foundation.border
-import androidx.compose.ui.draw.shadow
 import androidx.compose.animation.animateColorAsState
 
 /** The Friends panel's nav layer: only its controls answer the pad while it is open. */
 private const val FRIENDS_NAV_LAYER = "menu.friends"
+
+/** How long the open case shuts before the menu fades out over the game. */
+private const val MENU_OUT_DELAY = 160
 
 @Composable
 fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
@@ -112,6 +115,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
         {
             if (!dismissing) {
                 dismissing = true
+                com.armsx2.ui.nexus.cena.PausaSaindo.value = true
                 shown = false
                 // ★ Dispatchers.Main, NOT the composition's own dispatcher. rememberCoroutineScope
                 // inherits the composition context, which on Android is AndroidUiDispatcher — it
@@ -125,7 +129,8 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                 // Dispatchers.Main is a plain main-looper Handler dispatcher with no frame
                 // dependency, so the resume fires on time whether or not anything is drawing.
                 scope.launch(Dispatchers.Main) {
-                    delay(220)
+                    // The menu waits for the case to shut before it fades (owner, 22/12).
+                    delay(MENU_OUT_DELAY + 180L)
                     viewModel.dismissHandler = null
                     viewModel.resumeImmediately()
                 }
@@ -133,7 +138,10 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
         }
     }
 
-    DisposableEffect(Unit) { onDispose { InGameOverlay.menuBackdrop.value = null } }
+    DisposableEffect(Unit) {
+        com.armsx2.ui.nexus.cena.PausaSaindo.value = false
+        onDispose { InGameOverlay.menuBackdrop.value = null }
+    }
     DisposableEffect(viewModel, closeMenu) {
         viewModel.dismissHandler = closeMenu
         EmulationMenuInputController.bind(viewModel)
@@ -261,7 +269,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
         AnimatedVisibility(
             visible = shown,
             enter = fadeIn(tween(190, easing = EaseOut)),
-            exit = fadeOut(tween(190, easing = EaseIn)),
+            exit = fadeOut(tween(170, delayMillis = MENU_OUT_DELAY, easing = EaseIn)),
         ) {
             // Nexus2 frosted glass: the game's own picture (copied as the menu opened; the game is
             // paused, so it is what the screen shows), blurred, behind everything. Without a copy
@@ -326,7 +334,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
             AnimatedVisibility(
                 visible = shown,
                 enter = fadeIn(tween(220, easing = EaseOut)) + androidx.compose.animation.scaleIn(tween(260, easing = EaseOut), initialScale = 0.96f),
-                exit = fadeOut(tween(170, easing = EaseIn)) + androidx.compose.animation.scaleOut(tween(170, easing = EaseIn), targetScale = 0.97f),
+                exit = fadeOut(tween(170, delayMillis = MENU_OUT_DELAY, easing = EaseIn)) + androidx.compose.animation.scaleOut(tween(170, delayMillis = MENU_OUT_DELAY, easing = EaseIn), targetScale = 0.97f),
                 modifier = Modifier.align(Alignment.Center),
             ) {
                 val panelShape = RoundedCornerShape(28.dp)
@@ -443,52 +451,16 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
             }
         }
 
-        // Swap disc: the library over the menu (same pattern as Friends: drawn here, not a Dialog,
-        // so the pad keeps working).
-        AnimatedVisibility(
-            visible = discsOpen,
-            enter = fadeIn(tween(160, easing = EaseOut)),
-            exit = fadeOut(tween(140, easing = EaseIn)),
-        ) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { SwapDiscPanel.open.value = false })
-        }
+        // Swap disc: its own screen over the menu (drawn here, not a Dialog, so the pad keeps working).
         AnimatedVisibility(
             visible = discsOpen,
             enter = fadeIn(tween(200, easing = EaseOut)) + androidx.compose.animation.scaleIn(tween(220, easing = EaseOut), initialScale = 0.97f),
             exit = fadeOut(tween(150, easing = EaseIn)),
-            modifier = Modifier.align(Alignment.Center),
         ) {
-            Surface(
-                modifier = Modifier
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
-                    .fillMaxWidth(0.94f)
-                    .widthIn(max = 1180.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF0A1530).copy(alpha = 0.94f),
-                border = BorderStroke(1.dp, Nx.Edge),
-                contentColor = Nx.Text,
-                shadowElevation = 24.dp,
+            androidx.compose.runtime.CompositionLocalProvider(
+                com.armsx2.ui.settings.LocalNavLayer provides SwapDiscPanel.LAYER,
             ) {
-                androidx.compose.runtime.CompositionLocalProvider(
-                    com.armsx2.ui.settings.LocalNavLayer provides SwapDiscPanel.LAYER,
-                ) {
-                    Column(Modifier.fillMaxWidth()) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 18.dp, end = 10.dp, top = 14.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                NxLabel(str("action.swapDisc"))
-                                Text(str("nexus.discs.hint"), fontSize = 12.sp, color = Nx.Text2, modifier = Modifier.padding(start = 4.dp))
-                            }
-                            TextButton(
-                                onClick = { SwapDiscPanel.open.value = false },
-                                modifier = Modifier.controllerFocusable("discs.close", onConfirm = { SwapDiscPanel.open.value = false }),
-                            ) { Text(str("action.close")) }
-                        }
-                        SwapDiscList(onClose = { SwapDiscPanel.open.value = false }, onResumeMenu = closeMenu)
-                    }
-                }
+                SwapDiscList(onClose = { SwapDiscPanel.open.value = false }, onResumeMenu = closeMenu)
             }
         }
     }
@@ -713,9 +685,8 @@ private fun tabGlyph(tab: EmulationMenuTab): String = when (tab) {
 }
 
 /**
- * Redesign: who is playing — the cover with its PS2 disc sliding out from behind it, the title and
- * whether the game runs on its own settings. The disc spins as the menu opens and, after three
- * seconds, slows to a stop and stays still: the system has paused. Visual only.
+ * Who is playing: the game's case opening beside the title (owner, editor 22/12, "Estojo aberto: 2, Azul translúcido"),
+ * its disc losing speed until it seats, since the system has paused, and whether the game runs on its own settings.
  */
 @Composable
 private fun MenuIdentity(compact: Boolean, hardcore: Boolean) {
@@ -726,23 +697,18 @@ private fun MenuIdentity(compact: Boolean, hardcore: Boolean) {
     val coverW = if (compact) 42.dp else 48.dp
     val coverH = if (compact) 58.dp else 66.dp
     val disc = coverH - 4.dp
-    val angle = com.armsx2.ui.nexus.rememberSpinDownAngle(game?.serial ?: game?.title)
+    val k = coverH / 66.dp * 0.93f
     Row(
         Modifier.fillMaxWidth().padding(start = if (compact) 0.dp else 14.dp, end = if (compact) 0.dp else 10.dp, top = if (compact) 0.dp else 14.dp, bottom = if (compact) 0.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (game != null) {
-            // The cover a little in front of the disc, which shows most of its face (about 70%).
-            Box(Modifier.width(coverW + disc * 0.70f).height(coverH)) {
-                com.armsx2.ui.nexus.NexusDisc(
-                    game, disc, angle,
-                    Modifier.align(Alignment.CenterEnd),
-                )
-                GameCoverArt(
-                    game,
-                    Modifier.align(Alignment.CenterStart).width(coverW).height(coverH)
-                        .shadow(10.dp, RoundedCornerShape(6.dp))
-                        .clip(RoundedCornerShape(6.dp)),
+            // The case is larger than this place and drawn over its margins, so the title stays where it was.
+            Box(Modifier.width(coverW + disc * 0.70f).height(coverH), contentAlignment = Alignment.Center) {
+                com.armsx2.ui.nexus.cena.EstojoAberto(
+                    game, k = k,
+                    modifier = Modifier.offset(x = 1.5.dp * k, y = 1.7.dp * k)
+                        .requiredSize((com.armsx2.ui.nexus.cena.ESTOJO_W * k).dp, (com.armsx2.ui.nexus.cena.ESTOJO_H * k).dp),
                 )
             }
             Spacer(Modifier.width(10.dp))

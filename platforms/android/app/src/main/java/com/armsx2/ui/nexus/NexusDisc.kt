@@ -212,34 +212,3 @@ fun NexusDisc(game: GameInfo, size: Dp, angle: () -> Float, modifier: Modifier =
         }
     }
 }
-
-/**
- * A disc set spinning and then coming to rest: turns at a steady speed for [spinMs], then slows
- * smoothly to a stop over [slowMs] (constant deceleration, so the speed at the hand-over is the same
- * and there is no jolt). The frame loop ends once it has stopped: nothing runs while the menu stays
- * open. Purely visual; it knows nothing about the emulator.
- */
-@Composable
-fun rememberSpinDownAngle(key: Any?, degPerSec: Float = 150f, spinMs: Long = 3000, slowMs: Long = 2600): () -> Float {
-    val angle = remember(key) { mutableFloatStateOf(0f) }
-    LaunchedEffect(key) {
-        val w = degPerSec / 1000f // degrees per ms
-        var start = -1L
-        val total = spinMs + slowMs
-        while (true) {
-            val now = withFrameNanos { it } / 1_000_000L
-            if (start < 0) start = now
-            val t = now - start
-            angle.floatValue = when {
-                t <= spinMs -> w * t
-                t < total -> {
-                    val s = (t - spinMs).toFloat()
-                    w * spinMs + w * (s - s * s / (2f * slowMs))
-                }
-                else -> w * spinMs + w * slowMs / 2f
-            }
-            if (t >= total) break
-        }
-    }
-    return { angle.floatValue }
-}

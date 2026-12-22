@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -417,9 +418,36 @@ internal fun ConsoleSlab(
     CdLidMotion(lid, reduced)
     LaunchedEffect(game?.uri) { lid.open = true }
     val scope = rememberCoroutineScope()
+    // Entering the game dives into the disc (owner, 22/12): where the tray and the panel are, the disc as it turns, and
+    // its label read ahead once the shelf has settled.
+    val angulo = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val lugar = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(2) }
+    LaunchedEffect(game?.uri, reduced) {
+        if (game == null || reduced) return@LaunchedEffect
+        delay(500)
+        withContext(Dispatchers.Default) { com.armsx2.ui.nexus.cena.CenaArte.disco(context, game).prepara() }
+    }
+    fun joga(g: GameInfo) {
+        if (com.armsx2.ui.nexus.cena.Mergulho.voo.value != null) return
+        com.armsx2.NexusSons.entrar()
+        val arte = com.armsx2.ui.nexus.cena.CenaArte.discoPronto(g)
+        val tray = lugar[0]?.takeIf { it.isAttached }; val panel = lugar[1]?.takeIf { it.isAttached }
+        if (reduced || arte == null || tray == null || panel == null) { scope.launch { lid.closeAndWait(); onPlay(g) }; return }
+        com.armsx2.NexusAmbient.theme(true, 300)
+        lid.open = false
+        val t = tray.positionInRoot(); val p = panel.positionInRoot()
+        com.armsx2.ui.nexus.cena.Mergulho.comeca(com.armsx2.ui.nexus.cena.Mergulho.Voo(
+            centro = Offset(t.x + tray.size.width / 2f, t.y + tray.size.height / 2f), u = tray.size.width / 99f,
+            painel = androidx.compose.ui.geometry.Rect(p, Size(panel.size.width.toFloat(), panel.size.height.toFloat())),
+            // The disc goes on at its own speed until the lid latches.
+            arte = arte, angulo = angulo.floatValue + 0.04f * com.armsx2.ui.nexus.cena.Mergulho.IMP, abre = { onPlay(g) },
+        ))
+    }
     Box(
         // Same margins as the Library's panel (owner, 17/12, pj1).
         modifier.fillMaxWidth().padding(horizontal = 16.dp * k)
+            .onGloballyPositioned { lugar[1] = it }
+            .graphicsLayer { translationY = com.armsx2.ui.nexus.cena.Mergulho.trancoPainel() }
             .shadow(18.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(shape)
             // Physical console (owner, editor v36): matte night-blue plastic with a chamfered edge — light on the top
@@ -470,7 +498,7 @@ internal fun ConsoleSlab(
                     exit = androidx.compose.animation.fadeOut(tween(150)) + androidx.compose.animation.scaleOut(tween(200), targetScale = 0.85f),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (game != null) DiscWithLid(game, 99.dp * k, lid)
+                        if (game != null) DiscWithLid(game, 99.dp * k, lid, angulo, Modifier.onGloballyPositioned { lugar[0] = it })
                         Spacer(Modifier.height(14.dp * k))
                     }
                 }
@@ -514,8 +542,8 @@ internal fun ConsoleSlab(
                         when {
                             game == null -> UiNavigator.selectTab(MainTab.Library)
                             running -> com.armsx2.ui.WindowImpl.showLibrary.value = false
-                            // The game opens only once the lid has finished closing (owner, 18/12: about half a second).
-                            else -> scope.launch { lid.closeAndWait(); onPlay(game) }
+                            // The game opens only once the lid has finished closing (owner, 18/12) and the screen has dived in.
+                            else -> joga(game)
                         }
                     },
                     modifier = focus.fillMaxWidth().padding(bottom = 3.dp * k),
@@ -533,9 +561,8 @@ internal fun ConsoleSlab(
 
 /** The inserted game's disc in its tray under the glass lid; turns slowly and brakes to a stop while a game runs. */
 @Composable
-private fun DiscWithLid(game: GameInfo, size: Dp, lid: CdLid) {
+private fun DiscWithLid(game: GameInfo, size: Dp, lid: CdLid, angle: androidx.compose.runtime.MutableFloatState, modifier: Modifier) {
     val spin = remember { FloatArray(2).also { it[1] = 40f } }
-    val angle = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) androidx.compose.runtime.withFrameMillis { t ->
@@ -547,7 +574,7 @@ private fun DiscWithLid(game: GameInfo, size: Dp, lid: CdLid) {
             angle.floatValue = spin[0]
         }
     }
-    LidTray(game, size, lid, { angle.floatValue })
+    LidTray(game, size, lid, { angle.floatValue }, modifier)
 }
 
 /** Two memory card slots (MC1/MC2). A card sits in a slot when its file exists; tapped, the Memory Card screen opens

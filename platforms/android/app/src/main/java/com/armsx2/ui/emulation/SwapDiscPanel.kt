@@ -1,52 +1,78 @@
 package com.armsx2.ui.emulation
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.shadow
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.ScrollState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.platform.LocalDensity
-import kotlin.math.abs
-import kotlin.math.roundToInt
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.armsx2.GameInfo
 import com.armsx2.i18n.str
 import com.armsx2.runtime.MainActivityRuntime
-import com.armsx2.ui.common.GameCoverArt
+import com.armsx2.ui.nexus.cena.CASO_H
+import com.armsx2.ui.nexus.cena.CASO_W
+import com.armsx2.ui.nexus.cena.CenaArte
+import com.armsx2.ui.nexus.cena.ESTANTE_X
+import com.armsx2.ui.nexus.cena.Leitura
+import com.armsx2.ui.nexus.cena.Letras
+import com.armsx2.ui.nexus.cena.Pecas
+import com.armsx2.ui.nexus.cena.Pena
+import com.armsx2.ui.nexus.cena.Quadro
+import com.armsx2.ui.nexus.cena.Troca
+import com.armsx2.ui.nexus.cena.bandejaLista
+import com.armsx2.ui.nexus.cena.estante
+import com.armsx2.ui.nexus.cena.fechar
+import com.armsx2.ui.nexus.cena.fundoTroca
+import com.armsx2.ui.nexus.cena.hex
+import com.armsx2.ui.nexus.cena.painelLista
+import com.armsx2.ui.nexus.cena.quadro
+import com.armsx2.ui.nexus.cena.tecla
 import com.armsx2.ui.settings.controllerFocusable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /** Nexus2: "Trocar disco" opens this list of the library instead of the system file picker. */
 internal object SwapDiscPanel {
@@ -55,16 +81,15 @@ internal object SwapDiscPanel {
 }
 
 /**
- * The library, to swap the disc or switch game from the in-game menu — laid out sideways, as a shelf
- * of covers you scroll across (the in-game screens are landscape; the app's own library is a grid).
+ * The library, to swap the disc or switch game from the in-game menu (owner, editor 22/12, "Painel e estante"): the
+ * console's panel with the disc in the drive on the left, the cases on an arc on the right, and one key, "Colocar no
+ * leitor", for the case in the middle. Swiping, tapping a case or the pad's left and right move the shelf.
  *
- * Laid out as a carousel (see [DiscCarousel]). The "Iniciar" pill under a cover always boots it as a new
- * game. Tapping a cover of ANOTHER game boots it (launchGame stops the running one first). Putting a
- * different game's disc under a running one (NativeApp.changeDisc) leaves the running game reading
- * the wrong disc — a black screen — so that swap is only done for another disc of the SAME game
- * ("Disc 1" / "Disc 2", see [isSiblingDisc]), where the running game keeps going, as multi-disc games
- * need; there "Iniciar" under the cover boots it as a new game instead. "Procurar arquivo" keeps the
- * old picker, for a disc that is not in the library.
+ * Another game is booted (launchGame stops the running one first). Putting a different game's disc under a running one
+ * (NativeApp.changeDisc) leaves the running game reading the wrong disc — a black screen — so that swap is only done for
+ * another disc of the SAME game ("Disc 1" / "Disc 2", see [isSiblingDisc]), where the running game keeps going, as
+ * multi-disc games need; there a small "Iniciar" boots it as a new game instead. "Procurar arquivo" keeps the old picker,
+ * for a disc that is not in the library.
  */
 @Composable
 internal fun SwapDiscList(onClose: () -> Unit, onResumeMenu: () -> Unit) {
@@ -79,170 +104,214 @@ internal fun SwapDiscList(onClose: () -> Unit, onResumeMenu: () -> Unit) {
     }
     val current = MainActivityRuntime.currentGame.value
     // The disc in the drive first, then the rest in order.
-    val list = games?.let { all -> all.filter { it.uri == current?.uri } + all.filter { it.uri != current?.uri } }
-    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-        when {
-            list == null -> Text(str("nexus.discs.loading"), fontSize = 13.sp, color = Nx.Text2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 30.dp))
-            list.isEmpty() -> Text(str("nexus.discs.empty"), fontSize = 13.sp, color = Nx.Text2, modifier = Modifier.padding(horizontal = 20.dp, vertical = 30.dp))
-            else -> DiscCarousel(list, current, onClose, onResumeMenu)
-        }
-        // Old behaviour, still reachable: a disc that is not in the library.
-        val browse = { onClose(); MainActivityRuntime.promptSwapDisc() }
-        Surface(
-            onClick = browse,
-            modifier = Modifier.padding(start = 16.dp, top = 6.dp)
-                .controllerFocusable("discs.browse", RoundedCornerShape(50), onConfirm = browse),
-            shape = RoundedCornerShape(50),
-            color = Color.White.copy(alpha = 0.045f),
-            border = BorderStroke(1.dp, Nx.Edge),
-        ) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.material3.Icon(
-                    androidx.compose.ui.res.painterResource(com.armsx2.R.drawable.ic_nx_folder),
-                    contentDescription = null, tint = Nx.Blue, modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(str("nexus.discs.browse"), fontSize = 12.sp, color = Nx.Text)
+    val list = remember(games, current?.uri) { games?.let { all -> all.filter { it.uri == current?.uri } + all.filter { it.uri != current?.uri } } }
+    SwapDiscShelf(list, current, onClose, onResumeMenu)
+}
+
+/** The screen itself. [parado] holds the picture still at one place of the shelf (pictures for the pull request). */
+@Composable
+internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: () -> Unit, onResumeMenu: () -> Unit, parado: Float? = null) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val reduced = com.armsx2.ui.home.rememberReducedMotion()
+    val density = LocalDensity.current.density
+    val pecas = remember { Pecas(context, density * 0.92f) }
+    val letras = remember { Letras(context) }
+    // The shelf's place (between two cases while it moves), where it is going, and the turning disc.
+    val sel = remember { mutableFloatStateOf(parado ?: 0f) }
+    var alvo by remember { mutableIntStateOf(Math.round(parado ?: 0f)) }
+    var arrasta by remember { mutableStateOf(false) }
+    val giro = remember { mutableFloatStateOf(0f) }
+    var press by remember { mutableStateOf(false) }
+    val aperto by animateFloatAsState(if (press) 1f else 0f, tween(if (press) 120 else 280), label = "swap-key")
+    // Bumped when a cover arrives, so the shelf draws again.
+    var chegou by remember { mutableIntStateOf(0) }
+    val ultimo = (list?.size ?: 0) - 1
+    val noLeitor = current != null && list?.firstOrNull()?.uri == current.uri
+    val jogo = list?.getOrNull(alvo)
+    val atual = noLeitor && alvo == 0
+    val irmao = jogo != null && isSiblingDisc(current, jogo)
+
+    LaunchedEffect(Unit) { if (parado == null) pecas.prepara() }
+    LaunchedEffect(Unit) {
+        if (parado != null) return@LaunchedEffect
+        var last = 0L
+        while (true) withFrameNanos { n ->
+            val dt = if (last == 0L) 0f else ((n - last) / 1e6f).coerceAtMost(50f)
+            last = n
+            if (!reduced) giro.floatValue = (giro.floatValue + 40f * dt / 1000f) % 360f
+            if (!arrasta && sel.floatValue != alvo.toFloat()) {
+                val s = sel.floatValue + (alvo - sel.floatValue) * (1f - exp(-dt / 70f))
+                sel.floatValue = if (reduced || abs(s - alvo) < 0.002f) alvo.toFloat() else s
             }
         }
     }
-}
+    // The covers around the middle, the nearest first; the discs of the drive and of the case in the middle.
+    LaunchedEffect(list, alvo) {
+        if (list == null) return@LaunchedEffect
+        for (i in list.indices.filter { abs(it - alvo) <= 5 }.sortedBy { abs(it - alvo) }) if (CenaArte.capaPronta(list[i]) == null) launch { CenaArte.capa(context, list[i]); chegou++ }
+    }
+    val disco by produceState(current?.let { CenaArte.discoPronto(it) }, current?.uri) { if (current != null) value = CenaArte.disco(context, current) }
+    LaunchedEffect(jogo?.uri) {
+        if (jogo == null || parado != null) return@LaunchedEffect
+        delay(350)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { CenaArte.disco(context, jogo).prepara() }
+    }
 
-private val ShelfItemW = 118.dp
-private val ShelfGap = 14.dp
+    fun vai(i: Int, vel: Float = 0f) {
+        val n = i.coerceIn(0, maxOf(0, ultimo))
+        if (n != alvo) { alvo = n; com.armsx2.NexusSons.capas(vel) }
+    }
+    val noLeitorTxt = if (noLeitor) str("nexus.discs.inDrive") else ""
+    // The scene of the chosen disc going into the drive plays over the game while the swap or the boot runs; it only
+    // draws and sounds, it does not wait for either.
+    fun coloca(reinicia: Boolean = false) {
+        val g = jogo ?: return
+        if (atual) { onClose(); onResumeMenu(); return }
+        // A file:// URI has to reach the core as a plain path: toString() keeps the %20 of "Metal%20Slug..." and the core
+        // then looks for a file with that literal name. nativePath() decodes it (content:// stays a URI).
+        val path = com.armsx2.DiscIdentity.nativePath(g.uri)
+        Troca.comeca(Troca.Cena(current, g, list.orEmpty(), alvo, noLeitorTxt), reduced)
+        onClose(); onResumeMenu()
+        if (irmao && !reinicia) MainActivityRuntime.swapDiscTo(path) else MainActivityRuntime.launchGame(path, g)
+    }
+    fun tecla() { com.armsx2.NexusSons.botaoDown(); coloca() }
 
-/**
- * The shelf as a carousel. The card at the centre is full size and full light; the ones either side
- * recede (smaller, dimmer) the farther they are from it (see [DiscShelfItem]). The row pads both ends so
- * the first and the last card can reach the centre, and when a swipe comes to rest the nearest card
- * glides to the centre. A plain Row, not a LazyRow, on purpose: every card stays composed, so the pad's
- * navigation (controllerFocusable registers each one) still finds them all.
- */
-@Composable
-private fun DiscCarousel(list: List<GameInfo>, current: GameInfo?, onClose: () -> Unit, onResumeMenu: () -> Unit) {
-    val scroll = rememberScrollState()
-    val density = LocalDensity.current
-    val stepPx = with(density) { (ShelfItemW + ShelfGap).toPx() }
-    // When the scroll comes to rest, glide the nearest card to the centre. Item i sits at the centre
-    // when the scroll is i * step, because the side padding is half the free width.
-    LaunchedEffect(scroll, stepPx, list.size) {
-        snapshotFlow { scroll.isScrollInProgress }.collect { moving ->
-            if (!moving) {
-                val i = (scroll.value / stepPx).roundToInt().coerceIn(0, list.lastIndex)
-                val target = (i * stepPx).roundToInt().coerceIn(0, scroll.maxValue)
-                if (target != scroll.value) {
-                    // A new touch interrupts the glide; that is not an error.
-                    runCatching {
-                        scroll.animateScrollTo(target, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                    }
+    val titulo = str("action.swapDisc")
+    val rotuloTecla = str(if (atual) "nexus.discs.back" else "nexus.discs.insert")
+    val sobre = when {
+        jogo == null -> ""
+        atual -> str("nexus.discs.aboutHere")
+        irmao -> str("nexus.discs.aboutSibling")
+        current == null -> str("nexus.discs.aboutStart").replace("{title}", jogo.title)
+        else -> str("nexus.discs.aboutOpen").replace("{title}", jogo.title)
+    }
+    val leitura = Leitura(str(if (current != null) "nexus.discs.inDrive" else "nexus.discs.swapping"), (current?.title ?: "PlayStation 2").uppercase())
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val q = Quadro(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
+        fun pena(c: android.graphics.Canvas) = Pena(c, letras)
+        // Night, title, panel: still. Each layer apart, so the turning disc and the moving shelf redraw only themselves.
+        Canvas(Modifier.fillMaxSize().graphicsLayer().clickable(remember { MutableInteractionSource() }, null) {}) {
+            drawIntoCanvas { cv ->
+                val p = pena(cv.nativeCanvas)
+                p.fundoTroca(q, size.width, size.height)
+                p.quadro(q) {
+                    p.txt(titulo, if (q.emPe) 446f else 30f, 58f, 26f, letras.sairaL, hex(0xEAF2FF), ls = 0.6f)
+                    p.fechar(860f, 48f)
+                    if (!q.emPe) p.painelLista(pecas, leitura)
                 }
             }
         }
-    }
-    // BoxWithConstraints gives the width in the same pass, so the first card opens already centred
-    // (a measured-size state would show it at the left for a frame and then jump).
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val sidePad = with(density) { ((constraints.maxWidth - ShelfItemW.toPx()) / 2f).coerceAtLeast(16.dp.toPx()).toDp() }
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(scroll)
-                .padding(start = sidePad, end = sidePad, top = 6.dp, bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(ShelfGap),
-            verticalAlignment = Alignment.Top,
-        ) {
-            list.forEachIndexed { i, g ->
-                DiscShelfItem(g, i, scroll, inUse = current?.uri == g.uri, sibling = isSiblingDisc(current, g), onClose, onResumeMenu)
-            }
+        if (!q.emPe) Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+            drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.bandejaLista(pecas, disco, giro.floatValue) } }
         }
+        if (list.isNullOrEmpty()) {
+            val vazio = str(if (list == null) "nexus.discs.loading" else "nexus.discs.empty")
+            Canvas(Modifier.fillMaxSize()) { drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.txt(vazio, ESTANTE_X, 210f, 15f, letras.plexR, hex(0x9FB0D2), al = 1) } } }
+        } else {
+            Canvas(
+                Modifier.fillMaxSize().graphicsLayer()
+                    .pointerInput(list.size, q.s) {
+                        // A finger on the shelf carries it; let go, it glides on with the swipe and rests on a case.
+                        val vel = VelocityTracker(); var s0 = 0f; var dx = 0f; var vale = false
+                        detectHorizontalDragGestures(
+                            onDragStart = { o -> vale = (o.x - q.x) / q.s > 430f && (o.y - q.y) / q.s in 60f..300f; s0 = sel.floatValue; dx = 0f; vel.resetTracking(); arrasta = vale },
+                            onDragCancel = { arrasta = false },
+                            onDragEnd = {
+                                if (vale) {
+                                    val v = vel.calculateVelocity().x / q.s / 115f
+                                    alvo = (sel.floatValue - (v * 0.18f).coerceIn(-9f, 9f)).roundToInt().coerceIn(0, ultimo)
+                                    arrasta = false
+                                }
+                            },
+                        ) { ch, d ->
+                            if (!vale) return@detectHorizontalDragGestures
+                            ch.consume(); vel.addPosition(ch.uptimeMillis, ch.position); dx += d
+                            sel.floatValue = (s0 - dx / q.s / 115f).coerceIn(-0.25f, ultimo + 0.25f)
+                            vai(sel.floatValue.roundToInt())
+                        }
+                    }
+                    .pointerInput(list.size, q.s) {
+                        // A tap on a case beside the middle one brings it there.
+                        detectTapGestures { o ->
+                            val x = (o.x - q.x) / q.s; val y = (o.y - q.y) / q.s
+                            if (y in 60f..300f && x > 430f) {
+                                val d = (x - ESTANTE_X) / 110f
+                                if (abs(d) >= 0.55f) vai(alvo + sign(d).toInt() * maxOf(1, abs(d).roundToInt()))
+                            }
+                        }
+                    },
+            ) {
+                chegou
+                drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.estante(list.size, sel.floatValue, 1f, noLeitorTxt) { CenaArte.capaPronta(list[it]) } } }
+            }
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+                drawIntoCanvas { cv ->
+                    val p = pena(cv.nativeCanvas)
+                    p.quadro(q) {
+                        p.txt(p.cabe(jogo?.title.orEmpty(), 19f, letras.plexSB, 420f), ESTANTE_X, 305f, 19f, letras.plexSB, hex(0xEAF2FF), al = 1)
+                        p.tecla(ESTANTE_X - 116f, 320f, 232f, 46f, 0.9f, rotuloTecla, aperto)
+                        p.txt(p.cabe(sobre, 13.5f, letras.plexR, 460f), ESTANTE_X, 391f, 13.5f, letras.plexR, hex(0x9FB0D2), al = 1)
+                    }
+                }
+            }
+            // What answers, over the drawing: the case in the middle for the pad (left and right turn the shelf), and the key.
+            Toque(q, ESTANTE_X - CASO_W / 2f, 90f, CASO_W, CASO_H, "discs.shelf", 6.dp, toca = false, onLeft = { vai(alvo - 1) }, onRight = { vai(alvo + 1) }) { tecla() }
+            Box(
+                Modifier.lugar(q, ESTANTE_X - 116f, 320f, 232f, 46f).semantics { contentDescription = rotuloTecla; role = Role.Button }
+                    .pointerInput(jogo?.uri, atual) {
+                        detectTapGestures(onPress = {
+                            press = true; com.armsx2.NexusSons.botaoDown()
+                            val solto = tryAwaitRelease(); press = false
+                            if (solto) { com.armsx2.NexusSons.botaoUp(); scope.launch { delay(60); coloca() } }
+                        })
+                    },
+            )
+            if (irmao) Pilula(q, ESTANTE_X + 130f, 327f, 78f, str("nexus.discs.boot"), "discs.boot") { coloca(reinicia = true) }
+        }
+        val procura = { onClose(); MainActivityRuntime.promptSwapDisc() }
+        Pilula(q, if (q.emPe) 446f else 28f, 350f, 128f, str("nexus.discs.browse"), "discs.browse", procura)
+        Toque(q, 839f, 27f, 42f, 42f, "discs.close", 21.dp, rotulo = str("action.close")) { onClose() }
     }
 }
 
-/** One cover on the shelf: lifts and takes the accent edge when the pad is on it. */
+/** A place of the drawing, in its own units. */
+private fun Modifier.lugar(q: Quadro, x: Float, y: Float, w: Float, h: Float): Modifier = this
+    .offset { IntOffset(q.px(x).roundToInt(), q.py(y).roundToInt()) }
+    .layout { m, _ ->
+        val p = m.measure(androidx.compose.ui.unit.Constraints.fixed((w * q.s).roundToInt(), (h * q.s).roundToInt()))
+        layout(p.width, p.height) { p.place(0, 0) }
+    }
+
+/** An invisible button over the drawing, with the pad's ring. [toca] false leaves the finger to what is under it. */
 @Composable
-private fun DiscShelfItem(g: GameInfo, index: Int, scroll: ScrollState, inUse: Boolean, sibling: Boolean, onClose: () -> Unit, onResumeMenu: () -> Unit) {
-    // A file:// URI has to reach the core as a plain path: toString() keeps the %20 of
-    // "Metal%20Slug..." and the core then looks for a file with that literal name ("does not
-    // exist"). nativePath() decodes it (content:// stays a URI), the same as the library, Settings
-    // and the shortcuts do.
-    val path = com.armsx2.DiscIdentity.nativePath(g.uri)
-    // Both play the disc scene (the chosen disc dropping into the console and spinning up) over the
-    // game while the swap or the boot runs; the scene only draws, it does not wait for either.
-    val swap = { onClose(); onResumeMenu(); com.armsx2.ui.nexus.DiscSwapAnim.play(g); MainActivityRuntime.swapDiscTo(path) }
-    val boot = { onClose(); onResumeMenu(); com.armsx2.ui.nexus.DiscSwapAnim.play(g); MainActivityRuntime.launchGame(path, g) }
-    // Another disc of the running game: swap it in. Any other game: start it.
-    val tap = if (sibling) swap else boot
-    val id = "discs.${g.uri}"
-    val focused = com.armsx2.ui.settings.SettingsControllerNav.isSelected(id)
-    val lift by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.06f else 1f, androidx.compose.animation.core.tween(160), label = "shelf-lift")
-    val shape = RoundedCornerShape(12.dp)
-    val stepPx = with(LocalDensity.current) { (ShelfItemW + ShelfGap).toPx() }
-    // The pad on this card (its cover or its "Iniciar") brings it to the centre of the carousel.
-    val padHere = focused || com.armsx2.ui.settings.SettingsControllerNav.isSelected("$id.boot")
-    LaunchedEffect(padHere) {
-        if (padHere) runCatching {
-            scroll.animateScrollTo(
-                (index * stepPx).roundToInt().coerceIn(0, scroll.maxValue),
-                androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-            )
-        }
-    }
-    Column(
-        Modifier.width(ShelfItemW)
-            .graphicsLayer {
-                // Carousel: full size and light at the centre, receding with the distance from it.
-                // Read inside the layer block, so scrolling only redraws this layer; nothing recomposes.
-                val d = abs(index * stepPx - scroll.value) / stepPx
-                val k = 1f - (d / 2f).coerceIn(0f, 1f)
-                val e = k * k * (3f - 2f * k)
-                val sc = 0.82f + 0.18f * e
-                scaleX = sc
-                scaleY = sc
-                alpha = 0.55f + 0.45f * e
-                transformOrigin = TransformOrigin(0.5f, 0.35f)
-            },
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun Toque(
+    q: Quadro, x: Float, y: Float, w: Float, h: Float, id: String, raio: Dp, toca: Boolean = true, rotulo: String? = null,
+    onLeft: (() -> Unit)? = null, onRight: (() -> Unit)? = null, onClick: () -> Unit,
+) {
+    val m = Modifier.lugar(q, x, y, w, h).controllerFocusable(id, RoundedCornerShape(raio), onConfirm = onClick, onLeft = onLeft, onRight = onRight)
+    Box(if (toca) m.clip(RoundedCornerShape(raio)).clickable(onClickLabel = rotulo, onClick = onClick) else m)
+}
+
+/** A quiet outlined button. */
+@Composable
+private fun Pilula(q: Quadro, x: Float, y: Float, w: Float, texto: String, id: String, onClick: () -> Unit) {
+    val forma = RoundedCornerShape(50)
+    Box(
+        Modifier.lugar(q, x, y, w, 32f).controllerFocusable(id, forma, onConfirm = onClick).clip(forma)
+            .background(Color.White.copy(alpha = 0.045f)).border(1.dp, Color(0xFF8CC0FF).copy(alpha = 0.22f), forma).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier
-                .graphicsLayer { scaleX = lift; scaleY = lift }
-                .width(ShelfItemW).height(162.dp)
-                .shadow(if (focused) 14.dp else 6.dp, shape)
-                .clip(shape)
-                .border(if (inUse || focused) 2.dp else 1.dp, if (inUse || focused) Nx.Blue else Nx.Edge, shape)
-                .controllerFocusable(id, shape, onConfirm = { if (!inUse) tap() })
-                .clickable(enabled = !inUse, onClick = tap),
-        ) {
-            GameCoverArt(g, Modifier.fillMaxSize())
-            if (inUse) {
-                Text(
-                    str("nexus.discs.inUse"),
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .background(Nx.Night.copy(alpha = 0.78f)).padding(vertical = 4.dp),
-                    fontSize = 10.sp, color = Nx.Blue, fontWeight = FontWeight.SemiBold,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1,
-                )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            g.title, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Nx.Text, maxLines = 2,
-            overflow = TextOverflow.Ellipsis, lineHeight = 15.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.height(32.dp),
-        )
-        // "Iniciar" under every cover but the one already in the drive: boots it as a new game.
-        if (!inUse) {
-            Spacer(Modifier.height(4.dp))
-            Surface(
-                onClick = boot,
-                modifier = Modifier.controllerFocusable("$id.boot", RoundedCornerShape(50), onConfirm = boot),
-                shape = RoundedCornerShape(50),
-                color = Color.Transparent,
-                border = BorderStroke(1.dp, Nx.Edge),
-            ) {
-                Text(str("nexus.discs.boot"), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp), fontSize = 11.sp, color = Nx.Text2)
-            }
-        }
+        Text(texto, fontSize = with(LocalDensity.current) { (13f * q.s).toSp() }, lineHeight = androidx.compose.ui.unit.TextUnit.Unspecified, color = Color(0xFFC8DCFF),
+            fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, maxLines = 1, softWrap = false)
     }
+}
+
+/** [s] cut with "…" to fit [w]. */
+private fun Pena.cabe(s: String, size: Float, face: android.graphics.Typeface, w: Float): String {
+    if (largura(s, size, face) <= w) return s
+    var n = s.length; while (n > 1 && largura(s.substring(0, n) + "…", size, face) > w) n--
+    return s.substring(0, n).trimEnd() + "…"
 }
 
 /**

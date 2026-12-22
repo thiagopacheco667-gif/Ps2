@@ -152,7 +152,7 @@ internal fun CdLidMotion(lid: CdLid, reduced: Boolean) {
     }
     // Nothing of the lid stays in memory while a game runs.
     LaunchedEffect(Unit) {
-        snapshotFlow { MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING }.collectLatest { if (it) LidFrameCache.clear() }
+        snapshotFlow { MainActivityRuntime.eState.value == com.armsx2.EmuState.RUNNING }.collectLatest { if (it) { LidFrameCache.clear(); com.armsx2.ui.nexus.cena.CenaArte.solta() } }
     }
 }
 

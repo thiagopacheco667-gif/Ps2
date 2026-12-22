@@ -117,7 +117,7 @@ object MenuSfx {
      */
     internal val vidroRes: Map<String, Int> = mapOf(
         "capas" to R.raw.nx_capas, "anos" to R.raw.nx_anos, "ordem" to R.raw.nx_ordem,
-        "troca_bib" to R.raw.nx_troca_bib, "troca_inicio" to R.raw.nx_troca_inicio,
+        "entrar" to R.raw.nx_entrar, "disco_solta" to R.raw.nx_disco_solta, "disco_encaixa" to R.raw.nx_disco_encaixa,
         "botao_down" to R.raw.nx_botao_down, "botao_up" to R.raw.nx_botao_up,
         "tampa_abre" to R.raw.nx_tampa_abre, "tampa_vai" to R.raw.nx_tampa_vai, "trava" to R.raw.nx_trava, "quique" to R.raw.nx_quique,
         "mc_sai" to R.raw.nx_mc_sai, "mc_entra" to R.raw.nx_mc_entra, "estojo" to R.raw.nx_estojo,
@@ -251,14 +251,15 @@ object MenuSfx {
     fun play(event: Event) {
         if (!enabled.value) return
         // Nexus2 (20/12): the editor's approved sounds take these events, unless an imported pack has its own
-        // clip for one. Entering a game and the in-game menu stay silent: the owner turned down both sounds (18/12).
+        // clip for one. The in-game menu stays silent: the owner turned its sound down (18/12).
         if (packName.value == null || customIds[event] != true) when (event) {
             Event.TOGGLE_ON -> { NexusSons.chave(true); return }
             Event.TOGGLE_OFF -> { NexusSons.chave(false); return }
             Event.NOTIFY -> { NexusSons.aviso(); return }
             Event.WARN -> { NexusSons.nao(); return }
             Event.CAROUSEL -> { NexusSons.capas(0f); return }
-            Event.LAUNCH, Event.MENU_OPEN -> return
+            Event.LAUNCH -> { NexusSons.jogoAbre(); return }
+            Event.MENU_OPEN -> return
             else -> {}
         }
         // Interface sounds follow the phone: silent or vibrate mode means none.

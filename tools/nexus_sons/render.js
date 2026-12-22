@@ -36,13 +36,10 @@ function trim(chans) {
   return chans.map(d => { const x = d.slice(0, n); const f = Math.round(.03 * SR); for (let i = 0; i < f; i++) x[n - 1 - i] *= i / f; return x });
 }
 const T = .01;
-const px = x => ((x + .5) / 4 * 2 - 1) * .6; // the editor's pan for bar item x of 4
 const ONE = {
   capas: S => S.UI.tick(T, {}),
   anos: S => S.UI.tick(T, { pitch: .75 }),
   ordem: S => S.UI.tick(T, { pitch: .6 }),
-  troca_bib: S => S.UI.troca(T, { toBib: true }),
-  troca_inicio: S => S.UI.troca(T, { toBib: false }),
   botao_down: S => S.UI.down(T),
   botao_up: S => S.UI.up(T),
   tampa_abre: S => S.FX.tampaAbre(T),
@@ -60,7 +57,7 @@ const ONE = {
   chave_off: S => S.UI.chave(T, { on: false }),
   nao: S => S.UI.nao(T),
 };
-for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) if (a !== b) ONE[`nav_${a}${b}`] = S => S.UI.nav(T, { p0: px(a), p1: px(b) });
+// The bar's flights (nav_XY), entering a game and the disc being swapped come from entrada_e_barra.py (22/12).
 // Glints of "Luz e poeira": one bell per chord note x4 and x8, at the top of the editor's random gain
 // (.008-.016); the app varies the gain and the pan (-.7..+.7) per glint, as glint() does.
 const CH = { inicio: [146.83, 220, 277.18, 329.63, 369.99], bib: [98, 146.83, 220, 246.94, 369.99] };
