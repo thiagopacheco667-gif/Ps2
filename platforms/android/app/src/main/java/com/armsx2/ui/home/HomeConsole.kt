@@ -801,25 +801,47 @@ private fun ConsoleScreen(label: String, title: String, detail: String?, k: Floa
             }
             .padding(start = 12.dp * k, end = 12.dp * k, top = 8.dp * k, bottom = 6.dp * k),
     ) {
-        Row(Modifier.fillMaxWidth().height(18.dp * k), verticalAlignment = Alignment.CenterVertically) {
+        // Sizes approved by the owner on 22/12: time 28, date 15, label 13. Every line sits in a box of fixed height,
+        // because Saira's own line (1.57 em) is taller than the one asked for and pushed the name out of the screen.
+        Row(Modifier.fillMaxWidth().height(28.dp * k), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                time, fontSize = (17 * k).sp, lineHeight = (18 * k).sp, fontWeight = FontWeight.Light, letterSpacing = (0.4f * k).sp, color = ScreenLit, maxLines = 1, softWrap = false,
+                time, fontSize = (28 * k).sp, lineHeight = (28 * k).sp, fontWeight = FontWeight.Light, letterSpacing = (0.4f * k).sp, color = ScreenLit, maxLines = 1, softWrap = false,
                 style = TextStyle(fontFamily = face, fontFeatureSettings = "tnum", shadow = glow),
                 modifier = Modifier.weight(1f).wrapContentHeight(unbounded = true),
             )
-            // The date stays printed in capitals, 12 sp at least (item 6).
-            Text(date, fontSize = (12 * k).sp, lineHeight = (16 * k).sp, letterSpacing = (1.2f * k).sp, fontWeight = FontWeight.Medium, color = ScreenSoft, maxLines = 1, softWrap = false,
+            Text(date, fontSize = (15 * k).sp, lineHeight = (18 * k).sp, letterSpacing = (0.8f * k).sp, fontWeight = FontWeight.Medium, color = Color(0xFF9DB0D6), maxLines = 1, softWrap = false,
                 fontFamily = face, modifier = Modifier.wrapContentHeight(unbounded = true))
         }
-        Spacer(Modifier.height(6.dp * k))
+        Spacer(Modifier.height(5.dp * k))
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF243760)))
-        Spacer(Modifier.height(11.dp * k))
-        Text(label, fontSize = (11 * k).sp, lineHeight = (14 * k).sp, letterSpacing = (0.6f * k).sp, fontWeight = FontWeight.Medium, color = ScreenSoft, maxLines = 1, fontFamily = face)
-        Spacer(Modifier.height(9.dp * k))
-        Text(
-            title, fontSize = (19 * k).sp, lineHeight = (25 * k).sp, letterSpacing = (0.4f * k).sp, fontWeight = FontWeight.Medium, color = ScreenLit,
-            maxLines = if (detail == null) 2 else 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = face, shadow = glow),
-        )
-        if (detail != null) Text(detail, fontSize = (11 * k).sp, lineHeight = (14 * k).sp, color = ScreenSoft, maxLines = 1, fontFamily = face, modifier = Modifier.padding(top = 4.dp * k))
+        // The label and the name share the rest, centred. The name takes the largest size that shows it whole:
+        // one line at 28 to 24, else two at 21 to 17.
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.CenterStart) {
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val density = LocalDensity.current
+            val room = constraints.maxWidth
+            fun nameStyle(size: Int) = TextStyle(
+                fontFamily = face, fontWeight = FontWeight.Medium, fontSize = (size * k).sp, letterSpacing = (0.4f * k).sp,
+                lineHeight = (size * (if (size >= 24) 1.15f else 1.2f) * k).sp, color = ScreenLit, shadow = glow,
+            )
+            val (size, lines) = remember(title, room, k, density) {
+                fun wide(text: String, size: Int) = measurer.measure(text, nameStyle(size), softWrap = false, maxLines = 1).size.width
+                val one = listOf(28, 26, 24).firstOrNull { wide(title, it) <= room }
+                if (one != null) one to 1
+                else (listOf(21, 20, 19, 18, 17).firstOrNull { size ->
+                    title.split(' ').all { wide(it, size) <= room } &&
+                        measurer.measure(title, nameStyle(size), constraints = androidx.compose.ui.unit.Constraints(maxWidth = room)).lineCount <= 2
+                } ?: 17) to 2
+            }
+            Column(Modifier.fillMaxWidth()) {
+                Text(label, fontSize = (13 * k).sp, lineHeight = (16 * k).sp, letterSpacing = (0.4f * k).sp, fontWeight = FontWeight.Medium, color = ScreenSoft, maxLines = 1, softWrap = false,
+                    fontFamily = face, modifier = Modifier.height(16.dp * k).wrapContentHeight(unbounded = true))
+                Spacer(Modifier.height(3.dp * k))
+                Text(title, style = nameStyle(size), maxLines = lines, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().height((size * (if (size >= 24) 1.15f else 1.2f) * lines * k).dp).wrapContentHeight(unbounded = true))
+                if (detail != null) Text(detail, fontSize = (13 * k).sp, lineHeight = (16 * k).sp, color = ScreenSoft, maxLines = 1, fontFamily = face,
+                    modifier = Modifier.height(16.dp * k).wrapContentHeight(unbounded = true))
+            }
+        }
     }
 }
