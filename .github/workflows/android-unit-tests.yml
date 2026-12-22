@@ -73,6 +73,18 @@ jobs:
             platforms/android/app/build/test-results/
           if-no-files-found: ignore
 
+      # Som, barra e disco (owner 22/12): the open case, the disc swap, the dive into a game, the bar's icons and the two
+      # screens, moment by moment, with made-up art (CenasEditorCompareTest). The editor's frames are laid over them by hand.
+      - name: Upload scene pictures
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cenas
+          path: |
+            platforms/android/app/build/outputs/cenas/
+            platforms/android/app/build/outputs/barra/
+          if-no-files-found: ignore
+
       # Início: the approved editor and the app side by side (owner, 19/12). The app's picture is drawn by
       # HomeEditorCompareTest above (Robolectric); the editor's comes from the runner's Chrome.
       - name: Set up Python (editor picture)

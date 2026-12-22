@@ -72,10 +72,12 @@ internal object CenaArte {
 
     private val capas = LruCache<String, Bitmap>(14)
     private val discos = LruCache<String, DiscoArte>(4)
+    /** Discs cut out of a cover, for the games whose label is not there (or not yet). */
+    private val recortados = LruCache<String, DiscoArte>(3)
 
     private fun chave(g: GameInfo) = "${g.uri}#${CustomCovers.version.value}"
     fun capaPronta(g: GameInfo): Bitmap? = capas.get(chave(g))
-    fun discoPronto(g: GameInfo): DiscoArte? = discos.get(chave(g))
+    fun discoPronto(g: GameInfo): DiscoArte? = discos.get(chave(g)) ?: recortados.get(chave(g))
     /** Puts pictures in place of the ones fetched (tests). */
     internal fun poe(g: GameInfo, capa: Bitmap?, disco: Bitmap?) {
         if (capa != null) capas.put(chave(g), capa)
@@ -107,11 +109,12 @@ internal object CenaArte {
     fun provisorio(g: GameInfo): DiscoArte? = capaPronta(g)?.let { DiscoArte(daCapa(it)) }
 
     suspend fun disco(ctx: Context, g: GameInfo): DiscoArte {
-        discoPronto(g)?.let { return it }
+        discos.get(chave(g))?.let { return it }
         return withContext(Dispatchers.IO) {
             val rotulo = busca(ctx, DiscArt.urlFor(ctx, g.serial))
-            val b = rotulo ?: daCapa(capa(ctx, g))
-            DiscoArte(b).also { if (rotulo != null) discos.put(chave(g), it) }
+            if (rotulo != null) DiscoArte(rotulo).also { discos.put(chave(g), it) }
+            // Kept with its smears; the label is asked for again next time.
+            else recortados.get(chave(g)) ?: DiscoArte(daCapa(capa(ctx, g))).also { recortados.put(chave(g), it) }
         }
     }
 
@@ -149,5 +152,5 @@ internal object CenaArte {
         return o
     }
 
-    fun solta() { capas.evictAll(); discos.evictAll() }
+    fun solta() { capas.evictAll(); discos.evictAll(); recortados.evictAll() }
 }
