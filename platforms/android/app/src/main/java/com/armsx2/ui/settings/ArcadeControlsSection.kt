@@ -262,7 +262,7 @@ private fun ArcadeValueRow(label: String, value: String, highlight: Boolean, id:
             value,
             color = when {
                 !enabled -> Color(0xFF888888)
-                highlight -> Colors.pasx2_blue
+                highlight -> settingsBlue()
                 else -> Color(0xFFCCCCCC)
             },
             fontSize = 15.sp,

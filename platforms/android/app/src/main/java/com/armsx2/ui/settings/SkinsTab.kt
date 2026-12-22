@@ -361,7 +361,7 @@ private fun RemoteSkinRow(
         ) {
             Text(
                 str(if (installing) "skins.browse.installing" else "skins.browse.get"),
-                color = if (installing) MaterialTheme.colorScheme.onSurfaceVariant else Colors.pasx2_blue,
+                color = if (installing) MaterialTheme.colorScheme.onSurfaceVariant else settingsBlue(),
                 fontSize = 14.sp, fontWeight = FontWeight.Bold,
             )
         }
@@ -382,7 +382,7 @@ private fun ActionRow(label: String, controllerId: String, onClick: () -> Unit) 
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(label, color = Colors.pasx2_blue, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = settingsBlue(), fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
 

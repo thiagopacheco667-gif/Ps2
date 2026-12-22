@@ -191,7 +191,7 @@ fun PadTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
                 padSerial != null -> str("pad.scopeHint.globalWithGameHint")
                 else -> str("pad.scopeHint.global")
             },
-            color = if (editSerial != null) Colors.pasx2_blue else Color(0xFF9A9A9A),
+            color = if (editSerial != null) settingsBlue() else Color(0xFF9A9A9A),
             fontSize = 14.sp,
             fontWeight = if (editSerial != null) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -200,7 +200,10 @@ fun PadTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
         // Open the on-screen touch-layout editor straight from here (no need to be
         // in-game). Closes the settings overlay and drops into edit mode over the
         // game/library. With no game running it edits the Global Default layout.
-        Box(
+        if (!LocalClassicSettingsStyle.current) Box(
+            Modifier.padding(top = 10.dp).controllerFocusable("pad-edit-touch", RoundedCornerShape(24.dp), onConfirm = { com.armsx2.ui.InGameOverlay.editTouchLayout() }),
+        ) { com.armsx2.ui.nexus.AjOutlineButton(str("pad.editTouchLayout")) { com.armsx2.ui.InGameOverlay.editTouchLayout() } }
+        else Box(
             Modifier
                 .fillMaxWidth()
                 .height(56.dp)
@@ -216,7 +219,7 @@ fun PadTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
         ) {
             Text(
                 str("pad.editTouchLayout"),
-                color = Colors.pasx2_blue, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                color = settingsBlue(), fontSize = 16.sp, fontWeight = FontWeight.Bold,
             )
         }
         SettingsDivider()
@@ -419,7 +422,7 @@ fun PadTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
             ) {
                 Text(
                     if (editPlayer.intValue == 0) str("pad.testRumble.player1") else str("pad.testRumble.player2"),
-                    color = Colors.pasx2_blue, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    color = settingsBlue(), fontSize = 16.sp, fontWeight = FontWeight.Bold,
                 )
             }
             SettingsDivider()
@@ -675,7 +678,7 @@ fun PadTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
                 val who = str(if (editPlayer.intValue == 0) "pad.player1" else "pad.player2")
                 Text(
                     "${str("action.reset")} · $who${if (editSerial != null) " · ${str("scope.game")}" else ""}",
-                    color = Colors.pasx2_blue, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                    color = settingsBlue(), fontSize = 16.sp, fontWeight = FontWeight.Bold,
                 )
             }
         }
@@ -758,7 +761,7 @@ fun PadTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
-                        focusedBorderColor = Colors.pasx2_blue,
+                        focusedBorderColor = settingsBlue(),
                         unfocusedBorderColor = Color(0xFF444455),
                     ),
                     modifier = Modifier.weight(1f),
@@ -770,7 +773,7 @@ fun PadTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
                 Box(
                     Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Colors.pasx2_blue)
+                        .background(settingsBlue())
                         .clickable(enabled = newName.value.isNotBlank()) { save() }
                         .controllerFocusable(
                             controllerId = "pad-profile-save",
@@ -977,7 +980,7 @@ private fun UsbPortPicker(
         }
         Text(
             if (open.value) "▾" else "▸",
-            color = Colors.pasx2_blue,
+            color = settingsBlue(),
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
         )
@@ -1005,7 +1008,7 @@ private fun UsbDeviceRow(port: Int, label: String, selected: Boolean, onPick: ()
     ) {
         Text(
             if (selected) "\u25c9" else "\u25cb",
-            color = if (selected) Colors.pasx2_blue else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) settingsBlue() else MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 15.sp,
         )
         Spacer(Modifier.width(10.dp))
@@ -1301,12 +1304,12 @@ private fun StickTargetPickerDialog(
                     Spacer(Modifier.height(8.dp))
                     StickPickItem(str("pad.stickTarget.analogDefault"), current in 110..123, "$layer.analog") { onPick(null) }
                     Spacer(Modifier.height(6.dp))
-                    Text(str("pad.stickTarget.ps2Buttons"), color = Colors.pasx2_blue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(str("pad.stickTarget.ps2Buttons"), color = settingsBlue(), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     ControllerMappings.stickTargets.forEach { t ->
                         StickPickItem(t.label, current == t.code, "$layer.btn.${t.code}") { onPick(t.code) }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(str("pad.stickTarget.hotkeys"), color = Colors.pasx2_blue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(str("pad.stickTarget.hotkeys"), color = settingsBlue(), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     ControllerMappings.hotkeysInDisplayOrder.forEach { h ->
                         val hc = ControllerMappings.stickCodeForHotkey(h)
                         StickPickItem("Hotkey: ${h.label}", current == hc, "$layer.hk.${h.name}") { onPick(hc) }
@@ -1355,7 +1358,7 @@ internal fun StickPickItem(label: String, selected: Boolean, id: String, onClick
     ) {
         Text(
             if (selected) "●  " else "○  ",
-            color = if (selected) Colors.pasx2_blue else Color(0xFF777777),
+            color = if (selected) settingsBlue() else Color(0xFF777777),
             fontSize = 16.sp,
         )
         Text(
@@ -1712,7 +1715,7 @@ internal fun MacrosSection(
                     .padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(mid.label, color = Colors.pasx2_blue, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text(mid.label, color = settingsBlue(), fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(summary, color = Color(0xFFCCCCCC), fontSize = 15.sp)
@@ -1741,13 +1744,13 @@ internal fun MacrosSection(
                     }
                     Text(
                         if (capturingThis) str("action.cancel") else str("pad.action.bind"),
-                        color = Colors.pasx2_blue, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                        color = settingsBlue(), fontSize = 14.sp, fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .clickable { onArmCapture?.invoke(mid) }
                             .padding(end = 10.dp),
                     )
                 }
-                Text(str("pad.action.edit"), color = Colors.pasx2_blue, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(str("pad.action.edit"), color = settingsBlue(), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
             // Frequency (turbo). Only once the macro fires something — a rate for a macro
             // with no buttons is a row that does nothing. Lives HERE rather than in the

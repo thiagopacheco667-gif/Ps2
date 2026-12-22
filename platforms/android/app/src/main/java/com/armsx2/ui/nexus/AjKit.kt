@@ -65,58 +65,85 @@ import androidx.compose.ui.unit.sp
  * Sizes are the editor's CSS pixels as dp (its phone is 443 px wide, the app's reference phone 443 dp).
  */
 object Aj {
-    // Nexus2 (owner 20/12, "Grafite neutro" from the layouts page): neutral greys with no blue cast; the blue only on
-    // switches, the chosen option and the focus ring. The in-game menu does not use these colours.
-    val Text = Color(0xFFECEFF4)
-    val Muted = Color(0xFF9AA2AF)
-    val Soft = Color(0xFFC4CBD6)
-    val Blue = Color(0xFF7FB3FF)
-    val Ink = Color(0xFF101216)
+    // Nexus2 (owner 22/12, "mais parecido com as configurações de dentro do jogo"): the in-game menu's night blue and
+    // glass, with the interface blue where the menu wears the game's colour. It replaces the neutral graphite of 20/12.
+    val Text = Color(0xFFEAF2FF)
+    val Muted = Color(0xFFA9BBDA)
+    val Soft = Color(0xFFC8DCFF)
+    val Blue = Color(0xFF8CC0FF)
+    val Ink = Color(0xFF050B1C)
     val Danger = Color(0xFFFF6B7A)
     val DangerText = Color(0xFFFF8A95)
 
     /** Hairline between rows. */
-    val Line = Color(0xFF22262D)
-    val CardBorder = Color(0xFF262A32)
-    val CardTop = Color(0xFF181B21)
-    val CardBottom = Color(0xFF181B21)
-    val IconTile = Color(0xFF22262E)
-    val ButtonFill = Color(0xFF181B21)
-    val ButtonBorder = Color(0xFF2C313A)
-    val SegTrack = Color(0xFF1C1F25)
-    val SegOn = Color(0xFF2B3039)
-    val SegOnEdge = Color(0xFF3A414D)
-    val GridOff = Color(0xFF22262E)
-    /** Neutral chip and pill. */
-    val Chip = Color(0xFF262B34)
-    val ChipText = Color(0xFFD6DCE6)
+    val Line = Color(0xFF7FB3FF).copy(alpha = 0.16f)
+    val CardBorder = Color(0xFF7FB3FF).copy(alpha = 0.18f)
+    val ButtonBorder = Color.White.copy(alpha = 0.14f)
+    /** The dark wells options sit in. */
+    val SegTrack = Color(0xFF050B1C).copy(alpha = 0.55f)
+    val GridOff = Color(0xFF0A1530).copy(alpha = 0.60f)
+    /** The chosen option's edge, and the outline of quiet buttons. */
+    val SegOnEdge = Blue.copy(alpha = 0.42f)
+    val Chip = Blue.copy(alpha = 0.16f)
+    val ChipText = Blue
+    /** Section labels, as the menu's. */
+    val Label = Color(0xFF8FB6F0)
 
-    /** The page background: graphite, a touch lighter at the top. */
-    val Background = Brush.verticalGradient(0f to Color(0xFF14171C), 0.52f to Color(0xFF101216), 1f to Color(0xFF0C0D10))
-    val CardFill = Brush.verticalGradient(listOf(CardTop, CardBottom))
+    val ButtonFill = Brush.verticalGradient(listOf(Color(0xFF263E70).copy(alpha = 0.65f), Color(0xFF101E3E).copy(alpha = 0.65f)))
+    val CardFill = Brush.verticalGradient(listOf(Color(0xFF223A6C).copy(alpha = 0.62f), Color(0xFF0E1C3C).copy(alpha = 0.62f)))
+    val IconTile = Brush.verticalGradient(listOf(Blue.copy(alpha = 0.22f), Blue.copy(alpha = 0.08f)))
+    /** The chosen option: the menu's lit capsule. */
+    val SegOn = Brush.verticalGradient(listOf(Blue.copy(alpha = 0.26f), Blue.copy(alpha = 0.13f)))
+    val BlueFill = Brush.verticalGradient(listOf(Color(0xFFA6D0FF), Color(0xFF7FB3FF)))
 
-    val Font = com.armsx2.ui.theme.NexusPlexCondensed
+    val Font = com.armsx2.ui.theme.NexusInter
 }
 
-/** The Material colours of the Ajustes pages in the same graphite, for the parts they draw with the theme. */
-fun androidx.compose.material3.ColorScheme.ajGraphite(): androidx.compose.material3.ColorScheme = copy(
+/** The page background: night blue with a soft light from the top left. */
+fun Modifier.ajBackground(): Modifier = drawBehind {
+    drawRect(Brush.verticalGradient(0f to Color(0xFF0A1530), 0.6f to Color(0xFF050B1C)))
+    drawRect(Brush.radialGradient(listOf(Color(0xFF3C78E6).copy(alpha = 0.30f), Color.Transparent), center = Offset(size.width * 0.2f, 0f), radius = 380.dp.toPx()))
+    drawRect(Brush.radialGradient(listOf(Color(0xFF325ABE).copy(alpha = 0.16f), Color.Transparent), center = Offset(size.width, size.height * 0.42f), radius = 340.dp.toPx()))
+}
+
+/** A thin light along the top edge of a glass piece. */
+private fun Modifier.ajSheen(radius: Dp, alpha: Float = 0.10f): Modifier = drawWithContent {
+    drawContent()
+    val r = radius.toPx().coerceAtMost(size.height / 2f)
+    drawRect(Color.White.copy(alpha = alpha), Offset(r, 1.dp.toPx()), Size((size.width - 2f * r).coerceAtLeast(0f), 1.dp.toPx()))
+}
+
+/** The Material colours of the Ajustes pages in the same night blue, for the parts they draw with the theme. */
+fun androidx.compose.material3.ColorScheme.ajNight(): androidx.compose.material3.ColorScheme = copy(
     primary = Aj.Blue,
     onPrimary = Aj.Ink,
-    primaryContainer = Aj.SegOn,
+    primaryContainer = Color(0xFF1F3762),
     onPrimaryContainer = Aj.Text,
     secondary = Aj.Blue,
     onSecondary = Aj.Ink,
-    secondaryContainer = Aj.SegOn,
+    secondaryContainer = Color(0xFF1F3762),
     onSecondaryContainer = Aj.Text,
-    background = Color(0xFF101216),
+    background = Color(0xFF050B1C),
     onBackground = Aj.Text,
-    surface = Color(0xFF181B21),
+    surface = Color(0xFF0C1730),
     onSurface = Aj.Text,
-    surfaceVariant = Color(0xFF22262E),
+    surfaceVariant = Color(0xFF16264A),
     onSurfaceVariant = Aj.Muted,
-    outline = Aj.SegOnEdge,
-    outlineVariant = Aj.CardBorder,
+    outline = Color(0xFF4A6694),
+    outlineVariant = Color(0xFF263B63),
 )
+
+/** The theme's type in Inter, as the in-game menu has it: without it the titles took the phone's own font. */
+fun androidx.compose.material3.Typography.ajType(): androidx.compose.material3.Typography {
+    val f = Aj.Font
+    return copy(
+        displayLarge = displayLarge.copy(fontFamily = f), displayMedium = displayMedium.copy(fontFamily = f), displaySmall = displaySmall.copy(fontFamily = f),
+        headlineLarge = headlineLarge.copy(fontFamily = f), headlineMedium = headlineMedium.copy(fontFamily = f), headlineSmall = headlineSmall.copy(fontFamily = f),
+        titleLarge = titleLarge.copy(fontFamily = f), titleMedium = titleMedium.copy(fontFamily = f), titleSmall = titleSmall.copy(fontFamily = f),
+        bodyLarge = bodyLarge.copy(fontFamily = f), bodyMedium = bodyMedium.copy(fontFamily = f), bodySmall = bodySmall.copy(fontFamily = f),
+        labelLarge = labelLarge.copy(fontFamily = f), labelMedium = labelMedium.copy(fontFamily = f), labelSmall = labelSmall.copy(fontFamily = f),
+    )
+}
 
 /** Inside an [AjCard]: rows draw their hairline (the editor's `.dS-row + .dS-row::before`). */
 val LocalAjInCard = staticCompositionLocalOf { false }
@@ -137,7 +164,7 @@ fun Modifier.ajBleed(): Modifier {
     }
 }
 
-/** The editor's interface face (IBM Plex Sans Condensed) at its own line heights, for a screen of the Configurações. */
+/** The interface face of the settings (Inter, as in the in-game menu) at its own line heights, for a screen of the Configurações. */
 @Composable
 fun AjText(content: @Composable () -> Unit) {
     val style = LocalTextStyle.current.copy(fontFamily = Aj.Font, lineHeight = TextUnit.Unspecified, letterSpacing = 0.sp, color = Aj.Text)
@@ -170,10 +197,10 @@ fun Modifier.ajFocusRing(on: Boolean, shape: RoundedCornerShape = RoundedCornerS
  * inside draw a hairline on their top edge; the card hides the first one by drawing its content 1 px higher.
  */
 @Composable
-fun AjCard(modifier: Modifier = Modifier, radius: Dp = 20.dp, content: @Composable ColumnScope.() -> Unit) {
+fun AjCard(modifier: Modifier = Modifier, radius: Dp = 22.dp, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(radius)
     Column(
-        modifier.fillMaxWidth().clip(shape).background(Aj.CardFill).border(1.dp, Aj.CardBorder, shape),
+        modifier.fillMaxWidth().clip(shape).background(Aj.CardFill).border(1.dp, Aj.CardBorder, shape).ajSheen(radius),
     ) {
         CompositionLocalProvider(LocalAjInCard provides true) {
             Column(
@@ -198,16 +225,16 @@ fun Modifier.ajRowLine(start: Dp = 16.dp, end: Dp = 16.dp, color: Color = Aj.Lin
 @Composable
 fun AjLabel(text: String, modifier: Modifier = Modifier, start: Dp = 22.dp, top: Dp = 22.dp) {
     Text(
-        text,
-        modifier.fillMaxWidth().padding(start = start, end = 22.dp, top = top, bottom = 8.dp),
-        fontFamily = Aj.Font, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Aj.Muted, letterSpacing = 0.13.sp,
+        text.uppercase(),
+        modifier.fillMaxWidth().padding(start = start, end = 22.dp, top = top, bottom = 10.dp),
+        fontFamily = Aj.Font, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = Aj.Label, letterSpacing = 2.6.sp,
     )
 }
 
 /** 48 × 48 icon button of the bars (`.dS-ib`: radius 14, rgba(18,30,62,.7), edge rgba(140,192,255,.18)). */
 @Composable
 fun AjIconButton(@DrawableRes icon: Int, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(24.dp)
     Box(
         modifier.size(48.dp).padFocusRingAj(shape).clip(shape).background(Aj.ButtonFill).border(1.dp, Aj.ButtonBorder, shape)
             .semantics { contentDescription = description; role = Role.Button }
@@ -232,7 +259,7 @@ fun AjSwitch(on: Boolean, modifier: Modifier = Modifier) {
     val x by animateDpAsState(if (on) 20.dp else 0.dp, tween(220), label = "aj-sw-x")
     val shape = RoundedCornerShape(14.dp)
     Box(
-        modifier.size(48.dp, 28.dp).clip(shape).background(track)
+        modifier.size(48.dp, 28.dp).clip(shape).background(Aj.GridOff).background(track)
             .border(1.5.dp, if (on) Aj.Blue else Aj.Blue.copy(alpha = 0.6f), shape),
     ) {
         Box(Modifier.offset(x = 3.dp + x, y = 3.dp).size(19.dp).clip(RoundedCornerShape(50)).background(knob))
@@ -271,8 +298,8 @@ fun AjRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Aj.IconTile), contentAlignment = Alignment.Center) {
-                Icon(painterResource(icon), contentDescription = null, tint = Aj.Soft, modifier = Modifier.size(22.dp))
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Aj.IconTile).border(1.dp, Aj.Blue.copy(alpha = 0.26f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(icon), contentDescription = null, tint = Aj.Blue, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(14.dp))
         }
@@ -298,7 +325,7 @@ fun AjRow(
 fun AjPill(text: String) {
     Text(
         text,
-        Modifier.clip(RoundedCornerShape(50)).background(Aj.Chip).padding(horizontal = 10.dp, vertical = 5.dp),
+        Modifier.padding(start = 10.dp).clip(RoundedCornerShape(50)).background(Aj.Chip).border(1.dp, Aj.SegOnEdge, RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 5.dp),
         fontFamily = Aj.Font, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Aj.ChipText, maxLines = 1,
     )
 }
@@ -329,8 +356,8 @@ fun AjSegmented(
     focusId: ((Int) -> Modifier)? = null,
     onSelect: (Int) -> Unit,
 ) {
-    val track = RoundedCornerShape(if (inner) 12.dp else 16.dp)
-    val part = RoundedCornerShape(12.dp)
+    val track = RoundedCornerShape(28.dp)
+    val part = RoundedCornerShape(24.dp)
     Row(
         modifier.fillMaxWidth().clip(track).background(Aj.SegTrack)
             .then(if (inner) Modifier else Modifier.border(1.dp, Aj.Line, track))
@@ -340,9 +367,9 @@ fun AjSegmented(
         options.forEachIndexed { i, label ->
             val on = i == selected
             val fill = when {
-                on && accent != null -> accent
+                on && accent != null -> androidx.compose.ui.graphics.SolidColor(accent)
                 on -> Aj.SegOn
-                else -> Color.Transparent
+                else -> androidx.compose.ui.graphics.SolidColor(Color.Transparent)
             }
             Row(
                 Modifier.weight(1f).heightIn(min = if (inner) 40.dp else 44.dp)
@@ -355,7 +382,7 @@ fun AjSegmented(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 icons.getOrNull(i)?.let {
-                    Icon(painterResource(it), contentDescription = null, tint = if (on) Aj.Text else Aj.Muted, modifier = Modifier.size(18.dp))
+                    Icon(painterResource(it), contentDescription = null, tint = if (on) (if (accent != null) Aj.Ink else Aj.Blue) else Aj.Muted, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(7.dp))
                 }
                 Text(
@@ -376,11 +403,24 @@ fun AjSegmented(
 /** An outlined button (`.dS-ob`): 48 px, radius 14, edge rgba(140,192,255,.35), 14 px medium #C8DCFF. */
 @Composable
 fun AjOutlineButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(24.dp)
     Box(
         modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape).border(1.dp, Aj.SegOnEdge, shape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(text, fontFamily = Aj.Font, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = Aj.Soft)
+    }
+}
+
+/** The one action of a card: a filled blue capsule, 46 dp tall. */
+@Composable
+fun AjPrimaryButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier.heightIn(min = 46.dp).padFocusRingAj(shape).clip(shape).background(Aj.BlueFill).semantics { role = Role.Button }
+            .clickable(onClick = onClick).padding(horizontal = 22.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, fontFamily = Aj.Font, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Aj.Ink, maxLines = 1)
     }
 }

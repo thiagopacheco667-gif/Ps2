@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.drawBehind
@@ -913,10 +914,37 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
     CdLidMotion(lid, reduced)
     LaunchedEffect(game.uri) { lid.open = true }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Entering a game dives into the disc as on the Início (owner, 22/12): where the tray and the panel are, and the
+    // disc's label read ahead once the choice has settled.
+    val lugar = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(2) }
+    LaunchedEffect(game.uri, reduced) {
+        if (reduced) return@LaunchedEffect
+        delay(500)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.armsx2.ui.nexus.cena.CenaArte.disco(context, game).prepara() }
+    }
+    fun joga() {
+        val mergulho = com.armsx2.ui.nexus.cena.Mergulho
+        if (mergulho.voo.value != null) return
+        com.armsx2.NexusSons.entrar()
+        val arte = com.armsx2.ui.nexus.cena.CenaArte.discoPronto(game)
+        val tray = lugar[0]?.takeIf { it.isAttached }; val panel = lugar[1]?.takeIf { it.isAttached }
+        if (reduced || arte == null || tray == null || panel == null) { scope.launch { lid.closeAndWait(); onPlay(game) }; return }
+        com.armsx2.NexusAmbient.theme(true, 300)
+        lid.open = false
+        val t = tray.positionInRoot(); val p = panel.positionInRoot()
+        mergulho.comeca(com.armsx2.ui.nexus.cena.Mergulho.Voo(
+            // The lid is drawn at 95.744 % of the well (LidOverlay): the same tray for the dive.
+            centro = Offset(t.x + tray.size.width / 2f, t.y + tray.size.height / 2f), u = tray.size.width * (1f - 2f * 0.02128f) / 99f,
+            painel = androidx.compose.ui.geometry.Rect(p, androidx.compose.ui.geometry.Size(panel.size.width.toFloat(), panel.size.height.toFloat())),
+            arte = arte, angulo = spin.value + 0.04f * com.armsx2.ui.nexus.cena.Mergulho.IMP, abre = { onPlay(game) },
+        ))
+    }
     // Fitted to the phone's width like the Home's panel (owner's video, 17/12: the genre had no room left).
     val fit = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 443f).coerceIn(0.72f, 1f)
     Row(
         modifier.fillMaxWidth().heightIn(min = 116.dp)
+            .onGloballyPositioned { lugar[1] = it }
+            .graphicsLayer { translationY = com.armsx2.ui.nexus.cena.Mergulho.trancoPainel() }
             // 0 -6px 16px rgba(0,0,0,.55): the shadow rises over the covers; 1 px dark ring.
             .drawBehind {
                 softShadow(0f, -6.dp.toPx(), size.width, size.height - 6.dp.toPx(), 20.dp.toPx(), 16.dp.toPx(), Color.Black.copy(alpha = 0.55f))
@@ -934,10 +962,14 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The tray, lit from above like the Home's (ps2), with a fixed highlight over the turning disc.
-        Box(Modifier.size(88.dp * fit).drawBehind { drawTopLitWell() }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(88.dp * fit).onGloballyPositioned { lugar[0] = it }.drawBehind { drawTopLitWell() }, contentAlignment = Alignment.Center) {
             Box(Modifier.graphicsLayer { alpha = fade.value }) { com.armsx2.ui.nexus.NexusDisc(game, 80.dp * fit, { spin.value }, trayStyle = true) }
             Box(Modifier.matchParentSize().drawBehind { drawTopLitHighlight(4.dp.toPx()) })
-            LidOverlay(88.dp * fit, lid)
+            // Once latched, the dive draws the lid itself: this one leaves, so no edge of it shows around the disc.
+            LidOverlay(88.dp * fit, lid, Modifier.graphicsLayer {
+                val m = com.armsx2.ui.nexus.cena.Mergulho
+                alpha = if (m.voo.value != null && m.ms.floatValue > com.armsx2.ui.nexus.cena.Mergulho.IMP) 0f else 1f
+            })
         }
         Spacer(Modifier.width(12.dp * fit))
         Column(Modifier.weight(1f).graphicsLayer { alpha = fade.value }, verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -973,7 +1005,7 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
         Spacer(Modifier.width(10.dp))
         // The approved press (owner, 17/12, item 7, "luz que apaga"), and the game opens only once the
         // lid has closed (about half a second, as on the Home).
-        GraphiteKey(str("nexus.home.playNow"), showPlay = true, onClick = { com.armsx2.NexusSons.entrar(); scope.launch { lid.closeAndWait(); onPlay(game) } },
+        GraphiteKey(str("nexus.home.playNow"), showPlay = true, onClick = { joga() },
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 3.dp), k = fit,
             // The editor keeps this key in Inter (its pj4 rule outweighs the interface face here).
             focus = Modifier.homeFocusRing(12.dp * fit), lightPress = true)

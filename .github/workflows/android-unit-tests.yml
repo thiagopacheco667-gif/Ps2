@@ -96,7 +96,7 @@ jobs:
           import base64, glob, io, os
           from PIL import Image
           D = 'platforms/android/app/build/outputs/'
-          for f in sorted(glob.glob(D + 'cenas/*.png') + glob.glob(D + 'barra/voo_0*.png')):
+          for f in sorted(glob.glob(D + 'cenas/*.png') + glob.glob(D + 'barra/voo_0*.png') + glob.glob(D + 'ajustes/*.png')):
               n = os.path.basename(f)[:-4]; b = io.BytesIO(); Image.open(f).convert('RGB').save(b, 'JPEG', quality=90)
               print('==NEXUS-IMG ' + n + '=='); print(base64.b64encode(b.getvalue()).decode()); print('==NEXUS-END ' + n + '==')
           PY

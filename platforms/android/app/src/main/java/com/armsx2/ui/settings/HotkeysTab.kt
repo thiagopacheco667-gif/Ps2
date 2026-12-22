@@ -52,7 +52,7 @@ fun HotkeysTab(@Suppress("UNUSED_PARAMETER") state: MutableState<Settings>) {
             color = MaterialTheme.colorScheme.onSurface,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp),
+            modifier = if (LocalClassicSettingsStyle.current) Modifier.padding(horizontal = 6.dp, vertical = 8.dp) else Modifier.settingsIntroPad(),
         )
         HelpText(
             str("hotkeys.help"),

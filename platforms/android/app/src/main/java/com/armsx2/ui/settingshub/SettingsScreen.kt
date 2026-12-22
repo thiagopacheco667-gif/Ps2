@@ -30,7 +30,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import com.armsx2.ui.nexus.withGameAccent
-import com.armsx2.ui.nexus.ajGraphite
+import com.armsx2.ui.nexus.ajBackground
+import com.armsx2.ui.nexus.ajNight
+import com.armsx2.ui.nexus.ajType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -114,11 +116,11 @@ fun SettingsScreen(
     val accent = com.armsx2.ui.nexus.rememberGameAccent(game)
     val base = MaterialTheme.colorScheme
     val scheme = androidx.compose.runtime.remember(base, accent) {
-        // Nexus2 (owner 20/12, "Grafite neutro"): the settings are always graphite, whatever the phone's light or dark
+        // Nexus2 (owner 22/12): the settings are always the night blue of the in-game menu, whatever the phone's light or dark
         // mode; a game's page adds its colour, which only its tab and genre chip wear.
-        base.ajGraphite().withGameAccent(accent)
+        base.ajNight().withGameAccent(accent)
     }
-    MaterialTheme(colorScheme = scheme) {
+    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography.ajType()) {
         SettingsScreenBody(initialCategory, game, onBack, onOpenAbout, group, viewModel)
     }
 }
@@ -237,7 +239,7 @@ private fun SettingsScreenBody(
         ?: groupOf(displayedCategory)?.let { str(it.titleKey) }
         ?: str("action.settings")
     val gameTitle = scopeGame?.displayTitle(com.armsx2.EnglishTitles.enabled.value)
-    ArmsBackdrop(backgroundLayer = { Box(Modifier.fillMaxSize().background(com.armsx2.ui.nexus.Aj.Background)) }) {
+    ArmsBackdrop(backgroundLayer = { Box(Modifier.fillMaxSize().ajBackground()) }) {
         CompositionLocalProvider(LocalSettingsScrollState provides screenScroll) {
           com.armsx2.ui.nexus.AjText {
             Column(
@@ -265,7 +267,7 @@ private fun SettingsScreenBody(
                         selected = if (scopeGame == null) 0 else 1,
                         modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp),
                         inner = true,
-                        focusId = { i -> Modifier.controllerFocusable("settings.scope.$i", RoundedCornerShape(12.dp), onConfirm = {
+                        focusId = { i -> Modifier.controllerFocusable("settings.scope.$i", RoundedCornerShape(24.dp), onConfirm = {
                             val next = if (i == 0) null else scopeContext
                             if ((next == null) != (scopeGame == null)) { scopeGame = next; viewModel.load(ui.category, next) }
                         }) },
@@ -387,7 +389,7 @@ private fun BoxScope.SettingsScrollTopButton(scroll: ScrollState) {
 /** The bar of a settings page (`.dS-bar`): back, the section's name over who it is for, search and reset, all 48 dp. */
 @Composable
 private fun SettingsTopBar(title: String, subtitle: String, onBack: () -> Unit, onSearch: () -> Unit, onReset: (() -> Unit)?) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(24.dp)
     Row(
         Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -398,7 +400,7 @@ private fun SettingsTopBar(title: String, subtitle: String, onBack: () -> Unit, 
             com.armsx2.ui.nexus.AjIconButton(com.armsx2.R.drawable.ic_aj_back, str("action.back"), onClick = onBack)
         }
         Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 24.sp, lineHeight = 28.8.sp, fontWeight = FontWeight.Medium, color = com.armsx2.ui.nexus.Aj.Text,
+            Text(title, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium, color = com.armsx2.ui.nexus.Aj.Text,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Text(subtitle, fontSize = 13.sp, color = com.armsx2.ui.nexus.Aj.Muted, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -454,7 +456,12 @@ private fun SettingsPanel(
             Spacer(Modifier.height(12.dp))
             com.armsx2.ui.settings.OverrideLegend(inset = 10.dp)
         }
-        Box(Modifier.fillMaxWidth()) {
+        // The pages that are one plain list of rows sit in a glass card like the others; their folding sections open in it.
+        val lista = category in setOf(SettingsCategory.Audio, SettingsCategory.Network, SettingsCategory.OnScreen, SettingsCategory.Performance, SettingsCategory.Hotkeys)
+        if (lista || category == SettingsCategory.Controls) Spacer(Modifier.height(if (lista) 14.dp else 8.dp))
+        if (lista) com.armsx2.ui.nexus.AjCard {
+            CompositionLocalProvider(com.armsx2.ui.settings.LocalAjMoreGroup provides true) { CategoryContent(category, viewModel) }
+        } else Box(Modifier.fillMaxWidth()) {
             CategoryContent(category, viewModel)
         }
     }
@@ -494,7 +501,7 @@ private fun SettingsCategoryBar(
             accent = accent,
             focusId = { i ->
                 val g = groups[i]
-                Modifier.controllerFocusable("settings.chip.group.${g.name}", RoundedCornerShape(12.dp), onConfirm = {
+                Modifier.controllerFocusable("settings.chip.group.${g.name}", RoundedCornerShape(24.dp), onConfirm = {
                     if (g != selectedGroup) onSelect(g.categories.first { it in visible })
                 })
             },
@@ -509,7 +516,7 @@ private fun SettingsCategoryBar(
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp),
             icons = subSections.map { tabIcon(it.category) },
             focusId = { i ->
-                Modifier.controllerFocusable("settings.chip.${subSections[i].category.name}", RoundedCornerShape(12.dp), onConfirm = {
+                Modifier.controllerFocusable("settings.chip.${subSections[i].category.name}", RoundedCornerShape(24.dp), onConfirm = {
                     onSelect(subSections[i].category)
                 })
             },

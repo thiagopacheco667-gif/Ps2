@@ -98,15 +98,20 @@ class CenasEditorCompareTest {
         }
     }
 
-    @Test fun listaNaTela() {
+    @Test fun listaNaTela() = lista(1f, "lista")
+    /** The last case in the middle: none of those on the left may stand on the panel (owner's video, 22/12). */
+    @Test fun listaNoFim() = lista(4f, "lista_fim")
+    @Test fun listaAndando() = lista(3.5f, "lista_meio")
+
+    private fun lista(lugar: Float, nome: String) {
         prepara()
         jogos.forEachIndexed { i, g -> CenaArte.poe(g, arte(if (i % 2 == 0) "capa1" else "capa2"), arte(if (i % 2 == 0) "disco1" else "disco2")) }
         // The cache keeps four discs: the one in the tray goes in last.
         CenaArte.poe(jogos[0], arte("capa1"), arte("disco1"))
         compose.mainClock.autoAdvance = false
-        compose.setContent { com.armsx2.ui.theme.Armsx2Theme { Box(Modifier.size(904.dp, 407.dp).background(Color.Black)) { SwapDiscShelf(jogos, jogos[0], {}, {}, parado = 1f) } } }
+        compose.setContent { com.armsx2.ui.theme.Armsx2Theme { Box(Modifier.size(904.dp, 407.dp).background(Color.Black)) { SwapDiscShelf(jogos, jogos[0], {}, {}, parado = lugar) } } }
         compose.mainClock.advanceTimeBy(300)
-        compose.onRoot().captureRoboImage("build/outputs/cenas/lista.png")
+        compose.onRoot().captureRoboImage("build/outputs/cenas/$nome.png")
     }
 
     @Test fun menuNaTela() {

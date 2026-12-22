@@ -110,7 +110,7 @@ fun RendererTab(state: MutableState<Settings>) {
         CollapsibleSection(str("nexus.section.quick"), initiallyExpanded = true) {
             QuickProfilesSection(s) { apply(it) }
         }
-        SettingsDivider()
+        if (LocalClassicSettingsStyle.current) SettingsDivider()
         CollapsibleSection(str("renderer.section.displayResolution"), initiallyExpanded = true) {
             // Graphics API (OpenGL / Vulkan) + Vulkan custom-driver picker.
             // from the removed first-run setup renderer page into settings.
@@ -790,7 +790,7 @@ private fun TextureManagerRow() {
             .background(rowAura())
             .controllerFocusable("renderer.textureManager", RoundedCornerShape(16.dp), onConfirm = open)
             .clickable(onClick = open)
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .settingsRowPad(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Column {
@@ -801,11 +801,8 @@ private fun TextureManagerRow() {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(2.dp))
-            Text(
+            SettingsNote(
                 str("renderer.texturePacks.manage.description"),
-                color = Colors.pasx2_blue,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
             )
         }
     }
@@ -852,7 +849,7 @@ private fun TexturePackImportRow() {
                 .clip(RoundedCornerShape(16.dp))
                 .background(rowAura())
                 .clickable { folderLauncher.launch(null) }
-                .padding(horizontal = 6.dp, vertical = 5.dp),
+                .settingsRowPad(),
             contentAlignment = Alignment.CenterStart,
         ) {
             Column {
@@ -863,14 +860,11 @@ private fun TexturePackImportRow() {
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(2.dp))
-                Text(
+                SettingsNote(
                     status.value.ifEmpty {
                         activeTextureSerial()?.let { "Copies into textures/$it/replacements" }
                             ?: I18n.get("renderer.importTexturePack.bootFirst")
                     },
-                    color = Colors.pasx2_blue,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
                 )
             }
         }
@@ -887,7 +881,7 @@ private fun TexturePackImportRow() {
                         ),
                     )
                 }
-                .padding(horizontal = 6.dp, vertical = 5.dp),
+                .settingsRowPad(),
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(
@@ -967,7 +961,7 @@ private fun OverlayArtSection() {
             .controllerFocusable("renderer.overlayArt.import", RoundedCornerShape(16.dp),
                 onConfirm = { importer.launch(arrayOf("application/zip", "image/*", "*/*")) })
             .clickable { importer.launch(arrayOf("application/zip", "image/*", "*/*")) }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .settingsRowPad(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
@@ -1011,7 +1005,7 @@ private fun OverlayArtSection() {
                     }
                 }
             }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .settingsRowPad(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
@@ -1057,7 +1051,7 @@ private fun OverlayArtSection() {
             .controllerFocusable("renderer.overlayArt.importFolder", RoundedCornerShape(16.dp),
                 onConfirm = { folderImporter.launch(null) })
             .clickable { folderImporter.launch(null) }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .settingsRowPad(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
@@ -1111,26 +1105,34 @@ private fun OverlayArtSection() {
 private fun ClearShaderCacheRow() {
     val context = LocalContext.current
     val status = remember { mutableStateOf("") }
+    fun limpa() {
+        // A running renderer holds the caches open and would write its pipelines back after
+        // the files were deleted, so the clear waits until the game is shut down.
+        if (MainActivityRuntime.eState.value != com.armsx2.EmuState.STOPPED) {
+            Toast.makeText(context, I18n.get("renderer.clearShaderCache.stopGameFirst"), Toast.LENGTH_LONG).show()
+            return
+        }
+        val n = clearShaderCache(File(MainActivityRuntime.assetCopyRoot(context), "cache"))
+        status.value = if (n > 0)
+            "Cleared $n shader-cache file${if (n == 1) "" else "s"}. Restart the game to rebuild."
+        else
+            I18n.get("renderer.clearShaderCache.alreadyEmpty")
+        Toast.makeText(context, status.value, Toast.LENGTH_SHORT).show()
+    }
+    if (!LocalClassicSettingsStyle.current) {
+        com.armsx2.ui.nexus.AjRow(
+            str("renderer.clearShaderCache.label"), description = status.value.ifEmpty { str("renderer.clearShaderCache.description") },
+            chevron = true, onClick = { limpa() },
+        )
+        return
+    }
     Box(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
-            .clickable {
-                // A running renderer holds the caches open and would write its pipelines back after
-                // the files were deleted, so the clear waits until the game is shut down.
-                if (MainActivityRuntime.eState.value != com.armsx2.EmuState.STOPPED) {
-                    Toast.makeText(context, I18n.get("renderer.clearShaderCache.stopGameFirst"), Toast.LENGTH_LONG).show()
-                    return@clickable
-                }
-                val n = clearShaderCache(File(MainActivityRuntime.assetCopyRoot(context), "cache"))
-                status.value = if (n > 0)
-                    "Cleared $n shader-cache file${if (n == 1) "" else "s"}. Restart the game to rebuild."
-                else
-                    I18n.get("renderer.clearShaderCache.alreadyEmpty")
-                Toast.makeText(context, status.value, Toast.LENGTH_SHORT).show()
-            }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .clickable { limpa() }
+            .settingsRowPad(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Column {
@@ -1141,13 +1143,10 @@ private fun ClearShaderCacheRow() {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(2.dp))
-            Text(
+            SettingsNote(
                 status.value.ifEmpty {
                     I18n.get("renderer.clearShaderCache.description")
                 },
-                color = Colors.pasx2_blue,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
             )
         }
     }
@@ -1196,7 +1195,7 @@ private fun GsDumpCaptureRow() {
                     }
                 }
             }
-            .padding(horizontal = 6.dp, vertical = 5.dp),
+            .settingsRowPad(),
         contentAlignment = Alignment.CenterStart,
     ) {
         Column {
@@ -1207,11 +1206,8 @@ private fun GsDumpCaptureRow() {
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(2.dp))
-            Text(
+            SettingsNote(
                 str("renderer.gsDump.description"),
-                color = Colors.pasx2_blue,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
             )
         }
     }

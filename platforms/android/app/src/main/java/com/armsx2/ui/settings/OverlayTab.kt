@@ -81,7 +81,7 @@ fun OverlayTab(state: MutableState<Settings>) {
             str("overlay.intro.description"),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontSize = 14.sp,
-            modifier = Modifier.padding(bottom = 8.dp),
+            modifier = Modifier.settingsIntroPad(),
         )
 
         // All three size sliders sit together at the top. The first scales the emulator's OSD

@@ -19,7 +19,7 @@ import com.armsx2.i18n.I18n
 import com.armsx2.navigation.SettingsCategory
 import com.armsx2.runtime.MainActivityRuntime
 import com.armsx2.ui.InGameOverlay
-import com.armsx2.ui.nexus.Aj
+import com.armsx2.ui.nexus.ajBackground
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Rule
@@ -65,7 +65,7 @@ class SettingsEditorCompareTest {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             com.armsx2.ui.theme.Armsx2Theme {
-                Column(Modifier.size(443.dp, 892.dp).background(Aj.Background)) {
+                Column(Modifier.size(443.dp, 892.dp).ajBackground()) {
                     Spacer(Modifier.height(34.dp))
                     Box(Modifier.fillMaxWidth().weight(1f)) { SettingsHomeContent(profile = "Equilibrado") }
                 }
@@ -75,15 +75,15 @@ class SettingsEditorCompareTest {
         compose.onRoot().captureRoboImage("build/outputs/ajustes/lista.png")
     }
 
-    private fun page(game: GameInfo?, out: String) {
+    private fun page(game: GameInfo?, out: String, h: Int = 892, grupo: SettingsGroup = SettingsGroup.Graphics, cat: SettingsCategory = SettingsCategory.Graphics) {
         setup()
         compose.mainClock.autoAdvance = false
         compose.setContent {
             com.armsx2.ui.theme.Armsx2Theme {
-                Column(Modifier.size(443.dp, 892.dp).background(Aj.Background)) {
+                Column(Modifier.size(443.dp, h.dp).ajBackground()) {
                     Spacer(Modifier.height(34.dp))
                     Box(Modifier.fillMaxWidth().weight(1f)) {
-                        SettingsScreen(SettingsCategory.Graphics, game, onBack = {}, group = if (game == null) SettingsGroup.Graphics.name else null)
+                        SettingsScreen(cat, game, onBack = {}, group = if (game == null) grupo.name else null)
                     }
                 }
             }
@@ -95,4 +95,28 @@ class SettingsEditorCompareTest {
     @Test fun graficos() = page(null, "build/outputs/ajustes/graficos.png")
 
     @Test fun jogo() = page(bully, "build/outputs/ajustes/jogo.png")
+
+    /** Whole pages, top to bottom, in the night blue of 22/12. */
+    @Config(qualifiers = "w443dp-h1900dp-port-xhdpi")
+    @Test fun graficosInteira() {
+        // As on the owner's phone: OpenGL and 3x, both marked as changed.
+        setup()
+        val g = com.armsx2.config.ConfigStore.loadGlobal()
+        com.armsx2.config.ConfigStore.saveGlobal(g.copy(output = g.output.copy(renderer = "opengl", upscaleFloat = 3f)))
+        page(null, "build/outputs/ajustes/alto_graficos.png", 1900)
+    }
+
+    @Config(qualifiers = "w443dp-h1500dp-port-xhdpi")
+    @Test fun controlesInteira() = page(null, "build/outputs/ajustes/alto_controles.png", 1500, SettingsGroup.Controls, SettingsCategory.Controls)
+
+    @Config(qualifiers = "w443dp-h1500dp-port-xhdpi")
+    @Test fun audioInteira() = page(null, "build/outputs/ajustes/alto_audio.png", 1500, SettingsGroup.Audio, SettingsCategory.Audio)
+
+    @Test fun perfil() {
+        setup()
+        compose.mainClock.autoAdvance = false
+        compose.setContent { com.armsx2.ui.theme.Armsx2Theme { Box(Modifier.size(443.dp, 892.dp)) { ProfileScreen(onBack = {}) } } }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onRoot().captureRoboImage("build/outputs/ajustes/alto_perfil.png")
+    }
 }

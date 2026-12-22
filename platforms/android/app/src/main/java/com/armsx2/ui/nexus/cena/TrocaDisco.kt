@@ -42,6 +42,9 @@ private const val PX1 = 28f
 private const val PY1 = 96f
 private const val PK1 = 0.92f
 internal const val ESTANTE_X = 665f
+/** Where the shelf ends on the panel's side: a case is gone before its edge gets here (owner's video, 22/12: the third
+ *  case to the left stood on the panel). The panel ends at 406. */
+private const val ESTANTE_ESQ = 414f
 private const val BASE = 266f
 internal const val CASO_H = 176f
 internal const val CASO_W = CASO_H * 0.696f
@@ -84,9 +87,11 @@ internal fun Pena.estante(n: Int, sel: Float, al: Float, noLeitor: String, capaD
     for (i in perto) {
         val d = i - sel; val ad = abs(d); if (ad > 3.4f) continue
         val e = 1f - cl(ad); val s = mix(mix(0.72f, 0.60f, cl(ad - 1f)), 1f, e * e * (3f - 2f * e))
-        val a = (if (ad > 2f) 1f - cl(ad - 2.2f) else 1f) * al
-        if (a <= 0f) continue
+        val al2 = (if (ad > 2f) 1f - cl(ad - 2.2f) else 1f) * al
         val hh = CASO_H * s; val ww = hh * 0.696f; val b = capaDe(i)
+        val esq = ESTANTE_X + lugarCaso(d) - ww / 2f * (1f - 0.16f * cl(ad))
+        val a = al2 * cl((esq - ESTANTE_ESQ) / 18f)
+        if (a <= 0f) continue
         save {
             ga *= a
             val y = BASE - hh; val sg = sign(d)
