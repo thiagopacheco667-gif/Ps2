@@ -75,13 +75,27 @@ internal object CenaArte {
     /** Discs cut out of a cover, for the games whose label is not there (or not yet). */
     private val recortados = LruCache<String, DiscoArte>(3)
 
+    /** The loose discs of "Trocar disco": the sharp picture only, no smears, at most [DISCO] px (1 MB each). */
+    private val soltos = LruCache<String, DiscoArte>(9)
+
     private fun chave(g: GameInfo) = "${g.uri}#${CustomCovers.version.value}"
     fun capaPronta(g: GameInfo): Bitmap? = capas.get(chave(g))
     fun discoPronto(g: GameInfo): DiscoArte? = discos.get(chave(g)) ?: recortados.get(chave(g))
+    fun soltoPronto(g: GameInfo): DiscoArte? = soltos.get(chave(g)) ?: discoPronto(g)
+    /** A disc for the shelf: the game's label, or its cover cut as a disc. It does not push out the discs the scenes keep. */
+    suspend fun solto(ctx: Context, g: GameInfo): DiscoArte {
+        soltoPronto(g)?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val rotulo = busca(ctx, DiscArt.urlFor(ctx, g.serial))
+            val b = if (rotulo == null) daCapa(capa(ctx, g))
+            else if (rotulo.width <= DISCO) rotulo else Bitmap.createScaledBitmap(rotulo, DISCO, DISCO, true)
+            DiscoArte(b).also { soltos.put(chave(g), it) }
+        }
+    }
     /** Puts pictures in place of the ones fetched (tests). */
     internal fun poe(g: GameInfo, capa: Bitmap?, disco: Bitmap?) {
         if (capa != null) capas.put(chave(g), capa)
-        if (disco != null) discos.put(chave(g), DiscoArte(disco).also { it.prepara() })
+        if (disco != null) DiscoArte(disco).also { it.prepara() }.let { discos.put(chave(g), it); soltos.put(chave(g), it) }
     }
 
     private suspend fun busca(ctx: Context, dado: Any?): Bitmap? {
@@ -152,5 +166,7 @@ internal object CenaArte {
         return o
     }
 
-    fun solta() { capas.evictAll(); discos.evictAll(); recortados.evictAll() }
+    /** The shelf is gone: its loose discs leave the memory to the game. */
+    fun soltaEstante() { soltos.evictAll() }
+    fun solta() { capas.evictAll(); discos.evictAll(); recortados.evictAll(); soltos.evictAll() }
 }

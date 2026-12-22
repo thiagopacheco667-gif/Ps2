@@ -48,12 +48,13 @@ import androidx.compose.ui.unit.dp
 import com.armsx2.GameInfo
 import com.armsx2.i18n.str
 import com.armsx2.runtime.MainActivityRuntime
-import com.armsx2.ui.nexus.cena.CASO_H
-import com.armsx2.ui.nexus.cena.CASO_W
+import com.armsx2.ui.nexus.cena.CD
 import com.armsx2.ui.nexus.cena.CenaArte
 import com.armsx2.ui.nexus.cena.ESTANTE_X
 import com.armsx2.ui.nexus.cena.Leitura
 import com.armsx2.ui.nexus.cena.Letras
+import com.armsx2.ui.nexus.cena.PASSO1
+import com.armsx2.ui.nexus.cena.PASSO2
 import com.armsx2.ui.nexus.cena.Pecas
 import com.armsx2.ui.nexus.cena.Pena
 import com.armsx2.ui.nexus.cena.Quadro
@@ -82,7 +83,7 @@ internal object SwapDiscPanel {
 
 /**
  * The library, to swap the disc or switch game from the in-game menu (owner, editor 22/12, "Painel e estante"): the
- * console's panel with the disc in the drive on the left, the cases on an arc on the right, and one key, "Colocar no
+ * console's panel with the disc in the drive on the left, the games' loose discs on the right, and one key, "Colocar no
  * leitor", for the case in the middle. Swiping, tapping a case or the pad's left and right move the shelf.
  *
  * Another game is booted (launchGame stops the running one first). Putting a different game's disc under a running one
@@ -133,6 +134,8 @@ internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: (
     val irmao = jogo != null && isSiblingDisc(current, jogo)
 
     LaunchedEffect(Unit) { if (parado == null) pecas.prepara() }
+    // The swap's scene still draws the shelf as it goes, and clears it itself.
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (Troca.cena.value == null) CenaArte.soltaEstante() } }
     LaunchedEffect(Unit) {
         if (parado != null) return@LaunchedEffect
         var last = 0L
@@ -146,10 +149,10 @@ internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: (
             }
         }
     }
-    // The covers around the middle, the nearest first; the discs of the drive and of the case in the middle.
+    // The discs around the middle, the nearest first; the discs of the drive and of the case in the middle.
     LaunchedEffect(list, alvo) {
         if (list == null) return@LaunchedEffect
-        for (i in list.indices.filter { abs(it - alvo) <= 5 }.sortedBy { abs(it - alvo) }) if (CenaArte.capaPronta(list[i]) == null) launch { CenaArte.capa(context, list[i]); chegou++ }
+        for (i in list.indices.filter { abs(it - alvo) <= 3 }.sortedBy { abs(it - alvo) }) if (CenaArte.soltoPronto(list[i]) == null) launch { CenaArte.solto(context, list[i]); chegou++ }
     }
     val disco by produceState(current?.let { CenaArte.discoPronto(it) }, current?.uri) { if (current != null) value = CenaArte.disco(context, current) }
     LaunchedEffect(jogo?.uri) {
@@ -236,14 +239,19 @@ internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: (
                         detectTapGestures { o ->
                             val x = (o.x - q.x) / q.s; val y = (o.y - q.y) / q.s
                             if (y in 60f..300f && x > 430f) {
-                                val d = (x - ESTANTE_X) / 110f
-                                if (abs(d) >= 0.55f) vai(alvo + sign(d).toInt() * maxOf(1, abs(d).roundToInt()))
+                                val d = x - ESTANTE_X
+                                if (abs(d) > CD / 2f) vai(alvo + sign(d).toInt() * (1 + ((abs(d) - PASSO1).coerceAtLeast(0f) / PASSO2).roundToInt()))
                             }
                         }
                     },
             ) {
                 chegou
-                drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.estante(list.size, sel.floatValue, 1f, noLeitorTxt) { CenaArte.capaPronta(list[it]) } } }
+                drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.estante(list.size, sel.floatValue, 1f, noLeitorTxt, parte = 1) { CenaArte.soltoPronto(list[it]) } } }
+            }
+            // The one in the middle turns, over the others.
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+                chegou
+                drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.estante(list.size, sel.floatValue, 1f, noLeitorTxt, giro.floatValue, parte = 2) { CenaArte.soltoPronto(list[it]) } } }
             }
             Canvas(Modifier.fillMaxSize().graphicsLayer()) {
                 drawIntoCanvas { cv ->
@@ -256,7 +264,7 @@ internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: (
                 }
             }
             // What answers, over the drawing: the case in the middle for the pad (left and right turn the shelf), and the key.
-            Toque(q, ESTANTE_X - CASO_W / 2f, 90f, CASO_W, CASO_H, "discs.shelf", 6.dp, toca = false, onLeft = { vai(alvo - 1) }, onRight = { vai(alvo + 1) }) { tecla() }
+            Toque(q, ESTANTE_X - CD / 2f, 90f, CD, CD, "discs.shelf", 200.dp, toca = false, onLeft = { vai(alvo - 1) }, onRight = { vai(alvo + 1) }) { tecla() }
             Box(
                 Modifier.lugar(q, ESTANTE_X - 116f, 320f, 232f, 46f).semantics { contentDescription = rotuloTecla; role = Role.Button }
                     .pointerInput(jogo?.uri, atual) {
