@@ -60,7 +60,7 @@ internal object MolaTampa {
 }
 
 /** The faces printed on the console and used by the interface. */
-internal class Letras(ctx: Context) {
+internal class Letras(private val ctx: Context) {
     private fun f(id: Int): Typeface = runCatching { ResourcesCompat.getFont(ctx, id) }.getOrNull() ?: Typeface.DEFAULT
     val sairaL = f(R.font.saira_light)
     val sairaM = f(R.font.saira_medium)
