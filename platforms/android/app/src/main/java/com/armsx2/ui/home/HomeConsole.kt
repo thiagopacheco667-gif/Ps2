@@ -75,6 +75,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.graphics.asComposePath
 import com.armsx2.ui.Thermometer
 import com.armsx2.ui.HeatNotice
 import com.armsx2.ui.HeatAmber
@@ -482,36 +485,20 @@ internal fun ConsoleSlab(
             })
             // Right: visor, the inserted game, the action at the bottom.
             Column(Modifier.weight(1f).fillMaxHeight()) {
-              // The key is measured first and always whole; the texts above take what is left.
-              Column(Modifier.weight(1f).fillMaxWidth()) {
-                ClockVisor(k)
-                // Tighter so the key fits whole in the panel (owner's video, 17/12: it was cut at the bottom).
-                Spacer(Modifier.height(10.dp * k))
-                // Capitals only for what is printed (owner, 19/12, item 1): "Continuar jogando" and "Na estante" are written
-                // normally; the BIBLIOTECA band stays printed, in Saira, 12 sp at least in capitals (item 6).
-                if (game == null) Text(
-                    str("nexus.home.collectionBand"),
-                    fontSize = (12 * k).sp, letterSpacing = (3f * k).sp, fontWeight = FontWeight.SemiBold, color = SecondaryGrey, maxLines = 1,
-                    style = Printed.copy(fontFamily = com.armsx2.ui.theme.NexusSaira),
-                ) else Text(
-                    if (isLast) str("nexus.home.continue") else str("nexus.home.onShelf"),
-                    // Written normally, with the panel's wide tracking (as the editor shows it).
-                    fontSize = (11 * k).sp, letterSpacing = (2.75f * k).sp, fontWeight = FontWeight.SemiBold, color = SecondaryGrey, maxLines = 1,
-                    style = Printed.copy(fontFamily = com.armsx2.ui.theme.NexusPlexCondensed),
-                )
-                Text(
-                    // Silk-screened on the shell (owner, editor v66): the game's name stays printed in capitals, IBM Plex Sans
-                    // Condensed medium, moderate tracking — as the approved editor shows it (19/12).
-                    (game?.displayTitle(forceEn) ?: str("nexus.home.library.count").replace("{n}", library.size.toString())).uppercase(),
-                    fontSize = (20 * k).sp, lineHeight = (21 * k).sp, fontWeight = FontWeight.Medium, letterSpacing = (1.2f * k).sp,
-                    color = Color(0xFFEAF2FF),
-                    style = Printed.copy(fontFamily = com.armsx2.ui.theme.NexusPlexCondensed, shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, -1f), 0f)),
-                    maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp * k),
-                )
-                // No play-time line under the name any more (owner, 18/12, item 12); "9 jogos" stays on "Ver todos".
-                if (game == null) Text(str(if (library.size == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", library.size.toString()),
-                    fontSize = (11 * k).sp, color = CountBlue, maxLines = 1, modifier = Modifier.padding(top = 4.dp * k).heightIn(min = 14.dp * k))
-              }
+              // The key is measured first and always whole; the screen takes what is left.
+              // One screen for the clock and the game (owner, 21/12, "A, jogo em destaque").
+              ConsoleScreen(
+                  label = when {
+                      game == null -> str("nexus.home.collectionBand")
+                      isLast -> str("nexus.home.continue")
+                      else -> str("nexus.home.onShelf")
+                  },
+                  title = (game?.displayTitle(forceEn) ?: str("nexus.home.library.count").replace("{n}", library.size.toString())).uppercase(),
+                  // "9 jogos" stays on "Ver todos"; a game has no play-time line (owner, 18/12, item 12).
+                  detail = if (game != null) null else str(if (library.size == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", library.size.toString()),
+                  k = k,
+                  modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 4.dp * k),
+              )
                 Spacer(Modifier.height(6.dp * k))
                 // The graphite key, the Library's too (owner, 17/12, pj4/pk1/pk2): 52 dp, a 13 dp play icon; on the Home it darkens
                 // in place when pressed (item 7).
@@ -657,11 +644,52 @@ private fun SlotTile(n: Int, present: Boolean, k: Float, presentAll: List<Boolea
             Box(Modifier.size(5.5f.dp * k).clip(CircleShape).background(Color(0xFF050B1C)).padding(0.75f.dp * k).clip(CircleShape)
                 .background(if (present) Brush.radialGradient(listOf(Color(0xFFC8FFD0), Color(0xFF3EDB6A), Color(0xFF1F9A42))) else Brush.radialGradient(listOf(Color(0xFF1E2C50), Color(0xFF0A1430)))))
             Spacer(Modifier.width(5.dp * k))
-            // Engraved into the shell (owner, editor v66): dark recessed letters with a light catch on their lower lip.
-            // Engraved label: Saira (item 2), 12 sp at least in capitals (item 6), same .2em tracking.
-            Text("MC$n", fontSize = (12f * k).sp, letterSpacing = (2.4f * k).sp, fontWeight = FontWeight.Bold, color = SecondaryGrey, maxLines = 1,
-                style = TextStyle(fontFamily = com.armsx2.ui.theme.NexusSaira, shadow = Shadow(Color.Black.copy(alpha = 0.6f), Offset(0f, -1f), 0f)))
+            // Cut through the shell like the slot mouths above (owner, 21/12).
+            CutLettering("MC$n", k)
         }
+    }
+}
+
+/** Letters cut into the shell with the slot mouth's own drawing (owner, 21/12): black inside fading to the night
+ *  blue, a dark upper rim and short side walls, and the lower lip catching the light. Saira Bold 14 sp. */
+@Composable
+private fun CutLettering(text: String, k: Float) {
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val size = with(density) { (14 * k).sp.toPx() }
+    val unit = with(density) { 1.dp.toPx() } * k
+    // The glyph outlines, with the label's .12em tracking, baseline at 0.
+    val (glyphs, width, cap) = remember(text, size) {
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = context.resources.getFont(R.font.saira_bold)
+            textSize = size
+        }
+        val all = android.graphics.Path()
+        var x = 0f
+        for ((i, c) in text.withIndex()) {
+            val one = android.graphics.Path()
+            paint.getTextPath(c.toString(), 0, 1, x, 0f, one)
+            all.addPath(one)
+            x += paint.measureText(c.toString()) + if (i < text.lastIndex) size * 0.12f else 0f
+        }
+        val m = android.graphics.Rect()
+        paint.getTextBounds("M", 0, 1, m)
+        Triple(all, x, m.height().toFloat())
+    }
+    Canvas(
+        Modifier.width(with(density) { width.toDp() }).height(18.dp * k)
+            .semantics { contentDescription = text },
+    ) {
+        val base = (this.size.height + cap) / 2f
+        fun at(dx: Float, dy: Float) = android.graphics.Path(glyphs).apply { offset(dx, base + dy) }
+        // The part of [a] outside [b]: the sliver an edge shows.
+        fun edge(a: android.graphics.Path, b: android.graphics.Path) = android.graphics.Path().apply { op(a, b, android.graphics.Path.Op.DIFFERENCE) }.asComposePath()
+        val hole = at(0f, 0f)
+        drawPath(edge(at(0f, 1.15f * unit), hole), Color(0xFF46669A))
+        drawPath(edge(at(0f, -0.45f * unit), hole), Color.Black.copy(alpha = 0.85f))
+        for (dx in floatArrayOf(-0.3f * unit, 0.3f * unit)) drawPath(edge(at(dx, 0f), hole), Color(0xFF02050D).copy(alpha = 0.7f))
+        drawPath(hole.asComposePath(), Brush.verticalGradient(0f to Color.Black, 0.45f to Color.Black, 1f to Color(0xFF050B1C), startY = base - cap, endY = base))
+        for (dx in floatArrayOf(-0.45f * unit, 0.45f * unit)) drawPath(edge(hole, at(dx, 0f)), Color(0xFF8A9BBD).copy(alpha = 0.16f))
     }
 }
 
@@ -732,10 +760,15 @@ private fun MiniCard(modifier: Modifier) {
     }
 }
 
-/** The console's visor: the time in thin digits with a soft glow and the date; no battery or temperature (owner, 19/12,
- *  item 5). Printed in Saira (item 2): tabular digits, weight 300, .01em. */
+/** The light of the console screen: one colour and one glow for what matters, a dim one without glow for the rest. */
+private val ScreenLit = Color(0xFFC8DCFF)
+private val ScreenSoft = Color(0xFF7F93BC)
+
+/** The console's screen (owner, 21/12, "A, jogo em destaque"): the time and date as a status line on top, a fine
+ *  rule, then the label and the game's name on up to two lines. All in Saira, the face printed on the console.
+ *  No battery or temperature (owner, 19/12, item 5). */
 @Composable
-private fun ClockVisor(k: Float) {
+private fun ConsoleScreen(label: String, title: String, detail: String?, k: Float, modifier: Modifier = Modifier) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -745,10 +778,12 @@ private fun ClockVisor(k: Float) {
     }
     val time = remember(now) { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now)) }
     val date = remember(now) { java.text.SimpleDateFormat("EEE · dd MMM", java.util.Locale.getDefault()).format(java.util.Date(now)).uppercase().replace(".", "") }
+    val glow = with(LocalDensity.current) { Shadow(Color(0xFF4682E6).copy(alpha = 0.8f), Offset.Zero, 3.dp.toPx()) }
+    val face = com.armsx2.ui.theme.NexusSaira
     val shape = RoundedCornerShape(12.dp * k)
-    Row(
+    Column(
         // A real display (owner, editor v36): thick bezel, dark glass lit from inside, a fine pixel grid.
-        Modifier.fillMaxWidth()
+        modifier
             .border(1.dp, Color(0xFF050B1C), shape).padding(1.dp).border(2.dp, Color(0xFF1E2C50), shape).padding(2.dp).border(3.dp, Color(0xFF03070F), RoundedCornerShape(9.dp * k)).padding(3.dp)
             .clip(RoundedCornerShape(7.dp * k))
             .drawBehind {
@@ -764,15 +799,27 @@ private fun ClockVisor(k: Float) {
                 drawRect(Brush.linearGradient(0f to Color.Transparent, 0.5f to Color.White.copy(alpha = 0.045f), 1f to Color.Transparent, start = Offset(size.width * 0.05f, 0f), end = Offset(size.width * 0.32f, size.height)))
                 drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent), endY = 8.dp.toPx()))
             }
-            .padding(horizontal = 12.dp * k, vertical = 4.dp * k),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = 12.dp * k, end = 12.dp * k, top = 8.dp * k, bottom = 6.dp * k),
     ) {
+        Row(Modifier.fillMaxWidth().height(18.dp * k), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                time, fontSize = (17 * k).sp, lineHeight = (18 * k).sp, fontWeight = FontWeight.Light, letterSpacing = (0.4f * k).sp, color = ScreenLit, maxLines = 1, softWrap = false,
+                style = TextStyle(fontFamily = face, fontFeatureSettings = "tnum", shadow = glow),
+                modifier = Modifier.weight(1f).wrapContentHeight(unbounded = true),
+            )
+            // The date stays printed in capitals, 12 sp at least (item 6).
+            Text(date, fontSize = (12 * k).sp, lineHeight = (16 * k).sp, letterSpacing = (1.2f * k).sp, fontWeight = FontWeight.Medium, color = ScreenSoft, maxLines = 1, softWrap = false,
+                fontFamily = face, modifier = Modifier.wrapContentHeight(unbounded = true))
+        }
+        Spacer(Modifier.height(6.dp * k))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF243760)))
+        Spacer(Modifier.height(11.dp * k))
+        Text(label, fontSize = (11 * k).sp, lineHeight = (14 * k).sp, letterSpacing = (0.6f * k).sp, fontWeight = FontWeight.Medium, color = ScreenSoft, maxLines = 1, fontFamily = face)
+        Spacer(Modifier.height(9.dp * k))
         Text(
-            time, fontSize = (36 * k).sp, lineHeight = (38 * k).sp, fontWeight = FontWeight.Light, letterSpacing = (0.36f * k).sp, color = Color(0xFFC8DCFF), maxLines = 1, softWrap = false,
-            style = TextStyle(fontFamily = com.armsx2.ui.theme.NexusSaira, fontFeatureSettings = "tnum", shadow = Shadow(Color(0xFF8CC0FF).copy(alpha = 0.75f), Offset.Zero, 14f)), modifier = Modifier.weight(1f),
+            title, fontSize = (19 * k).sp, lineHeight = (25 * k).sp, letterSpacing = (0.4f * k).sp, fontWeight = FontWeight.Medium, color = ScreenLit,
+            maxLines = if (detail == null) 2 else 1, overflow = TextOverflow.Ellipsis, style = TextStyle(fontFamily = face, shadow = glow),
         )
-        // The date stays printed in capitals, 12 sp at least (item 6).
-        Text(date, fontSize = (12f * k).sp, letterSpacing = (1.37f * k).sp, fontWeight = FontWeight.Normal, color = Color(0xFF8A9BBD), maxLines = 1, softWrap = false,
-            fontFamily = com.armsx2.ui.theme.NexusSaira)
+        if (detail != null) Text(detail, fontSize = (11 * k).sp, lineHeight = (14 * k).sp, color = ScreenSoft, maxLines = 1, fontFamily = face, modifier = Modifier.padding(top = 4.dp * k))
     }
 }
