@@ -697,7 +697,7 @@ private fun MenuIdentity(compact: Boolean, hardcore: Boolean) {
     val coverW = if (compact) 42.dp else 48.dp
     val coverH = if (compact) 58.dp else 66.dp
     val disc = coverH - 4.dp
-    val k = coverH / 66.dp
+    val k = coverH / 66.dp * 0.93f
     Row(
         Modifier.fillMaxWidth().padding(start = if (compact) 0.dp else 14.dp, end = if (compact) 0.dp else 10.dp, top = if (compact) 0.dp else 14.dp, bottom = if (compact) 0.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -707,7 +707,7 @@ private fun MenuIdentity(compact: Boolean, hardcore: Boolean) {
             Box(Modifier.width(coverW + disc * 0.70f).height(coverH), contentAlignment = Alignment.Center) {
                 com.armsx2.ui.nexus.cena.EstojoAberto(
                     game, k = k,
-                    modifier = Modifier.offset(x = 4.2.dp * k, y = 1.7.dp * k)
+                    modifier = Modifier.offset(x = 1.5.dp * k, y = 1.7.dp * k)
                         .requiredSize((com.armsx2.ui.nexus.cena.ESTOJO_W * k).dp, (com.armsx2.ui.nexus.cena.ESTOJO_H * k).dp),
                 )
             }

@@ -2,6 +2,7 @@ package com.armsx2.ui.nexus.cena
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Matrix
@@ -100,9 +101,13 @@ internal class Pena(val c: Canvas, val letras: Letras?) {
         tint(it, color); if (sh != null) sombra(it, sh.cor, sh.b, sh.dy)
         if (add) it.xfermode = SOMA
     }
-    private fun prep(s: Shader, sh: Sombra?, add: Boolean): Paint = reset().also {
-        tint(it, s); if (sh != null) sombra(it, sh.cor, sh.b, sh.dy)
-        if (add) it.xfermode = SOMA
+    private fun prep(s: Shader, add: Boolean): Paint = reset().also { tint(it, s); if (add) it.xfermode = SOMA }
+
+    /** The shadow of a shape filled with a gradient, drawn apart: the platform's shadow layer would take the gradient's colours. */
+    private inline fun sombreia(sh: Sombra?, forma: (Paint) -> Unit) {
+        if (sh == null || sh.b <= 1f || (sh.cor ushr 24) == 0) return
+        val q = reset(); tint(q, sh.cor); q.maskFilter = BlurMaskFilter(max(0.01f, (sh.b / 2f - 0.5f) / 0.57735f), BlurMaskFilter.Blur.NORMAL)
+        val n = c.save(); c.translate(0f, sh.dy); forma(q); c.restoreToCount(n)
     }
     private fun Paint.traco(w: Float, round: Boolean = false): Paint = apply {
         style = Paint.Style.STROKE; strokeWidth = w
@@ -110,21 +115,21 @@ internal class Pena(val c: Canvas, val letras: Letras?) {
     }
 
     fun rect(x: Float, y: Float, w: Float, h: Float, color: Int, add: Boolean = false) { c.drawRect(x, y, x + w, y + h, prep(color, null, add)) }
-    fun rect(x: Float, y: Float, w: Float, h: Float, s: Shader, add: Boolean = false) { c.drawRect(x, y, x + w, y + h, prep(s, null, add)) }
+    fun rect(x: Float, y: Float, w: Float, h: Float, s: Shader, add: Boolean = false) { c.drawRect(x, y, x + w, y + h, prep(s, add)) }
 
     private fun rr(x: Float, y: Float, w: Float, h: Float, r: Float, p: Paint) {
         val q = max(0f, min(r, min(w / 2f, h / 2f)))
         rect.set(x, y, x + w, y + h); c.drawRoundRect(rect, q, q, p)
     }
     fun rr(x: Float, y: Float, w: Float, h: Float, r: Float, color: Int, sh: Sombra? = null) { rr(x, y, w, h, r, prep(color, sh, false)) }
-    fun rr(x: Float, y: Float, w: Float, h: Float, r: Float, s: Shader, sh: Sombra? = null) { rr(x, y, w, h, r, prep(s, sh, false)) }
+    fun rr(x: Float, y: Float, w: Float, h: Float, r: Float, s: Shader, sh: Sombra? = null) { sombreia(sh) { rr(x, y, w, h, r, it) }; rr(x, y, w, h, r, prep(s, false)) }
     fun rrTraco(x: Float, y: Float, w: Float, h: Float, r: Float, lw: Float, color: Int, add: Boolean = false) { rr(x, y, w, h, r, prep(color, null, add).traco(lw)) }
-    fun rrTraco(x: Float, y: Float, w: Float, h: Float, r: Float, lw: Float, s: Shader) { rr(x, y, w, h, r, prep(s, null, false).traco(lw)) }
+    fun rrTraco(x: Float, y: Float, w: Float, h: Float, r: Float, lw: Float, s: Shader) { rr(x, y, w, h, r, prep(s, false).traco(lw)) }
 
     fun circ(x: Float, y: Float, r: Float, color: Int, sh: Sombra? = null) { c.drawCircle(x, y, r, prep(color, sh, false)) }
-    fun circ(x: Float, y: Float, r: Float, s: Shader, sh: Sombra? = null, add: Boolean = false) { c.drawCircle(x, y, r, prep(s, sh, add)) }
+    fun circ(x: Float, y: Float, r: Float, s: Shader, sh: Sombra? = null, add: Boolean = false) { sombreia(sh) { c.drawCircle(x, y, r, it) }; c.drawCircle(x, y, r, prep(s, add)) }
     fun circTraco(x: Float, y: Float, r: Float, lw: Float, color: Int, sh: Sombra? = null, add: Boolean = false) { c.drawCircle(x, y, r, prep(color, sh, add).traco(lw)) }
-    fun circTraco(x: Float, y: Float, r: Float, lw: Float, s: Shader) { c.drawCircle(x, y, r, prep(s, null, false).traco(lw)) }
+    fun circTraco(x: Float, y: Float, r: Float, lw: Float, s: Shader) { c.drawCircle(x, y, r, prep(s, false).traco(lw)) }
     /** An arc from [a0] to [a1] (radians, clockwise as in the canvas). */
     fun arco(x: Float, y: Float, rx: Float, ry: Float, a0: Float, a1: Float, lw: Float, color: Int) {
         rect.set(x - rx, y - ry, x + rx, y + ry)
@@ -134,9 +139,9 @@ internal class Pena(val c: Canvas, val letras: Letras?) {
     fun linha(x0: Float, y0: Float, x1: Float, y1: Float, lw: Float, color: Int, round: Boolean = false) { c.drawLine(x0, y0, x1, y1, prep(color, null, false).traco(lw, round)) }
 
     fun path(q: Path, color: Int, sh: Sombra? = null) { c.drawPath(q, prep(color, sh, false)) }
-    fun path(q: Path, s: Shader, sh: Sombra? = null) { c.drawPath(q, prep(s, sh, false)) }
+    fun path(q: Path, s: Shader, sh: Sombra? = null) { sombreia(sh) { c.drawPath(q, it) }; c.drawPath(q, prep(s, false)) }
     fun pathTraco(q: Path, lw: Float, color: Int) { c.drawPath(q, prep(color, null, false).traco(lw)) }
-    fun pathTraco(q: Path, lw: Float, s: Shader) { c.drawPath(q, prep(s, null, false).traco(lw)) }
+    fun pathTraco(q: Path, lw: Float, s: Shader) { c.drawPath(q, prep(s, false).traco(lw)) }
 
     /** Clips to a rounded box. */
     fun clipRr(x: Float, y: Float, w: Float, h: Float, r: Float) { c.clipPath(Path().apply { addRoundRect(RectF(x, y, x + w, y + h), r, r, Path.Direction.CW) }) }
@@ -160,7 +165,7 @@ internal class Pena(val c: Canvas, val letras: Letras?) {
     }
 
     /** The light that stays put while the disc turns: painted with the canvas's "screen". */
-    fun tela(x: Float, y: Float, w: Float, h: Float, s: Shader) { c.drawRect(x, y, x + w, y + h, prep(s, null, false).also { it.xfermode = TELA }) }
+    fun tela(x: Float, y: Float, w: Float, h: Float, s: Shader) { c.drawRect(x, y, x + w, y + h, prep(s, false).also { it.xfermode = TELA }) }
 
     companion object {
         val SOMA = PorterDuffXfermode(PorterDuff.Mode.ADD)

@@ -101,6 +101,8 @@ class CenasEditorCompareTest {
     @Test fun listaNaTela() {
         prepara()
         jogos.forEachIndexed { i, g -> CenaArte.poe(g, arte(if (i % 2 == 0) "capa1" else "capa2"), arte(if (i % 2 == 0) "disco1" else "disco2")) }
+        // The cache keeps four discs: the one in the tray goes in last.
+        CenaArte.poe(jogos[0], arte("capa1"), arte("disco1"))
         compose.mainClock.autoAdvance = false
         compose.setContent { com.armsx2.ui.theme.Armsx2Theme { Box(Modifier.size(904.dp, 407.dp).background(Color.Black)) { SwapDiscShelf(jogos, jogos[0], {}, {}, parado = 1f) } } }
         compose.mainClock.advanceTimeBy(300)
