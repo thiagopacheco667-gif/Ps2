@@ -1,6 +1,8 @@
 package com.armsx2.ui.settingshub
 
-import com.armsx2.ui.nexus.ajGraphite
+import com.armsx2.ui.nexus.ajBackground
+import com.armsx2.ui.nexus.ajNight
+import com.armsx2.ui.nexus.ajType
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,7 +56,7 @@ fun SettingsHomeScreen(viewModel: SettingsViewModel = viewModel()) {
     // Global values, for the profile's pill.
     LaunchedEffect(Unit) { viewModel.load(SettingsCategory.Graphics, null) }
     val firstFocus = rememberInitialFocusRequester()
-    Box(Modifier.fillMaxSize().background(Aj.Background).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize().ajBackground().windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
         SettingsHomeContent(
             profile = str(com.armsx2.ui.settings.currentProfileKey(viewModel.settings.value)),
             firstFocus = Modifier.focusRequester(firstFocus),
@@ -71,8 +73,8 @@ internal fun SettingsHomeContent(profile: String, firstFocus: Modifier = Modifie
         Column(Modifier.fillMaxSize().widthIn(max = 840.dp).verticalScroll(rememberScrollState()).padding(bottom = 110.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 16.dp, top = 18.dp), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f)) {
-                    Text("NEXUS 2", fontFamily = com.armsx2.ui.theme.NexusSaira, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                        letterSpacing = 1.92.sp, color = Aj.Muted, lineHeight = 16.sp)
+                    Text("NEXUS 2", fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 3.sp, color = Aj.Blue, lineHeight = 16.sp)
                     Text(str("nexus.nav.settings"), fontSize = 30.sp, fontWeight = FontWeight.Light, lineHeight = 34.5.sp, letterSpacing = 0.3.sp, color = Aj.Text)
                 }
                 AjIconButton(R.drawable.ic_aj_search, str("nexus.settings.searchAll")) {
@@ -119,9 +121,10 @@ internal object SettingsSearchLauncher {
  *  plus the sharp-image and motion-blur switches. Written to the global settings. */
 @Composable
 fun ProfileScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel()) {
-    val colors = MaterialTheme.colorScheme.ajGraphite() // Nexus2 (owner 20/12): graphite, like the other Ajustes pages
+    val colors = MaterialTheme.colorScheme.ajNight() // Nexus2 (owner 20/12): the same colours as the other Ajustes pages
     LaunchedEffect(Unit) { viewModel.load(SettingsCategory.Graphics, null) }
-    Box(Modifier.fillMaxSize().background(com.armsx2.ui.nexus.Aj.Background).windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
+    MaterialTheme(colorScheme = colors, typography = MaterialTheme.typography.ajType()) { AjText {
+    Box(Modifier.fillMaxSize().ajBackground().windowInsetsPadding(WindowInsets.statusBars), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.fillMaxSize().widthIn(max = 840.dp).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Row(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 NexusIconButton(R.drawable.ic_nx_back, str("nexus.common.back"), onClick = onBack)
@@ -130,7 +133,8 @@ fun ProfileScreen(onBack: () -> Unit, viewModel: SettingsViewModel = viewModel()
             }
             Text(str("nexus.settings.profile.intro"), fontSize = 14.sp, lineHeight = 20.sp, color = colors.onSurfaceVariant)
             Spacer(Modifier.size(12.dp))
-            com.armsx2.ui.settings.QuickProfilesSection(viewModel.settings.value) { com.armsx2.ui.InGameOverlay.saveSettings(it) }
+            com.armsx2.ui.nexus.AjCard { com.armsx2.ui.settings.QuickProfilesSection(viewModel.settings.value) { com.armsx2.ui.InGameOverlay.saveSettings(it) } }
         }
     }
+    } }
 }

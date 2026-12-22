@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.armsx2.GameInfo
 import com.armsx2.i18n.I18n
 import com.armsx2.runtime.MainActivityRuntime
+import com.armsx2.ui.nexus.cena.mergulho
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -80,5 +83,32 @@ class LibraryEditorCompareTest {
         // has settled and the slow wave over BIBLIOTECA is between two passes).
         compose.mainClock.advanceTimeBy(7_700)
         compose.onRoot().captureRoboImage("build/outputs/biblioteca/app.png")
+        mergulha(app, games[0])
+    }
+
+    /** Jogar dives into the disc as on the Início (owner, 22/12): the dive starts from this panel's own tray, and its first
+     *  moments, laid over the screen, go to build/outputs/cenas/biblioteca_*.png. */
+    private fun mergulha(app: Application, game: GameInfo) {
+        fun arte(n: String) = javaClass.getResourceAsStream("/cenas/$n.png")!!.use { android.graphics.BitmapFactory.decodeStream(it)!! }
+        com.armsx2.ui.nexus.cena.CenaArte.poe(game, arte("capa1"), arte("disco1"))
+        compose.onNodeWithText("Jogar").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        val v = com.armsx2.ui.nexus.cena.Mergulho.voo.value
+        org.junit.Assert.assertNotNull("Jogar did not start the dive", v)
+        v!!
+        // The tray is in the panel's left end, half way down it.
+        org.junit.Assert.assertEquals(v.painel.center.y, v.centro.y, 12f)
+        org.junit.Assert.assertTrue(v.centro.x - v.painel.left in 120f..200f)
+        compose.onRoot().captureRoboImage("build/outputs/biblioteca/fechada.png")
+        val tela = android.graphics.BitmapFactory.decodeFile("build/outputs/biblioteca/fechada.png")
+        val pe = com.armsx2.ui.nexus.cena.Pecas(app, 3f)
+        for (i in listOf(30, 160, 320)) {
+            val b = tela.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+            com.armsx2.ui.nexus.cena.Pena(android.graphics.Canvas(b), null).run { mergulho(pe, v, i.toFloat(), b.width.toFloat(), b.height.toFloat()) }
+            val o = java.io.File("build/outputs/cenas/biblioteca_%03d.png".format(i)); o.parentFile?.mkdirs()
+            o.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        com.armsx2.ui.nexus.cena.Mergulho.voo.value = null
+        com.armsx2.ui.nexus.cena.CenaArte.solta()
     }
 }

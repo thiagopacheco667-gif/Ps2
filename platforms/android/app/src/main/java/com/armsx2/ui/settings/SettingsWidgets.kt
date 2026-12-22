@@ -10,6 +10,7 @@ import com.armsx2.ui.nexus.ajBleed
 import com.armsx2.ui.nexus.ajRowLine
 import com.armsx2.ui.nexus.ajSwitchSemantics
 import com.armsx2.ui.nexus.Aj
+import androidx.compose.ui.draw.drawBehind
 import com.armsx2.ui.nexus.AjCard
 import com.armsx2.ui.nexus.AjLabel
 import com.armsx2.ui.nexus.AjSwitch
@@ -828,7 +829,13 @@ fun ToggleRow(
 @Composable
 private fun Modifier.ajRowBase(tint: RowTint): Modifier =
     this.ajBleed().then(if (LocalAjInCard.current) Modifier.ajRowLine() else Modifier)
-        .then(if (tint.mark != OverrideMark.None) Modifier.background(tint.container) else Modifier)
+        // A changed value: the menu's lit capsule, inset in the card, in the mark's colour.
+        .then(if (tint.mark == OverrideMark.None) Modifier else Modifier.drawBehind {
+            val x = 6.dp.toPx(); val y = 5.dp.toPx(); val w = 1.dp.toPx(); val r = androidx.compose.ui.geometry.CornerRadius(17.dp.toPx())
+            val sz = androidx.compose.ui.geometry.Size(size.width - 2f * x, size.height - 2f * y)
+            drawRoundRect(tint.color.copy(alpha = 0.15f), Offset(x, y), sz, r)
+            drawRoundRect(tint.color.copy(alpha = 0.40f), Offset(x + w / 2f, y + w / 2f), androidx.compose.ui.geometry.Size(sz.width - w, sz.height - w), r, style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+        })
 
 @Composable
 private fun RowTitle(label: String, field: String?, tint: RowTint, trailing: @Composable () -> Unit = {}) {
@@ -1183,15 +1190,15 @@ fun SegmentedRow(
 @Composable
 internal fun AjOptionTrack(options: List<String>, selectedIndex: Int, onPick: (Int) -> Unit) {
     val share = options.size <= 5 && options.sumOf { it.length } <= 30
-    val track = RoundedCornerShape(12.dp)
-    val part = RoundedCornerShape(12.dp)
+    val track = RoundedCornerShape(24.dp)
+    val part = RoundedCornerShape(22.dp)
     @Composable
     fun Part(idx: Int, option: String, m: Modifier) {
         val on = idx == selectedIndex
         Box(
             m.defaultMinSize(minHeight = 40.dp)
                 .clip(part)
-                .background(if (on) Aj.SegOn else Color.Transparent)
+                .then(if (on) Modifier.background(Aj.SegOn) else Modifier)
                 .then(if (on) Modifier.border(1.dp, Aj.SegOnEdge, part) else Modifier)
                 .semantics { selected = on; role = Role.RadioButton }
                 .clickable { onPick(idx) }
@@ -1258,8 +1265,9 @@ fun SegmentedGridRow(
 /** The editor's choice grid: [columns] equal buttons per line, 6 px apart. */
 @Composable
 internal fun AjChoiceGrid(options: List<String>, selectedIndex: Int, columns: Int = 3, onPick: (Int) -> Unit) {
-    val visibleColumns = columns.coerceIn(1, 3)
-    val shape = RoundedCornerShape(12.dp)
+    // Long words get two columns, so none breaks in the middle ("Compatibilidad/e", owner's video 22/12). Not a long list.
+    val visibleColumns = columns.coerceIn(1, 3).let { if (it == 3 && options.size <= 6 && options.any { o -> o.split(' ').any { w -> w.length > 12 } }) 2 else it }
+    val shape = RoundedCornerShape(22.dp)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         options.chunked(visibleColumns).forEachIndexed { rowIndex, rowOptions ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1271,7 +1279,8 @@ internal fun AjChoiceGrid(options: List<String>, selectedIndex: Int, columns: In
                             .weight(1f)
                             .defaultMinSize(minHeight = 44.dp)
                             .clip(shape)
-                            .background(if (on) Aj.Blue else Aj.GridOff)
+                            .background(Aj.GridOff)
+                            .then(if (on) Modifier.background(Aj.SegOn).border(1.dp, Aj.SegOnEdge, shape) else Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), shape))
                             .semantics { selected = on; role = Role.RadioButton }
                             .clickable { onPick(idx) }
                             .padding(horizontal = 6.dp, vertical = 6.dp),
@@ -1279,7 +1288,7 @@ internal fun AjChoiceGrid(options: List<String>, selectedIndex: Int, columns: In
                     ) {
                         Text(
                             option,
-                            color = if (on) Aj.Ink else Aj.Soft,
+                            color = if (on) Aj.Text else Aj.Muted,
                             fontFamily = Aj.Font,
                             fontSize = 14.sp,
                             lineHeight = 17.sp,

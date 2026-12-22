@@ -207,11 +207,13 @@ private val MARKER_SIZE = 8.dp
 
 private val MARKER_GAP = 3.dp
 
-internal class RowTint(val container: Color, val border: Color, val mark: OverrideMark = OverrideMark.None)
+internal class RowTint(val container: Color, val border: Color, val mark: OverrideMark = OverrideMark.None, val color: Color = Color.Transparent)
 
+@Composable
 private fun OverrideMark.accent(): Color? = when (this) {
     OverrideMark.GameDb -> GameDbTint
-    OverrideMark.User -> UserTint
+    // In the settings the interface blue, like the rest of the page (owner, 22/12); the in-game menu keeps its rose.
+    OverrideMark.User -> if (LocalClassicSettingsStyle.current) UserTint else com.armsx2.ui.nexus.Aj.Blue
     OverrideMark.None -> null
 }
 
@@ -233,6 +235,7 @@ internal fun rowTint(field: String?, fillAlpha: Float = 0.72f, outlineAlpha: Flo
         container = lerp(base.copy(alpha = 1f), tint, FILL_STRENGTH).copy(alpha = maxOf(fillAlpha, TINTED_MIN_FILL_ALPHA)),
         border = tint.copy(alpha = BORDER_ALPHA),
         mark = mark,
+        color = tint,
     )
 }
 
@@ -243,7 +246,8 @@ internal fun rowTint(field: String?, fillAlpha: Float = 0.72f, outlineAlpha: Flo
  * follows the label wherever the widget lays it out and moves nothing. [lineHeight] is the label's.
  */
 internal fun Modifier.overrideMarker(tint: RowTint, lineHeight: TextUnit): Modifier {
-    val color = tint.mark.accent() ?: return this
+    if (tint.mark == OverrideMark.None) return this
+    val color = tint.color
     return drawWithContent {
         drawContent()
         val radius = MARKER_SIZE.toPx() / 2f

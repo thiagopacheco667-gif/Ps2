@@ -60,9 +60,9 @@ fun RendererBackendSection(state: MutableState<Settings>) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.End,
     ) {
-        OutlinedButton(onClick = MainActivityRuntime::restart, shape = RoundedCornerShape(13.dp)) {
+        if (LocalClassicSettingsStyle.current) OutlinedButton(onClick = MainActivityRuntime::restart, shape = RoundedCornerShape(13.dp)) {
             Text(str("backend.applyRestart"))
-        }
+        } else com.armsx2.ui.nexus.AjPrimaryButton(str("backend.applyRestart")) { MainActivityRuntime.restart() }
     }
 }
 

@@ -1111,25 +1111,33 @@ private fun OverlayArtSection() {
 private fun ClearShaderCacheRow() {
     val context = LocalContext.current
     val status = remember { mutableStateOf("") }
+    fun limpa() {
+        // A running renderer holds the caches open and would write its pipelines back after
+        // the files were deleted, so the clear waits until the game is shut down.
+        if (MainActivityRuntime.eState.value != com.armsx2.EmuState.STOPPED) {
+            Toast.makeText(context, I18n.get("renderer.clearShaderCache.stopGameFirst"), Toast.LENGTH_LONG).show()
+            return
+        }
+        val n = clearShaderCache(File(MainActivityRuntime.assetCopyRoot(context), "cache"))
+        status.value = if (n > 0)
+            "Cleared $n shader-cache file${if (n == 1) "" else "s"}. Restart the game to rebuild."
+        else
+            I18n.get("renderer.clearShaderCache.alreadyEmpty")
+        Toast.makeText(context, status.value, Toast.LENGTH_SHORT).show()
+    }
+    if (!LocalClassicSettingsStyle.current) {
+        com.armsx2.ui.nexus.AjRow(
+            str("renderer.clearShaderCache.label"), description = status.value.ifEmpty { str("renderer.clearShaderCache.description") },
+            chevron = true, onClick = { limpa() },
+        )
+        return
+    }
     Box(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(rowAura())
-            .clickable {
-                // A running renderer holds the caches open and would write its pipelines back after
-                // the files were deleted, so the clear waits until the game is shut down.
-                if (MainActivityRuntime.eState.value != com.armsx2.EmuState.STOPPED) {
-                    Toast.makeText(context, I18n.get("renderer.clearShaderCache.stopGameFirst"), Toast.LENGTH_LONG).show()
-                    return@clickable
-                }
-                val n = clearShaderCache(File(MainActivityRuntime.assetCopyRoot(context), "cache"))
-                status.value = if (n > 0)
-                    "Cleared $n shader-cache file${if (n == 1) "" else "s"}. Restart the game to rebuild."
-                else
-                    I18n.get("renderer.clearShaderCache.alreadyEmpty")
-                Toast.makeText(context, status.value, Toast.LENGTH_SHORT).show()
-            }
+            .clickable { limpa() }
             .padding(horizontal = 6.dp, vertical = 5.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
