@@ -84,10 +84,10 @@ object NexusAmbient {
     }
 
     /** A screen with its own music (Online Icons, the museum, the textures) is open: the ambience steps aside. */
-    fun theme(on: Boolean) {
+    fun theme(on: Boolean, over: Long = if (on) OUT_MS else IN_MS) {
         ducked = on
         val now = SystemClock.uptimeMillis()
-        for (v in voices) if (!v.release) v.fade(if (on) 0f else 1f, if (on) OUT_MS else IN_MS, now)
+        for (v in voices) if (!v.release) v.fade(if (on) 0f else 1f, over, now)
         tick()
     }
 

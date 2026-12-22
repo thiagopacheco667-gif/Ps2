@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -75,6 +76,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -107,8 +110,6 @@ object MainTabsNav {
 private data class TabSpec(
     val tab: MainTab, val labelKey: String,
     @DrawableRes val icon: Int, @DrawableRes val solid: Int, @DrawableRes val thin: Int,
-    /** The bar's icon from the approved editor (1.6 stroke) and the same inside the bubble (1.9). */
-    @DrawableRes val bar: Int, @DrawableRes val bubble: Int,
     /** "Família azul" (owner's choice): each tab its own hue within the blue family. */
     val color: Color,
     val motion: Motion,
@@ -118,13 +119,13 @@ private data class TabSpec(
 private enum class Motion { Hop, Pop, Wiggle, Slide }
 
 private val Tabs = listOf(
-    TabSpec(MainTab.Home, "nexus.nav.home", R.drawable.ic_nx_home, R.drawable.ic_nx_home_solid, R.drawable.ic_nx_home_thin, R.drawable.ic_nx_bar_home, R.drawable.ic_nx_bar_home_b, Color(0xFF8CC0FF), Motion.Hop),
-    TabSpec(MainTab.Library, "nexus.nav.games", R.drawable.ic_nx_games, R.drawable.ic_nx_games_solid, R.drawable.ic_nx_games_thin, R.drawable.ic_nx_bar_games, R.drawable.ic_nx_bar_games_b, Color(0xFF5FD0FF), Motion.Pop),
+    TabSpec(MainTab.Home, "nexus.nav.home", R.drawable.ic_nx_home, R.drawable.ic_nx_home_solid, R.drawable.ic_nx_home_thin, Color(0xFF8CC0FF), Motion.Hop),
+    TabSpec(MainTab.Library, "nexus.nav.games", R.drawable.ic_nx_games, R.drawable.ic_nx_games_solid, R.drawable.ic_nx_games_thin, Color(0xFF5FD0FF), Motion.Pop),
     // Memória left the bar (owner's choice, 11/12): the Memory Card screen (from the library's
     // drawer) now holds the saves, the save states and the backup.
     // Trophy and System redrawn in the same 2-unit stroke as the others (was a filled trophy).
-    TabSpec(MainTab.Achievements, "nexus.nav.achievements", R.drawable.ic_nx_trophy, R.drawable.ic_nx_trophy_solid, R.drawable.ic_nx_trophy_thin, R.drawable.ic_nx_bar_trophy, R.drawable.ic_nx_bar_trophy_b, Color(0xFFC9DCFF), Motion.Wiggle),
-    TabSpec(MainTab.Settings, "nexus.nav.system", R.drawable.ic_nx_system, R.drawable.ic_nx_system_solid, R.drawable.ic_nx_system_thin, R.drawable.ic_nx_bar_system, R.drawable.ic_nx_bar_system_b, Color(0xFFA99BFF), Motion.Slide),
+    TabSpec(MainTab.Achievements, "nexus.nav.achievements", R.drawable.ic_nx_trophy, R.drawable.ic_nx_trophy_solid, R.drawable.ic_nx_trophy_thin, Color(0xFFC9DCFF), Motion.Wiggle),
+    TabSpec(MainTab.Settings, "nexus.nav.system", R.drawable.ic_nx_system, R.drawable.ic_nx_system_solid, R.drawable.ic_nx_system_thin, Color(0xFFA99BFF), Motion.Slide),
 )
 
 private val Ink = Color(0xFFEAF2FF)
@@ -186,8 +187,7 @@ private fun bez(t: Float, a: Float, b: Float, c: Float): Float { val u = 1 - t; 
  * A frosted graphite capsule whose top edge dips into a notch under the chosen tab, where a small blue bubble sits
  * holding the icon. Changing tab, the bubble flies to the new tab in one continuous arc ([BarFlight], the approved
  * editor's frame2, 17/12 item 6), stretching along its path and squashing as it lands, with a faint glow in flight.
- * Icons from the editor's 9 melhorias (item 7, 19/12): console, three cases, trophy, controller, 1.6 stroke (1.9 in
- * the bubble). Only drawing changes per frame; the navigation is the same. Reduce motion → it simply switches.
+ * Icons: the miniatures of 22/12 ([Miniaturas]), which make a short gesture as the bubble lands. Only drawing changes per frame; the navigation is the same. Reduce motion → it simply switches.
  * [flightForTest] holds the bar at one moment of a flight (from, to, progress) for the editor × app pictures.
  */
 @Composable
@@ -196,6 +196,7 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
     val context = LocalContext.current
     val idx = Tabs.indexOfFirst { it.tab == current }.coerceAtLeast(0)
     val prog = remember { Animatable(1f) }
+    val gesto = remember { Animatable(1f) }
     var from by remember { mutableIntStateOf(idx) }
     var to by remember { mutableIntStateOf(idx) }
     LaunchedEffect(idx) {
@@ -208,8 +209,14 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
         // The bubble's sound (approved 18/12, "Bolha da barra"): it leaves from one side and lands on the other.
         com.armsx2.NexusSons.bolha(from, to)
         if (still) { prog.snapTo(1f); return@LaunchedEffect }
+        val dur = BarFlight.durationMs(to - from)
         prog.snapTo(0f)
-        prog.animateTo(1f, tween(BarFlight.durationMs(to - from), easing = LinearEasing))
+        gesto.snapTo(0f)
+        coroutineScope {
+            // The chosen icon's gesture starts as the bubble touches down.
+            launch { delay((dur * 0.82f).toLong()); gesto.animateTo(1f, tween(620, easing = LinearEasing)) }
+            prog.animateTo(1f, tween(dur, easing = LinearEasing))
+        }
     }
     if (flightForTest != null) { from = flightForTest.first; to = flightForTest.second }
     val t = { flightForTest?.third ?: prog.value }
@@ -271,9 +278,10 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
                         .padFocusRing(RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        painterResource(spec.bar), contentDescription = str(spec.labelKey), tint = Color(0xFF8A9BBD), // one grey (owner, 17/12, co4)
-                        modifier = Modifier.size(23.dp).graphicsLayer {
+                    val nome = str(spec.labelKey)
+                    Miniatura(
+                        i, na = false,
+                        modifier = Modifier.requiredSize(27.dp).semantics { contentDescription = nome }.graphicsLayer {
                             alpha = when {
                                 from == to || t() >= 1f -> if (i == to) 0f else 1f
                                 else -> { val fr = frame(wPx); when (i) { from -> fr.fromA; to -> fr.toA; else -> 1f } }
@@ -319,9 +327,10 @@ fun MainBottomBar(current: MainTab, modifier: Modifier = Modifier, compact: Bool
         ) {
             // Lifting off it still holds the old tab's icon, fading out; landing, the new one fades in.
             val iconFrom = from != to && t() < 1f && frame(wPx).iconFrom
-            Icon(
-                painterResource(Tabs[if (iconFrom) from else to].bubble), contentDescription = null, tint = Color(0xFF06122C),
-                modifier = Modifier.size(19.dp).graphicsLayer { alpha = frame(wPx).iconA },
+            Miniatura(
+                if (iconFrom) from else to, na = true,
+                modifier = Modifier.size(23.dp).graphicsLayer { alpha = frame(wPx).iconA },
+                gesto = { if (iconFrom) 0f else gesto.value },
             )
         }
     }

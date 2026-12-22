@@ -3437,7 +3437,8 @@ open class MainActivityRuntime : ComponentActivity() {
 
             // Nexus2 boot logo, over everything, once per launch; it lands in the Home header.
             com.armsx2.ui.nexus.NexusBootOverlay()
-            com.armsx2.ui.nexus.DiscSwapOverlay()
+            com.armsx2.ui.nexus.cena.MergulhoOverlay()
+            com.armsx2.ui.nexus.cena.TrocaOverlay()
 
             // "<friend> is now online", over whatever is on screen.
             //

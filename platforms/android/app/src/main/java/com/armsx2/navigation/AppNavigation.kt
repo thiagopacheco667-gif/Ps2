@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -49,6 +50,8 @@ import com.armsx2.ui.news.NewsScreen
 import com.armsx2.ui.home.HomeScreen
 import com.armsx2.ui.memorycards.MemoryCardScreen
 import com.armsx2.ui.language.LanguageScreen
+import com.armsx2.ui.nexus.cena.Mergulho
+import com.armsx2.ui.nexus.cena.mergulhoTela
 import com.armsx2.ui.patches.PatchManagerScreen
 import com.armsx2.ui.saves.SaveManagerScreen
 import com.armsx2.ui.textures.TextureManagerScreen
@@ -99,7 +102,8 @@ fun AppNavigation() {
             .padding(bottom = barHeight)
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // Entering a game from the Início grows the whole screen around the disc (owner, 22/12).
+    Box(Modifier.fillMaxSize().mergulhoTela().background(MaterialTheme.colorScheme.background)) {
         AnimatedContent(
             targetState = route,
             modifier = Modifier.fillMaxSize().then(contentModifier).background(MaterialTheme.colorScheme.background),
@@ -207,7 +211,7 @@ fun AppNavigation() {
             MainBottomBar(
                 current = tab,
                 compact = landscape,
-                modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged {
+                modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer { alpha = Mergulho.barra() }.onSizeChanged {
                     barHeight = with(density) { it.height.toDp() }
                 },
             )

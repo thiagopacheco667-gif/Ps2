@@ -973,7 +973,7 @@ private fun ConsolePanel(game: GameInfo, onPlay: (GameInfo) -> Unit, modifier: M
         Spacer(Modifier.width(10.dp))
         // The approved press (owner, 17/12, item 7, "luz que apaga"), and the game opens only once the
         // lid has closed (about half a second, as on the Home).
-        GraphiteKey(str("nexus.home.playNow"), showPlay = true, onClick = { scope.launch { lid.closeAndWait(); onPlay(game) } },
+        GraphiteKey(str("nexus.home.playNow"), showPlay = true, onClick = { com.armsx2.NexusSons.entrar(); scope.launch { lid.closeAndWait(); onPlay(game) } },
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 3.dp), k = fit,
             // The editor keeps this key in Inter (its pj4 rule outweighs the interface face here).
             focus = Modifier.homeFocusRing(12.dp * fit), lightPress = true)
