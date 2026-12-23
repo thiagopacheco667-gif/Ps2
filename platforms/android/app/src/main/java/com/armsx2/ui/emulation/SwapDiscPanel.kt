@@ -51,37 +51,47 @@ import com.armsx2.GameInfo
 import com.armsx2.i18n.str
 import com.armsx2.runtime.MainActivityRuntime
 import com.armsx2.ui.nexus.cena.CD
+import com.armsx2.ui.nexus.cena.CICLO
 import com.armsx2.ui.nexus.cena.CenaArte
-import com.armsx2.ui.nexus.cena.cl
-import com.armsx2.ui.nexus.cena.FILA_X
 import com.armsx2.ui.nexus.cena.Ficha
 import com.armsx2.ui.nexus.cena.KH
 import com.armsx2.ui.nexus.cena.KW
 import com.armsx2.ui.nexus.cena.KX
 import com.armsx2.ui.nexus.cena.KY
+import com.armsx2.ui.nexus.cena.LUZ_X0
+import com.armsx2.ui.nexus.cena.LUZ_X1
+import com.armsx2.ui.nexus.cena.LUZ_Y
 import com.armsx2.ui.nexus.cena.Letras
+import com.armsx2.ui.nexus.cena.LuzCapa
 import com.armsx2.ui.nexus.cena.PASSO
 import com.armsx2.ui.nexus.cena.PROCURA_W
-import com.armsx2.ui.nexus.cena.PW
-import com.armsx2.ui.nexus.cena.PX
-import com.armsx2.ui.nexus.cena.PY
 import com.armsx2.ui.nexus.cena.Pecas
 import com.armsx2.ui.nexus.cena.Pena
 import com.armsx2.ui.nexus.cena.Quadro
+import com.armsx2.ui.nexus.cena.RX
 import com.armsx2.ui.nexus.cena.Troca
 import com.armsx2.ui.nexus.cena.bandejaCd
+import com.armsx2.ui.nexus.cena.cabe
 import com.armsx2.ui.nexus.cena.cabecalho
-import com.armsx2.ui.nexus.cena.console
-import com.armsx2.ui.nexus.cena.ficha
-import com.armsx2.ui.nexus.cena.fila
+import com.armsx2.ui.nexus.cena.cl
+import com.armsx2.ui.nexus.cena.discosEmVista
+import com.armsx2.ui.nexus.cena.fichaTroca
 import com.armsx2.ui.nexus.cena.fundoTroca
 import com.armsx2.ui.nexus.cena.hex
+import com.armsx2.ui.nexus.cena.letraDe
 import com.armsx2.ui.nexus.cena.lugarCd
+import com.armsx2.ui.nexus.cena.luzVitrine
+import com.armsx2.ui.nexus.cena.marcasDaLuz
+import com.armsx2.ui.nexus.cena.noPainel
+import com.armsx2.ui.nexus.cena.painelTroca
 import com.armsx2.ui.nexus.cena.preparaCds
 import com.armsx2.ui.nexus.cena.procuraX
 import com.armsx2.ui.nexus.cena.procuraY
 import com.armsx2.ui.nexus.cena.quadro
 import com.armsx2.ui.nexus.cena.teclaTroca
+import com.armsx2.ui.nexus.cena.vitrineDiscos
+import com.armsx2.ui.nexus.cena.vitrineFrente
+import com.armsx2.ui.nexus.cena.vitrineFundo
 import com.armsx2.ui.settings.controllerFocusable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -95,10 +105,10 @@ internal object SwapDiscPanel {
 }
 
 /**
- * The library, to swap the disc or switch game from the in-game menu (owner, editor 22/12, "Da Biblioteca"): the
- * Library's console with the disc in the drive, the name of the chosen game and one key, "Colocar no leitor"; the games'
- * discs stand on it and roll. Swiping, tapping a disc or the pad's left and right move them; a tap on the one in the middle
- * puts it in the drive.
+ * The library, to swap the disc or switch game from the in-game menu (owner, editor 23/12, "Vitrine de vidro"): the other
+ * games' discs stand in a glass box, the chosen one in front, beside the drive's panel with its cover, name and one key,
+ * "Colocar no leitor". A short swipe moves one disc and it holds at each one (owner: "o deslizar tá muito sensível"); a
+ * finger along the light under the box goes far, showing the first letter. A tap on the one in front puts it in the drive.
  *
  * Another game is booted (launchGame stops the running one first). Putting a different game's disc under a running one
  * (NativeApp.changeDisc) leaves the running game reading the wrong disc — a black screen — so that swap is only done for
@@ -118,12 +128,12 @@ internal fun SwapDiscList(onClose: () -> Unit, onResumeMenu: () -> Unit) {
         }
     }
     val current = MainActivityRuntime.currentGame.value
-    // The disc in the drive first, then the rest in order.
-    val list = remember(games, current?.uri) { games?.let { all -> all.filter { it.uri == current?.uri } + all.filter { it.uri != current?.uri } } }
+    // The disc in the drive is on the panel, not in the box (unless it is all there is).
+    val list = remember(games, current?.uri) { games?.let { all -> all.filter { it.uri != current?.uri }.ifEmpty { all } } }
     SwapDiscShelf(list, current, onClose, onResumeMenu)
 }
 
-/** The screen itself. [parado] holds the picture still at one place of the shelf (pictures for the pull request). */
+/** The screen itself. [parado] holds the picture still at one place of the row (pictures for the pull request). */
 @Composable
 internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: () -> Unit, onResumeMenu: () -> Unit, parado: Float? = null) {
     val context = LocalContext.current
@@ -132,7 +142,7 @@ internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: (
     val density = LocalDensity.current.density
     val pecas = remember { Pecas(context, density) }
     val letras = remember { Letras(context) }
-    // The shelf's place (between two cases while it moves), where it is going, and the turning disc.
+    // The row's place (between two discs while it moves), where it is going, and the sway of the light on the chosen one.
     val sel = remember { mutableFloatStateOf(parado ?: 0f) }
     var alvo by remember { mutableIntStateOf(Math.round(parado ?: 0f)) }
     var arrasta by remember { mutableStateOf(false) }
@@ -142,12 +152,22 @@ internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: (
     val aperto by animateFloatAsState(if (press) 1f else 0f, tween(if (press) 120 else 280), label = "swap-key")
     // Bumped when a cover arrives, so the shelf draws again.
     var chegou by remember { mutableIntStateOf(0) }
-    val ultimo = (list?.size ?: 0) - 1
-    val noLeitor = current != null && list?.firstOrNull()?.uri == current.uri
-    val jogo = list?.getOrNull(alvo)
-    val atual = noLeitor && alvo == 0
+    val n = list?.size ?: 0
+    // From [CICLO] games on the row goes round: its place keeps counting and falls on a game by the remainder.
+    val ciclo = n >= CICLO
+    fun em(i: Int): GameInfo? = if (ciclo) list!![Math.floorMod(i, n)] else list?.getOrNull(i)
+    var procura by remember { mutableStateOf(false) }
+    val busca by animateFloatAsState(if (procura) 1f else 0f, tween(140), label = "swap-letter")
+    val marcas = remember(list) { marcasDaLuz(list.orEmpty().map { it.titleSort.ifBlank { it.title } }) }
+    val jogo = em(alvo)
+    val atual = current != null && jogo?.uri == current.uri
     val irmao = jogo != null && isSiblingDisc(current, jogo)
 
+    // Another disc of the running game is what is wanted: it comes chosen.
+    LaunchedEffect(list) {
+        val i = list?.indexOfFirst { isSiblingDisc(current, it) } ?: -1
+        if (parado == null && i > 0) { alvo = i; sel.floatValue = i.toFloat() }
+    }
     LaunchedEffect(Unit) { if (parado == null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { preparaCds(); pecas.prepara() } }
     // The swap's scene still draws the shelf as it goes, and clears it itself.
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (Troca.cena.value == null) CenaArte.soltaEstante() } }
@@ -167,10 +187,12 @@ internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: (
             }
         }
     }
-    // The discs around the middle, the nearest first; the discs of the drive and of the one in the middle.
+    // The discs in sight, the nearest first, and the light of their covers.
     LaunchedEffect(list, alvo) {
         if (list == null) return@LaunchedEffect
-        for (i in list.indices.filter { abs(it - alvo) <= 3 }.sortedBy { abs(it - alvo) }) if (CenaArte.soltoPronto(list[i]) == null) launch { CenaArte.solto(context, list[i]); chegou++ }
+        if (abs(sel.floatValue - alvo) > 2f && parado == null) delay(90) // going far: only where it stops
+        for (g in (listOf(0, 1, -1, 2, 3, 4).mapNotNull { em(alvo + it) }).distinct()) if (CenaArte.soltoPronto(g) == null) launch { CenaArte.solto(context, g); chegou++ }
+        for (g in (listOf(0, 1, -1).mapNotNull { em(alvo + it) }).distinct()) if (CenaArte.luzPronta(g) == null) launch { CenaArte.luz(context, g); chegou++ }
     }
     val disco by produceState(current?.let { CenaArte.discoPronto(it) }, current?.uri) { if (current != null) value = CenaArte.disco(context, current) }
     LaunchedEffect(jogo?.uri) {
@@ -180,27 +202,18 @@ internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: (
     }
 
     fun vai(i: Int, vel: Float = 0f) {
-        val n = i.coerceIn(0, maxOf(0, ultimo))
-        if (n != alvo) { alvo = n; com.armsx2.NexusSons.capas(vel) }
+        val v = if (ciclo) i else i.coerceIn(0, maxOf(0, n - 1))
+        if (v != alvo) { alvo = v; com.armsx2.NexusSons.capas(vel) }
     }
-    val noLeitorTxt = if (noLeitor) str("nexus.discs.inDrive") else ""
     val titulo = str("action.swapDisc"); val procurar = str("nexus.discs.browse")
     val rotuloTecla = str(if (atual) "nexus.discs.back" else "nexus.discs.insert")
-    val sobre = when {
-        jogo == null -> ""
-        atual -> str("nexus.discs.aboutHere")
-        irmao -> str("nexus.discs.aboutSibling")
-        current == null -> str("nexus.discs.aboutStart").replace("{title}", jogo.title)
-        else -> str("nexus.discs.closes")
-    }
-    // What the console says of the chosen game, as the Library's: the name, year and genre, the region.
+    // What the panel says of the chosen game, as the Library's: the name, year and genre, the region.
     val familia = remember(jogo?.serial) { com.armsx2.ui.nexus.GameGenre.of(context, jogo?.serial) }
     val ano = remember(jogo?.serial) { com.armsx2.ui.nexus.GameGenre.yearOf(context, jogo?.serial) }
     val ficha = Ficha(
         (jogo?.title ?: "").uppercase(), listOfNotNull(ano?.toString(), familia?.let { str(it.labelKey) }).joinToString(" · "),
         familia?.color?.toArgb() ?: hex(0x8CC0FF), jogo?.region?.let { com.armsx2.ui.home.regionCode(it) }.orEmpty(),
     )
-    val estado = str(if (atual) "nexus.discs.inDrive" else "nexus.discs.chosen")
     // The scene of the chosen disc going into the drive plays over the game while the swap or the boot runs; it only
     // draws and sounds, it does not wait for either.
     fun coloca(reinicia: Boolean = false) {
@@ -209,7 +222,7 @@ internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: (
         // A file:// URI has to reach the core as a plain path: toString() keeps the %20 of "Metal%20Slug..." and the core
         // then looks for a file with that literal name. nativePath() decodes it (content:// stays a URI).
         val path = com.armsx2.DiscIdentity.nativePath(g.uri)
-        Troca.comeca(Troca.Cena(current, g, list.orEmpty(), alvo, noLeitorTxt, giro.floatValue, ficha, titulo, sobre, procurar), reduced)
+        Troca.comeca(Troca.Cena(current, g, list.orEmpty(), alvo, giro.floatValue, ficha, titulo, procurar), reduced)
         onClose(); onResumeMenu()
         if (irmao && !reinicia) MainActivityRuntime.swapDiscTo(path) else MainActivityRuntime.launchGame(path, g)
     }
@@ -220,73 +233,93 @@ internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: (
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val q = Quadro(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
         fun pena(c: android.graphics.Canvas) = Pena(c, letras)
-        // Night, title, console: still. Each layer apart, so the turning discs and the moving row redraw only themselves.
+        val luzDe = { i: Int -> em(i)?.let { CenaArte.luzPronta(it) } }
+        // The night with the covers' mist, the title and the panel. Each layer apart, so only what changes is drawn again.
         Canvas(Modifier.fillMaxSize().graphicsLayer().clickable(remember { MutableInteractionSource() }, null) {}) {
+            chegou
             drawIntoCanvas { cv ->
                 val p = pena(cv.nativeCanvas)
-                p.fundoTroca(q, size.width, size.height)
-                p.quadro(q) { p.cabecalho(q, titulo, sobre); p.console(pecas) }
+                p.fundoTroca(q, size.width, size.height); p.luzVitrine(q, size.width, size.height, sel.floatValue, 1f, if (n > 0) 1f else 0f, luzDe)
             }
         }
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-            drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.bandejaCd(pecas, disco, current != null, giro.floatValue) } }
+            drawIntoCanvas { cv ->
+                val p = pena(cv.nativeCanvas)
+                p.quadro(q) { p.cabecalho(q, titulo); p.noPainel(q) { p.painelTroca(pecas); p.bandejaCd(pecas, disco, current != null, 0f) } }
+            }
         }
         if (list.isNullOrEmpty()) {
             val vazio = str(if (list == null) "nexus.discs.loading" else "nexus.discs.empty")
-            Canvas(Modifier.fillMaxSize()) { drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.txt(vazio, FILA_X, 190f, 15f, letras.plexR, hex(0x9FB0D2), al = 1) } } }
+            Canvas(Modifier.fillMaxSize()) { drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.txt(p.cabe(vazio, 15f, letras.plexR, 480f), 290f, 220f + q.sobe, 15f, letras.plexR, hex(0x9FB0D2), al = 1) } } }
         } else {
-            // The place under the finger is in the row's own units.
-            fun naFila(y: Float) = (y - q.y) / q.s in 70f..PY
+            fun caixa(cv: android.graphics.Canvas, f: Pena.() -> Unit) { val p = pena(cv); p.quadro(q) { p.c.translate(0f, q.sobe); p.f() } }
+            fun arteDe(i: Int) = CenaArte.soltoPronto(list[i])
             fun toca(o: Offset) {
-                val x = (o.x - q.x) / q.s; val y = (o.y - q.y) / q.s
-                val i = list.indices.filter { abs(it - sel.floatValue) < 2.5f }.sortedBy { abs(it - sel.floatValue) }
-                    .firstOrNull { val l = lugarCd(it - sel.floatValue); kotlin.math.hypot(x - l.x, y - l.y) < l.d / 2f + 8f } ?: return
+                val x = (o.x - q.x) / q.s; val y = (o.y - q.y) / q.s - q.sobe
+                val k = discosEmVista(n, sel.floatValue).map { it.second }.filter { it > -0.4f }.sortedBy { abs(it) }
+                    .firstOrNull { val l = lugarCd(it); l.alfa > 0.3f && kotlin.math.hypot(x - l.x, y - l.y) < l.d / 2f + 4f } ?: return
+                val i = (sel.floatValue + k).roundToInt()
                 if (i == alvo) tecla() else vai(i)
             }
             Canvas(
                 Modifier.fillMaxSize().graphicsLayer()
-                    .pointerInput(list.size, q.s) {
-                        // A finger on the row rolls it; let go, it glides on with the swipe and rests on a disc.
+                    .pointerInput(n, q.s) {
+                        // The row follows the finger and holds a little at each disc. Let go after a short swipe, however fast, it
+                        // moves one place; a long drag stops at the disc it is on.
                         val vel = VelocityTracker(); var s0 = 0f; var dx = 0f; var vale = false
                         detectHorizontalDragGestures(
-                            onDragStart = { o -> vale = naFila(o.y); s0 = sel.floatValue; dx = 0f; vel.resetTracking(); arrasta = vale; if (vale) veloz = 0f },
-                            onDragCancel = { arrasta = false },
-                            onDragEnd = {
-                                if (vale) {
-                                    val v = (-vel.calculateVelocity().x / q.s / PASSO).coerceIn(-14f, 14f)
-                                    alvo = (sel.floatValue + v * 0.13f).roundToInt().coerceIn(0, ultimo)
-                                    veloz = v; arrasta = false
-                                }
-                            },
+                            onDragStart = { o -> vale = (o.y - q.y) / q.s - q.sobe in 70f..LUZ_Y && (q.emPe || (o.x - q.x) / q.s < 540f); s0 = alvo.toFloat(); dx = 0f; vel.resetTracking(); arrasta = vale; if (vale) veloz = 0f },
+                            onDragCancel = { if (vale) { arrasta = false; vale = false } },
+                            onDragEnd = { if (vale) { vai(soltaEm(s0, -dx / q.s / PASSO, -vel.calculateVelocity().x / q.s / PASSO)); arrasta = false; vale = false } },
                         ) { ch, d ->
                             if (!vale) return@detectHorizontalDragGestures
                             ch.consume(); vel.addPosition(ch.uptimeMillis, ch.position); dx += d
-                            sel.floatValue = (s0 - dx / q.s / PASSO).coerceIn(-0.35f, ultimo + 0.35f)
+                            val v = prende(s0 - dx / q.s / PASSO)
+                            sel.floatValue = if (ciclo) v else v.coerceIn(-0.3f, n - 1 + 0.3f)
                             vai(sel.floatValue.roundToInt())
                         }
                     }
                     .pointerInput(list, jogo?.uri, current?.uri, q.s) { detectTapGestures { toca(it) } },
             ) {
                 chegou
-                drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.fila(list.size, sel.floatValue, noLeitorTxt, parte = 1) { CenaArte.soltoPronto(list[it]) } } }
+                drawIntoCanvas { cv ->
+                    caixa(cv.nativeCanvas) {
+                        val b = kotlin.math.floor(sel.floatValue).toInt(); val t = (sel.floatValue - b).let { it * it * (3f - 2f * it) }
+                        vitrineFundo(pecas, LuzCapa.cor(luzDe(b), luzDe(b + 1), t)); vitrineDiscos(n, sel.floatValue, parte = 1) { arteDe(it) }
+                    }
+                }
             }
-            // The one in the middle turns, over the others.
+            // The light sways on the chosen one, over the others.
+            Canvas(Modifier.fillMaxSize().graphicsLayer()) { chegou; drawIntoCanvas { cv -> caixa(cv.nativeCanvas) { vitrineDiscos(n, sel.floatValue, giro.floatValue, parte = 2) { arteDe(it) } } } }
             Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-                chegou
-                drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.fila(list.size, sel.floatValue, noLeitorTxt, giro.floatValue, parte = 2) { CenaArte.soltoPronto(list[it]) } } }
+                drawIntoCanvas { cv -> caixa(cv.nativeCanvas) { vitrineFrente(pecas, n, sel.floatValue, marcas, busca, if (busca > 0f) letraDe(em(sel.floatValue.roundToInt())?.let { it.titleSort.ifBlank { it.title } }.orEmpty()) else "") } }
             }
-            // The words change while the row passes between two discs.
+            // The cover and the words change while the row passes between two discs.
+            val capa by produceState(jogo?.let { CenaArte.capaPronta(it) }, jogo?.uri) { value = jogo?.let { CenaArte.capaPronta(it) }; if (jogo != null && value == null) value = CenaArte.capa(context, jogo) }
             Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-                val v = cl((1f - abs(sel.floatValue - alvo) - 0.55f) / 0.35f).let { it * it * (3f - 2f * it) }
-                drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.ficha(ficha, estado, v, v) } }
+                val v = cl((1f - 2f * abs(sel.floatValue - alvo) - 0.15f) / 0.5f).let { it * it * (3f - 2f * it) }
+                drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.noPainel(q) { p.fichaTroca(ficha, capa, v) } } }
             }
             Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-                drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.teclaTroca(rotuloTecla, aperto) } }
+                drawIntoCanvas { cv -> val p = pena(cv.nativeCanvas); p.quadro(q) { p.noPainel(q) { p.teclaTroca(rotuloTecla, aperto) } } }
             }
-            // What answers, over the drawing: the disc in the middle for the pad (left and right move the row), and the key.
-            Toque(q, FILA_X - CD / 2f, PY - CD, CD, CD, "discs.shelf", 200.dp, toca = false, onLeft = { vai(alvo - 1) }, onRight = { vai(alvo + 1) }) { tecla() }
+            // What answers, over the drawing: the chosen disc for the pad (left and right move the row), the light, and the key.
+            Toque(q, RX - CD / 2f, lugarCd(0f).y - CD / 2f + q.sobe, CD, CD, "discs.shelf", 200.dp, toca = false, onLeft = { vai(alvo - 1) }, onRight = { vai(alvo + 1) }) { tecla() }
             Box(
-                Modifier.lugar(q, KX, KY, KW, KH).semantics { contentDescription = rotuloTecla; role = Role.Button }
+                Modifier.lugar(q, LUZ_X0 - 40f, LUZ_Y - 1f + q.sobe, LUZ_X1 - LUZ_X0 + 80f, 56f).pointerInput(n, q.s) {
+                    // Along the light: the whole library in one pass of the finger, from the game it is at.
+                    var s0 = 0; var dx = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { s0 = alvo; dx = 0f; procura = true }, onDragCancel = { procura = false }, onDragEnd = { procura = false },
+                    ) { ch, d ->
+                        ch.consume(); dx += d
+                        val volta = if (ciclo) Math.floorDiv(s0, n) * n else 0
+                        vai(volta + (s0 - volta + dx / q.s / passoDaLuz(n)).roundToInt().coerceIn(0, n - 1))
+                    }
+                },
+            )
+            Box(
+                Modifier.lugar(q, q.painelX(KX), q.painelY(KY - 4f), KW * q.pk, (KH + 8f) * q.pk).semantics { contentDescription = rotuloTecla; role = Role.Button }
                     .pointerInput(jogo?.uri, atual) {
                         detectTapGestures(onPress = {
                             press = true; com.armsx2.NexusSons.botaoDown()
@@ -295,13 +328,24 @@ internal fun SwapDiscShelf(list: List<GameInfo>?, current: GameInfo?, onClose: (
                         })
                     },
             )
-            if (irmao) Pilula(q, if (q.emPe) PX + PW - 78f else PX + PW + 20f, q.procuraY(), 78f, str("nexus.discs.boot"), "discs.boot") { quandoParar(reinicia = true) }
+            if (irmao) Pilula(q, q.procuraX() + (if (q.emPe) PROCURA_W - 78f else -90f), q.procuraY() + (if (q.emPe) 48f else 0f), 78f, str("nexus.discs.boot"), "discs.boot") { quandoParar(reinicia = true) }
         }
-        val procura = { onClose(); MainActivityRuntime.promptSwapDisc() }
-        Pilula(q, q.procuraX(), q.procuraY(), PROCURA_W, procurar, "discs.browse", procura)
+        Pilula(q, q.procuraX(), q.procuraY(), PROCURA_W, procurar, "discs.browse") { onClose(); MainActivityRuntime.promptSwapDisc() }
         Toque(q, q.fim - 21f, 15f, 42f, 42f, "discs.close", 21.dp, rotulo = str("action.close")) { onClose() }
     }
 }
+
+/** The row under the finger: it holds near each disc and passes quicker between two. */
+internal fun prende(v: Float): Float { val f = kotlin.math.floor(v); val t = v - f; return f + 0.35f * t + 0.65f * t * t * (3f - 2f * t) }
+
+/** Where the row stops, let go [andou] places from [s0] at [vel] places a second: a short swipe is one place, never more. */
+internal fun soltaEm(s0: Float, andou: Float, vel: Float): Int {
+    val c = s0.roundToInt(); val n = (s0 + andou).roundToInt()
+    return if (n != c || abs(andou) <= 0.16f && abs(vel) <= 1.2f) n else c + (if ((if (abs(vel) > 1.2f) vel else andou) > 0f) 1 else -1)
+}
+
+/** How far a finger goes along the light for one game more: the whole library fits in one pass, few games stay apart. */
+internal fun passoDaLuz(n: Int) = (420f / maxOf(1, n - 1)).coerceIn(1.5f, 84f)
 
 /** A place of the drawing, in its own units. */
 private fun Modifier.lugar(q: Quadro, x: Float, y: Float, w: Float, h: Float): Modifier = this
