@@ -286,6 +286,7 @@ fun AjRow(
     chevron: Boolean = false,
     minHeight: Dp = 64.dp,
     onClick: (() -> Unit)? = null,
+    descriptionLines: Int = 2,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     val inCard = LocalAjInCard.current
@@ -308,7 +309,7 @@ fun AjRow(
             if (description != null) {
                 Text(
                     description, Modifier.padding(top = 2.dp), fontFamily = Aj.Font, fontSize = 13.sp, lineHeight = 18.sp, color = Aj.Muted,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    maxLines = descriptionLines, overflow = TextOverflow.Ellipsis,
                 )
             }
         }

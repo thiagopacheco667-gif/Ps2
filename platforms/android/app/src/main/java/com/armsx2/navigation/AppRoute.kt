@@ -39,6 +39,8 @@ sealed interface AppRoute {
     data object TextureManager : AppRoute
     data object Arcade : AppRoute
     data object Achievements : AppRoute
+    /** Nexus2 (owner, 23/12): the RetroAchievements account and its options, from Ajustes and from Conquistas. */
+    data object AchievementsOptions : AppRoute
     data object Language : AppRoute
     data object News : AppRoute
     data object Friends : AppRoute
@@ -93,6 +95,9 @@ object UiNavigator {
     val route = mutableStateOf<AppRoute>(AppRoute.Home)
     val drawerOpen = mutableStateOf(false)
 
+    /** Nexus2: a level inside the current screen (one game's achievements); it takes the first Back and returns true. */
+    @Volatile var innerBack: (() -> Boolean)? = null
+
     // Nexus2: where sub-screens' back buttons return to, innermost last. Filled only by [openFrom]
     // (Tools hub, game page, Home); every other way in (drawer, game menu) clears it, which means
     // Home, as before.
@@ -144,6 +149,7 @@ object UiNavigator {
             drawerOpen.value = false
             return true
         }
+        if (innerBack?.invoke() == true) return true
         when (val current = route.value) {
             AppRoute.Language -> {
                 route.value = popParent() ?: AppRoute.Settings(SettingsCategory.General)

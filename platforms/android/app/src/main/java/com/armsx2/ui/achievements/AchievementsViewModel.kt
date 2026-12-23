@@ -219,6 +219,7 @@ class AchievementsViewModel(application: Application) : AndroidViewModel(applica
     fun logout() {
         NativeApp.logoutAchievements()
         com.armsx2.RaSession.clear()
+        com.armsx2.RaSets.clear()
         state.value = AchievementsUiState()
     }
 

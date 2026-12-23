@@ -65,6 +65,7 @@ object AchievementsProgress {
             }
             val total = items.length()
             if (total == 0) { PlayTime.recordUnsupported(s); return }
+            RaSets.save(s, items)
             var softcore = 0
             var hardcore = 0
             for (i in 0 until total) {

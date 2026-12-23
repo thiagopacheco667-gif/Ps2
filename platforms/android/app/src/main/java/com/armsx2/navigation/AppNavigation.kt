@@ -40,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import android.content.res.Configuration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
-import com.armsx2.ui.achievements.AchievementsScreen
 import com.armsx2.ui.arcade.ArcadeScreen
 import com.armsx2.ui.bios.BiosManagerScreen
 import com.armsx2.ui.controls.ControllerManagerScreen
@@ -190,7 +189,8 @@ fun AppNavigation() {
                 AppRoute.PatchManager -> PatchManagerScreen(onBack = UiNavigator::up)
                 AppRoute.TextureManager -> TextureManagerScreen(onBack = UiNavigator::up)
                 AppRoute.Arcade -> ArcadeScreen(onBack = UiNavigator::up)
-                AppRoute.Achievements -> AchievementsScreen(onBack = UiNavigator::up)
+                AppRoute.Achievements -> com.armsx2.ui.achievements.ConquistasScreen()
+                AppRoute.AchievementsOptions -> com.armsx2.ui.achievements.AchievementsOptionsScreen(onBack = UiNavigator::up)
                 AppRoute.Language -> LanguageScreen(
                     onBack = { UiNavigator.navigate(AppRoute.Settings(SettingsCategory.General)) },
                 )

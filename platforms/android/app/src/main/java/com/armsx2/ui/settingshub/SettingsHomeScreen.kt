@@ -105,6 +105,8 @@ internal fun SettingsHomeContent(profile: String, firstFocus: Modifier = Modifie
                     chevron = true, onClick = { openGroup(SettingsGroup.System) })
                 AjRow(str("nexus.settings.group.performance"), description = str("nexus.settings.performance.desc"), icon = R.drawable.ic_aj_perf,
                     chevron = true, onClick = { openGroup(SettingsGroup.Diagnostics) })
+                AjRow(str("nexus.ach.options.title"), description = str("nexus.ach.options.row"), icon = R.drawable.ic_aj_trophy,
+                    chevron = true, onClick = { UiNavigator.openFrom(AppRoute.AchievementsOptions) })
                 AjRow(str("nexus.about.title"), description = str("nexus.about.row.desc"), icon = R.drawable.ic_aj_about,
                     chevron = true, onClick = { UiNavigator.openFrom(AppRoute.About) })
             }
