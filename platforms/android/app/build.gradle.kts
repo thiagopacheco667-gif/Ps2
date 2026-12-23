@@ -153,6 +153,8 @@ android {
         // updater instead of inferring it from versionCode magnitude.
         buildConfigField("String", "CHANNEL", "\"${armsx2Channel.get()}\"")
         buildConfigField("String", "GIT_COMMIT", "\"${armsx2GitCommit.get()}\"")
+        // Nexus2: whether the Discord SDK was there at build time; without it the app shows no Friends entry.
+        buildConfigField("boolean", "DISCORD_SDK", "${armsx2DiscordSdkDir != null}")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {

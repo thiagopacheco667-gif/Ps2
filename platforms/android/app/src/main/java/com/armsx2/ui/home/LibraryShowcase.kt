@@ -806,7 +806,7 @@ private fun Modifier.onGloballyPositionedCompat(onCentre: (Float) -> Unit): Modi
 
 /** The cover art the library shows: the flat front scan (custom cover first), cropped to fill. */
 @Composable
-private fun LibraryCover(g: GameInfo, modifier: Modifier) {
+internal fun LibraryCover(g: GameInfo, modifier: Modifier) {
     val context = LocalContext.current
     val flat = remember(g.uri, com.armsx2.CustomCovers.version.value) {
         runCatching { com.armsx2.CustomCovers.fileFor(context, g) }.getOrNull() ?: g.flatCoverUrl

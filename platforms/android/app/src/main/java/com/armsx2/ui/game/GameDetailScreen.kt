@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -78,7 +79,11 @@ import java.io.File
  * three per-game tools, then one block of information. Sub-screens come back here.
  */
 @Composable
-fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewModel = viewModel()) {
+fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewModel = viewModel()) =
+    com.armsx2.ui.theme.OnDarkScreen { GamePage(game, onBack, viewModel) }
+
+@Composable
+private fun GamePage(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewModel) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val forceEn = EnglishTitles.enabled.value
@@ -334,7 +339,8 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                     }
                 }
                 Row(
-                    Modifier.fillMaxWidth().height(84.dp),
+                    // At least 84 dp: with a large system font the day letters need more, and a fixed height cut them.
+                    Modifier.fillMaxWidth().heightIn(min = 84.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
@@ -356,7 +362,7 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                                 )
                             }
                             Spacer(Modifier.height(6.dp))
-                            Text(dayNames[i], fontSize = 10.sp, color = if (i == 6) colors.onSurface else colors.onSurfaceVariant)
+                            Text(dayNames[i], fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, color = if (i == 6) colors.onSurface else colors.onSurfaceVariant)
                         }
                     }
                 }
@@ -390,7 +396,8 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                         str("nexus.game.achievements.value").replace("{n}", ach.softcore.toString()).replace("{total}", ach.total.toString()),
                         fontSize = 14.sp, color = colors.onSurface,
                     )
-                    else -> Text(str("nexus.game.noAchShort"), fontSize = 13.sp, color = colors.onSurfaceVariant)
+                    // Nothing recorded yet is not "no achievements": the game may simply not have been opened with the account.
+                    else -> Text(str("nexus.game.noAch"), fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)
                 }
 
                 // Technical facts as quiet tags.

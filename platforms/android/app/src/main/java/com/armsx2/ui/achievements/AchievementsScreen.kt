@@ -66,6 +66,9 @@ import com.armsx2.ui.common.SectionTitle
 import com.armsx2.ui.common.SettingSwitchRow
 import com.armsx2.ui.common.StatusChip
 import com.armsx2.ui.settings.controllerFocusable
+import com.armsx2.ui.nexus.ajBackground
+import com.armsx2.ui.nexus.ajNight
+import com.armsx2.ui.nexus.ajType
 import com.armsx2.ui.theme.Danger
 import androidx.compose.ui.graphics.Color
 import com.armsx2.ui.theme.Success
@@ -131,6 +134,11 @@ fun AchievementsScreen(onBack: () -> Unit, viewModel: AchievementsViewModel = vi
         }
     }
 
+    AchievementDialogs(state, viewModel)
+}
+
+@Composable
+private fun AchievementDialogs(state: AchievementsUiState, viewModel: AchievementsViewModel) {
     state.error?.let { error ->
         com.armsx2.ui.common.NotifyOverlay(
             title = "RetroAchievements",
@@ -156,6 +164,40 @@ fun AchievementsScreen(onBack: () -> Unit, viewModel: AchievementsViewModel = vi
     }
 }
 
+/**
+ * Nexus2 (owner, 23/12): the account and its options as a page of Ajustes, now that the Conquistas tab shows the
+ * achievements themselves. The same settings and calls as the in-game screen above, in the Ajustes' card and rows.
+ */
+@Composable
+fun AchievementsOptionsScreen(onBack: () -> Unit, viewModel: AchievementsViewModel = viewModel()) {
+    val state = viewModel.state.value
+    LaunchedEffect(Unit) { while (true) { viewModel.refresh(); delay(3000) } }
+    MaterialTheme(colorScheme = MaterialTheme.colorScheme.ajNight(), typography = MaterialTheme.typography.ajType()) {
+        ArmsBackdrop(backgroundLayer = { Box(Modifier.fillMaxSize().ajBackground()) }) {
+            com.armsx2.ui.nexus.AjText {
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        com.armsx2.ui.nexus.AjIconButton(com.armsx2.R.drawable.ic_aj_back, str("action.back"),
+                            Modifier.controllerFocusable("ra.options.back", RoundedCornerShape(24.dp), onConfirm = onBack), onBack)
+                        Spacer(Modifier.width(14.dp))
+                        Text(str("nexus.ach.options.title"), fontSize = 22.sp, fontWeight = FontWeight.Medium, color = com.armsx2.ui.nexus.Aj.Text)
+                    }
+                    // The Material buttons choose their own text colour here (dark on the light blue).
+                    val plain = androidx.compose.material3.LocalTextStyle.current.copy(color = Color.Unspecified)
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides plain) {
+                    if (!state.loggedIn) LoginPanel(state.loading, viewModel::login, Modifier.fillMaxWidth())
+                    else Column(Modifier.widthIn(max = 840.dp)) {
+                        RaAccountCard(state, viewModel)
+                        com.armsx2.ui.nexus.AjCard(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) { AccountOptions(state, viewModel) }
+                    }
+                    }
+                }
+            }
+        }
+        AchievementDialogs(state, viewModel)
+    }
+}
+
 @Composable
 private fun AchievementAccount(
     state: AchievementsUiState,
@@ -163,249 +205,285 @@ private fun AchievementAccount(
     modifier: Modifier,
     compact: Boolean,
 ) {
-    val soundPicker = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri -> if (uri != null) viewModel.setUnlockSound(uri) }
     GlassPanel(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SectionTitle(state.userName.ifBlank { str("ra.account.signedIn") }, str("ra.options.header"), Modifier.weight(1f))
                 StatusChip("${state.items.count { it.unlocked }} / ${state.items.size}")
             }
-            LibraryProgressSection()
-            // Everything below is a standard setting: in-game it is this game's own, which
-            // outranks the global value; from the library it is the global value every game
-            // without its own follows. Say which, since the screen looks the same either way.
-            Text(
-                if (state.perGame) str("ra.scope.game").format(state.scopeTitle.ifBlank { str("ra.scope.thisGame") })
-                else str("ra.scope.global"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            // A quiet link under the scope line rather than a full-width button: in the in-game
-            // tab's narrow column the old outlined button wrapped its label into a two-line pill
-            // that dwarfed the setting rows around it. Only there when this game has its own.
-            if (state.perGame && state.hasGameOverrides) {
-                val useGlobal = { viewModel.useGlobalSettings() }
+            AccountOptions(state, viewModel)
+        }
+    }
+}
+
+/** A switch of this screen: the Ajustes' row inside an [com.armsx2.ui.nexus.AjCard], the glass one in the in-game screen. */
+@Composable
+private fun RaSwitch(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier) {
+    if (!com.armsx2.ui.nexus.LocalAjInCard.current) { SettingSwitchRow(title, description, checked, onCheckedChange, modifier); return }
+    val flip = {
+        com.armsx2.MenuSfx.play(if (!checked) com.armsx2.MenuSfx.Event.TOGGLE_ON else com.armsx2.MenuSfx.Event.TOGGLE_OFF)
+        onCheckedChange(!checked)
+    }
+    com.armsx2.ui.nexus.AjRow(title, modifier, description = description, onClick = flip, descriptionLines = 5) {
+        Spacer(Modifier.width(14.dp))
+        com.armsx2.ui.nexus.AjSwitch(checked)
+    }
+}
+
+/** Every option of the account, in a column of the caller's. */
+@Composable
+private fun AccountOptions(state: AchievementsUiState, viewModel: AchievementsViewModel) {
+    val inCard = com.armsx2.ui.nexus.LocalAjInCard.current
+    // Rows of the Ajustes reach the card's edges; the plain texts and pickers keep its margin.
+    val edge = if (inCard) Modifier.padding(horizontal = 16.dp, vertical = 8.dp) else Modifier
+    val soundPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) viewModel.setUnlockSound(uri) }
+    // On the Ajustes page the key that few people need comes after the options.
+    if (!inCard) LibraryProgressSection()
+    // Everything below is a standard setting: in-game it is this game's own, which
+    // outranks the global value; from the library it is the global value every game
+    // without its own follows. Say which, since the screen looks the same either way.
+    Text(
+        if (state.perGame) str("ra.scope.game").format(state.scopeTitle.ifBlank { str("ra.scope.thisGame") })
+        else str("ra.scope.global"),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = edge,
+    )
+    // A quiet link under the scope line rather than a full-width button: in the in-game
+    // tab's narrow column the old outlined button wrapped its label into a two-line pill
+    // that dwarfed the setting rows around it. Only there when this game has its own.
+    if (state.perGame && state.hasGameOverrides) {
+        val useGlobal = { viewModel.useGlobalSettings() }
+        TextButton(
+            onClick = useGlobal,
+            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+            modifier = Modifier.controllerFocusable("ra.useGlobal", onConfirm = useGlobal),
+        ) {
+            Text("\u21BA  " + str("ra.scope.useGlobal"), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+    RaSwitch(
+        title = str(if (state.perGame) "ra.enable.thisGame" else "ra.enable.label"),
+        description = str("ra.enable.description"),
+        checked = state.enabled,
+        onCheckedChange = { viewModel.setEnabled(it) },
+        modifier = Modifier.controllerFocusable(
+            "ra.enabled",
+            onConfirm = { viewModel.setEnabled(!state.enabled) },
+        ),
+    )
+    RaSwitch(
+        title = str("ra.mode.hardcore"),
+        description = str("patches.hardcoreNoticeCheatsDisabled"),
+        checked = state.hardcore,
+        onCheckedChange = { viewModel.requestToggleHardcore() },
+        modifier = Modifier.controllerFocusable(
+            "ra.hardcore",
+            onConfirm = { viewModel.requestToggleHardcore() },
+        ),
+    )
+    RaSwitch(
+        title = str("ra.options.unlockNotifications"),
+        description = str("ra.options.unlockNotifications.desc"),
+        checked = state.notifications,
+        onCheckedChange = { viewModel.setOption("notifications", it) },
+        modifier = Modifier.controllerFocusable(
+            "ra.notifications",
+            onConfirm = { viewModel.setOption("notifications", !state.notifications) },
+        ),
+    )
+    // How long an unlock toast lingers (seconds). Only meaningful while unlock toasts are on,
+    // so it slides in under the toggle like the sound-volume row does.
+    if (state.notifications) {
+        com.armsx2.ui.settings.IntSliderRow(
+            label = str("ra.options.notifDuration"),
+            value = state.notificationsDuration,
+            min = 3,
+            max = 30,
+            description = str("ra.options.notifDuration.desc"),
+            valueFormatter = { "${it}s" },
+            onChange = { viewModel.setOptionInt("notificationsDuration", it) },
+        )
+    }
+    RaSwitch(
+        title = str("ra.options.leaderboardNotifications"),
+        description = str("ra.options.leaderboardNotifications.desc"),
+        checked = state.leaderboardNotifications,
+        onCheckedChange = { viewModel.setOption("leaderboardNotifications", it) },
+        modifier = Modifier.controllerFocusable(
+            "ra.leaderboardNotifications",
+            onConfirm = { viewModel.setOption("leaderboardNotifications", !state.leaderboardNotifications) },
+        ),
+    )
+    if (state.leaderboardNotifications) {
+        com.armsx2.ui.settings.IntSliderRow(
+            label = str("ra.options.lbDuration"),
+            value = state.leaderboardsDuration,
+            min = 3,
+            max = 30,
+            description = str("ra.options.lbDuration.desc"),
+            valueFormatter = { "${it}s" },
+            onChange = { viewModel.setOptionInt("leaderboardsDuration", it) },
+        )
+    }
+    // Where unlock/leaderboard toasts appear on screen (native OsdOverlayPos). Shown whenever
+    // either notification type is on.
+    if (state.notifications || state.leaderboardNotifications) {
+        Box(edge) { PositionGridPicker(
+            label = str("ra.options.notifLocation"),
+            idPrefix = "ra.notifPos",
+            current = state.notificationPosition,
+            values = OSD_OVERLAY_POS_VALUES,
+            onSelect = { viewModel.setOptionInt("notificationPosition", it) },
+        ) }
+    }
+    // Size of the popups and of the in-game indicators, text and icons alike. Asked for
+    // because the stock size is hard to read on a handheld.
+    com.armsx2.ui.settings.IntSliderRow(
+        label = str("ra.options.notifSize"),
+        value = state.notificationScale,
+        min = 50,
+        max = 250,
+        description = str("ra.options.notifSize.desc"),
+        valueFormatter = { "$it%" },
+        onReset = { viewModel.setOptionInt("notificationScale", 100) },
+        onChange = { viewModel.setOptionInt("notificationScale", it) },
+    )
+    RaSwitch(
+        title = str("ra.options.inGameIndicators"),
+        description = str("ra.options.inGameIndicators.desc"),
+        checked = state.overlays,
+        onCheckedChange = { viewModel.setOption("overlays", it) },
+        modifier = Modifier.controllerFocusable(
+            "ra.overlays",
+            onConfirm = { viewModel.setOption("overlays", !state.overlays) },
+        ),
+    )
+    RaSwitch(
+        title = str("ra.options.leaderboardTrackers"),
+        description = str("ra.options.leaderboardTrackers.desc"),
+        checked = state.lbOverlays,
+        onCheckedChange = { viewModel.setOption("lbOverlays", it) },
+        modifier = Modifier.controllerFocusable(
+            "ra.lbOverlays",
+            onConfirm = { viewModel.setOption("lbOverlays", !state.lbOverlays) },
+        ),
+    )
+    // Where challenge indicators / leaderboard trackers sit (native AchievementOverlayPosition).
+    // Shown whenever either indicator type is on.
+    if (state.overlays || state.lbOverlays) {
+        Box(edge) { PositionGridPicker(
+            label = str("ra.options.indicatorLocation"),
+            idPrefix = "ra.indicatorPos",
+            current = state.overlayPosition,
+            values = ACH_OVERLAY_POS_VALUES,
+            onSelect = { viewModel.setOptionInt("overlayPosition", it) },
+        ) }
+    }
+    RaSwitch(
+        title = str("ra.options.soundEffects"),
+        description = str("ra.options.soundEffects.desc"),
+        checked = state.soundEffects,
+        onCheckedChange = { viewModel.setOption("soundEffects", it) },
+        modifier = Modifier.controllerFocusable(
+            "ra.soundEffects",
+            onConfirm = { viewModel.setOption("soundEffects", !state.soundEffects) },
+        ),
+    )
+    // Volume of that unlock sound — only meaningful while the effect is on, so it slides
+    // in right under the toggle. App-side (MediaPlayer), no .wav editing needed.
+    if (state.soundEffects) {
+        com.armsx2.ui.settings.IntSliderRow(
+            label = str("ra.options.soundVolume"),
+            value = state.soundVolume,
+            min = 0,
+            max = 100,
+            description = str("ra.options.soundVolume.desc"),
+            valueFormatter = { if (it == 0) "Muted" else "${it}%" },
+            onChange = { viewModel.setSoundVolume(it) },
+        )
+    }
+    // Achievement modes. Toggling reloads the RA session (no VM reset); the native
+    // rc_client setters already exist, so these are plain option toggles.
+    RaSwitch(
+        title = str("ra.options.encoreMode"),
+        description = str("ra.options.encoreMode.desc"),
+        checked = state.encoreMode,
+        onCheckedChange = { viewModel.setOption("encoreMode", it) },
+        modifier = Modifier.controllerFocusable(
+            "ra.encoreMode",
+            onConfirm = { viewModel.setOption("encoreMode", !state.encoreMode) },
+        ),
+    )
+    RaSwitch(
+        title = str("ra.options.spectatorMode"),
+        description = str("ra.options.spectatorMode.desc"),
+        checked = state.spectatorMode,
+        onCheckedChange = { viewModel.setOption("spectatorMode", it) },
+        modifier = Modifier.controllerFocusable(
+            "ra.spectatorMode",
+            onConfirm = { viewModel.setOption("spectatorMode", !state.spectatorMode) },
+        ),
+    )
+    RaSwitch(
+        title = str("ra.options.unofficialTestMode"),
+        description = str("ra.options.unofficialTestMode.desc"),
+        checked = state.unofficialTestMode,
+        onCheckedChange = { viewModel.setOption("unofficialTestMode", it) },
+        modifier = Modifier.controllerFocusable(
+            "ra.unofficialTestMode",
+            onConfirm = { viewModel.setOption("unofficialTestMode", !state.unofficialTestMode) },
+        ),
+    )
+    if (inCard) com.armsx2.ui.nexus.AjRow(
+        str("ra.options.unlockSound"),
+        Modifier.controllerFocusable("ra.unlockSound", onConfirm = { soundPicker.launch(arrayOf("audio/*")) }),
+        description = state.unlockSoundName ?: str("ra.options.unlockSound.default"),
+        chevron = state.unlockSoundName == null, onClick = { soundPicker.launch(arrayOf("audio/*")) },
+    ) {
+        if (state.unlockSoundName != null) TextButton(
+            onClick = { viewModel.clearUnlockSound() },
+            modifier = Modifier.controllerFocusable("ra.unlockSound.reset", onConfirm = { viewModel.clearUnlockSound() }),
+        ) { Text(str("action.reset")) }
+    } else Surface(
+        onClick = { soundPicker.launch(arrayOf("audio/*")) },
+        modifier = Modifier.fillMaxWidth().controllerFocusable(
+            "ra.unlockSound",
+            onConfirm = { soundPicker.launch(arrayOf("audio/*")) },
+        ),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
+    ) {
+        Row(
+            Modifier.defaultMinSize(minHeight = 78.dp).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(str("ra.options.unlockSound"), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    state.unlockSoundName ?: str("ra.options.unlockSound.default"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            if (state.unlockSoundName != null) {
                 TextButton(
-                    onClick = useGlobal,
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                    modifier = Modifier.controllerFocusable("ra.useGlobal", onConfirm = useGlobal),
-                ) {
-                    Text("\u21BA  " + str("ra.scope.useGlobal"), style = MaterialTheme.typography.labelLarge)
-                }
-            }
-            SettingSwitchRow(
-                title = str(if (state.perGame) "ra.enable.thisGame" else "ra.enable.label"),
-                description = str("ra.enable.description"),
-                checked = state.enabled,
-                onCheckedChange = { viewModel.setEnabled(it) },
-                modifier = Modifier.controllerFocusable(
-                    "ra.enabled",
-                    onConfirm = { viewModel.setEnabled(!state.enabled) },
-                ),
-            )
-            SettingSwitchRow(
-                title = str("ra.mode.hardcore"),
-                description = str("patches.hardcoreNoticeCheatsDisabled"),
-                checked = state.hardcore,
-                onCheckedChange = { viewModel.requestToggleHardcore() },
-                modifier = Modifier.controllerFocusable(
-                    "ra.hardcore",
-                    onConfirm = { viewModel.requestToggleHardcore() },
-                ),
-            )
-            SettingSwitchRow(
-                title = str("ra.options.unlockNotifications"),
-                description = str("ra.options.unlockNotifications.desc"),
-                checked = state.notifications,
-                onCheckedChange = { viewModel.setOption("notifications", it) },
-                modifier = Modifier.controllerFocusable(
-                    "ra.notifications",
-                    onConfirm = { viewModel.setOption("notifications", !state.notifications) },
-                ),
-            )
-            // How long an unlock toast lingers (seconds). Only meaningful while unlock toasts are on,
-            // so it slides in under the toggle like the sound-volume row does.
-            if (state.notifications) {
-                com.armsx2.ui.settings.IntSliderRow(
-                    label = str("ra.options.notifDuration"),
-                    value = state.notificationsDuration,
-                    min = 3,
-                    max = 30,
-                    description = str("ra.options.notifDuration.desc"),
-                    valueFormatter = { "${it}s" },
-                    onChange = { viewModel.setOptionInt("notificationsDuration", it) },
-                )
-            }
-            SettingSwitchRow(
-                title = str("ra.options.leaderboardNotifications"),
-                description = str("ra.options.leaderboardNotifications.desc"),
-                checked = state.leaderboardNotifications,
-                onCheckedChange = { viewModel.setOption("leaderboardNotifications", it) },
-                modifier = Modifier.controllerFocusable(
-                    "ra.leaderboardNotifications",
-                    onConfirm = { viewModel.setOption("leaderboardNotifications", !state.leaderboardNotifications) },
-                ),
-            )
-            if (state.leaderboardNotifications) {
-                com.armsx2.ui.settings.IntSliderRow(
-                    label = str("ra.options.lbDuration"),
-                    value = state.leaderboardsDuration,
-                    min = 3,
-                    max = 30,
-                    description = str("ra.options.lbDuration.desc"),
-                    valueFormatter = { "${it}s" },
-                    onChange = { viewModel.setOptionInt("leaderboardsDuration", it) },
-                )
-            }
-            // Where unlock/leaderboard toasts appear on screen (native OsdOverlayPos). Shown whenever
-            // either notification type is on.
-            if (state.notifications || state.leaderboardNotifications) {
-                PositionGridPicker(
-                    label = str("ra.options.notifLocation"),
-                    idPrefix = "ra.notifPos",
-                    current = state.notificationPosition,
-                    values = OSD_OVERLAY_POS_VALUES,
-                    onSelect = { viewModel.setOptionInt("notificationPosition", it) },
-                )
-            }
-            // Size of the popups and of the in-game indicators, text and icons alike. Asked for
-            // because the stock size is hard to read on a handheld.
-            com.armsx2.ui.settings.IntSliderRow(
-                label = str("ra.options.notifSize"),
-                value = state.notificationScale,
-                min = 50,
-                max = 250,
-                description = str("ra.options.notifSize.desc"),
-                valueFormatter = { "$it%" },
-                onReset = { viewModel.setOptionInt("notificationScale", 100) },
-                onChange = { viewModel.setOptionInt("notificationScale", it) },
-            )
-            SettingSwitchRow(
-                title = str("ra.options.inGameIndicators"),
-                description = str("ra.options.inGameIndicators.desc"),
-                checked = state.overlays,
-                onCheckedChange = { viewModel.setOption("overlays", it) },
-                modifier = Modifier.controllerFocusable(
-                    "ra.overlays",
-                    onConfirm = { viewModel.setOption("overlays", !state.overlays) },
-                ),
-            )
-            SettingSwitchRow(
-                title = str("ra.options.leaderboardTrackers"),
-                description = str("ra.options.leaderboardTrackers.desc"),
-                checked = state.lbOverlays,
-                onCheckedChange = { viewModel.setOption("lbOverlays", it) },
-                modifier = Modifier.controllerFocusable(
-                    "ra.lbOverlays",
-                    onConfirm = { viewModel.setOption("lbOverlays", !state.lbOverlays) },
-                ),
-            )
-            // Where challenge indicators / leaderboard trackers sit (native AchievementOverlayPosition).
-            // Shown whenever either indicator type is on.
-            if (state.overlays || state.lbOverlays) {
-                PositionGridPicker(
-                    label = str("ra.options.indicatorLocation"),
-                    idPrefix = "ra.indicatorPos",
-                    current = state.overlayPosition,
-                    values = ACH_OVERLAY_POS_VALUES,
-                    onSelect = { viewModel.setOptionInt("overlayPosition", it) },
-                )
-            }
-            SettingSwitchRow(
-                title = str("ra.options.soundEffects"),
-                description = str("ra.options.soundEffects.desc"),
-                checked = state.soundEffects,
-                onCheckedChange = { viewModel.setOption("soundEffects", it) },
-                modifier = Modifier.controllerFocusable(
-                    "ra.soundEffects",
-                    onConfirm = { viewModel.setOption("soundEffects", !state.soundEffects) },
-                ),
-            )
-            // Volume of that unlock sound — only meaningful while the effect is on, so it slides
-            // in right under the toggle. App-side (MediaPlayer), no .wav editing needed.
-            if (state.soundEffects) {
-                com.armsx2.ui.settings.IntSliderRow(
-                    label = str("ra.options.soundVolume"),
-                    value = state.soundVolume,
-                    min = 0,
-                    max = 100,
-                    description = str("ra.options.soundVolume.desc"),
-                    valueFormatter = { if (it == 0) "Muted" else "${it}%" },
-                    onChange = { viewModel.setSoundVolume(it) },
-                )
-            }
-            // Achievement modes. Toggling reloads the RA session (no VM reset); the native
-            // rc_client setters already exist, so these are plain option toggles.
-            SettingSwitchRow(
-                title = str("ra.options.encoreMode"),
-                description = str("ra.options.encoreMode.desc"),
-                checked = state.encoreMode,
-                onCheckedChange = { viewModel.setOption("encoreMode", it) },
-                modifier = Modifier.controllerFocusable(
-                    "ra.encoreMode",
-                    onConfirm = { viewModel.setOption("encoreMode", !state.encoreMode) },
-                ),
-            )
-            SettingSwitchRow(
-                title = str("ra.options.spectatorMode"),
-                description = str("ra.options.spectatorMode.desc"),
-                checked = state.spectatorMode,
-                onCheckedChange = { viewModel.setOption("spectatorMode", it) },
-                modifier = Modifier.controllerFocusable(
-                    "ra.spectatorMode",
-                    onConfirm = { viewModel.setOption("spectatorMode", !state.spectatorMode) },
-                ),
-            )
-            SettingSwitchRow(
-                title = str("ra.options.unofficialTestMode"),
-                description = str("ra.options.unofficialTestMode.desc"),
-                checked = state.unofficialTestMode,
-                onCheckedChange = { viewModel.setOption("unofficialTestMode", it) },
-                modifier = Modifier.controllerFocusable(
-                    "ra.unofficialTestMode",
-                    onConfirm = { viewModel.setOption("unofficialTestMode", !state.unofficialTestMode) },
-                ),
-            )
-            Surface(
-                onClick = { soundPicker.launch(arrayOf("audio/*")) },
-                modifier = Modifier.fillMaxWidth().controllerFocusable(
-                    "ra.unlockSound",
-                    onConfirm = { soundPicker.launch(arrayOf("audio/*")) },
-                ),
-                shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
-            ) {
-                Row(
-                    Modifier.defaultMinSize(minHeight = 78.dp).padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(str("ra.options.unlockSound"), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            state.unlockSoundName ?: str("ra.options.unlockSound.default"),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    if (state.unlockSoundName != null) {
-                        TextButton(
-                            onClick = { viewModel.clearUnlockSound() },
-                            modifier = Modifier.controllerFocusable(
-                                "ra.unlockSound.reset",
-                                onConfirm = { viewModel.clearUnlockSound() },
-                            ),
-                        ) { Text(str("action.reset")) }
-                    } else {
-                        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                    }
-                }
+                    onClick = { viewModel.clearUnlockSound() },
+                    modifier = Modifier.controllerFocusable(
+                        "ra.unlockSound.reset",
+                        onConfirm = { viewModel.clearUnlockSound() },
+                    ),
+                ) { Text(str("action.reset")) }
+            } else {
+                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
     }
+    if (inCard) Box(edge) { LibraryProgressSection() }
 }
 
 @Composable

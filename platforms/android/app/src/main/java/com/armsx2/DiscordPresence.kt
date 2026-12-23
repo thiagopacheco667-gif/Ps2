@@ -341,7 +341,7 @@ object DiscordPresence {
      */
     private var helperAvailable = true
 
-    fun available(): Boolean = helperAvailable
+    fun available(): Boolean = BuildConfig.DISCORD_SDK && helperAvailable
 
     var enabled: Boolean
         get() = available() && runCatching {

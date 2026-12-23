@@ -402,11 +402,19 @@ internal fun OpticalSweep(progress: () -> Float, lineWidth: Dp, modifier: Modifi
         }
 }
 
+/** What another screen writes on the console (Conquistas, owner 23/12): its two lines, a row of lights for [progress]
+ *  (0..1, null = none) and the key. With [onKey] null the key plays the game, with the dive into the disc. */
+internal class SlabFace(
+    val label: String, val title: String, val progress: Float? = null,
+    val key: String? = null, val showPlay: Boolean = false, val onKey: (() -> Unit)? = null,
+)
+
 /** The console front: disc + memory card bay on the left; clock visor, the game, and the action on the right. */
 @Composable
 internal fun ConsoleSlab(
     game: GameInfo?, isLast: Boolean, forceEn: Boolean, k: Float, focus: Modifier,
     onPlay: (GameInfo) -> Unit, library: List<GameInfo> = emptyList(), modifier: Modifier = Modifier,
+    face: SlabFace? = null,
 ) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(20.dp * k)
@@ -464,7 +472,7 @@ internal fun ConsoleSlab(
         Row(Modifier.fillMaxWidth().height(208.dp * k)) {
             // Left: the disc in its tray, the two memory card slots under it; on "Ver todos" there is no disc.
             // "Ver todos" (owner's choice "Pilha de capas", editor v14): three library cases fanned out, slots below.
-            if (game == null) Box(Modifier.width(124.dp * k).fillMaxHeight()) {
+            if (game == null && face == null) Box(Modifier.width(124.dp * k).fillMaxHeight()) {
                 val pile = library.take(3)
                 val fan = listOf(Triple(1, -12f, -18f), Triple(2, 12f, 18f), Triple(0, 0f, 0f))
                 for ((idx, rot, dx) in fan) {
@@ -493,16 +501,16 @@ internal fun ConsoleSlab(
             } else
             Column(Modifier.width(124.dp * k).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = game != null,
+                    visible = game != null || face != null,
                     enter = androidx.compose.animation.fadeIn(tween(200)) + androidx.compose.animation.scaleIn(tween(250), initialScale = 0.85f),
                     exit = androidx.compose.animation.fadeOut(tween(150)) + androidx.compose.animation.scaleOut(tween(200), targetScale = 0.85f),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (game != null) DiscWithLid(game, 99.dp * k, lid, angulo, Modifier.onGloballyPositioned { lugar[0] = it })
+                        if (game != null || face != null) DiscWithLid(game, 99.dp * k, lid, angulo, Modifier.onGloballyPositioned { lugar[0] = it })
                         Spacer(Modifier.height(14.dp * k))
                     }
                 }
-                if (game != null) MemoryBay(k)
+                if (game != null || face != null) MemoryBay(k)
             }
             // A moulded parting line between the compartments: the shell reads as one piece.
             // A printed groove (owner, 17/12, ps5): 3 dp, dark in the middle, faintly lit on both sides.
@@ -516,30 +524,32 @@ internal fun ConsoleSlab(
               // The key is measured first and always whole; the screen takes what is left.
               // One screen for the clock and the game (owner, 21/12, "A, jogo em destaque").
               ConsoleScreen(
-                  label = when {
+                  label = face?.label ?: when {
                       game == null -> str("nexus.home.collectionBand")
                       isLast -> str("nexus.home.continue")
                       else -> str("nexus.home.onShelf")
                   },
-                  title = (game?.displayTitle(forceEn) ?: str("nexus.home.library.count").replace("{n}", library.size.toString())).uppercase(),
+                  title = face?.title ?: (game?.displayTitle(forceEn) ?: str("nexus.home.library.count").replace("{n}", library.size.toString())).uppercase(),
                   // "9 jogos" stays on "Ver todos"; a game has no play-time line (owner, 18/12, item 12).
-                  detail = if (game != null) null else str(if (library.size == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", library.size.toString()),
+                  detail = if (game != null || face != null) null else str(if (library.size == 1) "nexus.library.gameOne" else "nexus.library.gameMany").replace("{n}", library.size.toString()),
                   k = k,
+                  progress = face?.progress,
                   modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = 4.dp * k),
               )
                 Spacer(Modifier.height(6.dp * k))
                 // The graphite key, the Library's too (owner, 17/12, pj4/pk1/pk2): 52 dp, a 13 dp play icon; on the Home it darkens
                 // in place when pressed (item 7).
                 GraphiteKey(
-                    when {
+                    face?.key ?: when {
                         game == null -> str("nexus.home.openLibrary")
                         running -> str("nexus.home.backToGame")
                         isLast -> str("nexus.home.continueShort")
                         else -> str("nexus.home.playNow")
                     },
-                    showPlay = game != null,
+                    showPlay = if (face?.key != null) face.showPlay else game != null,
                     onClick = {
                         when {
+                            face?.onKey != null -> face.onKey.invoke()
                             game == null -> UiNavigator.selectTab(MainTab.Library)
                             running -> com.armsx2.ui.WindowImpl.showLibrary.value = false
                             // The game opens only once the lid has finished closing (owner, 18/12) and the screen has dived in.
@@ -561,7 +571,7 @@ internal fun ConsoleSlab(
 
 /** The inserted game's disc in its tray under the glass lid; turns slowly and brakes to a stop while a game runs. */
 @Composable
-private fun DiscWithLid(game: GameInfo, size: Dp, lid: CdLid, angle: androidx.compose.runtime.MutableFloatState, modifier: Modifier) {
+private fun DiscWithLid(game: GameInfo?, size: Dp, lid: CdLid, angle: androidx.compose.runtime.MutableFloatState, modifier: Modifier) {
     val spin = remember { FloatArray(2).also { it[1] = 40f } }
     LaunchedEffect(Unit) {
         var last = 0L
@@ -795,7 +805,7 @@ private val ScreenSoft = Color(0xFF7F93BC)
  *  rule, then the label and the game's name on up to two lines. All in Saira, the face printed on the console.
  *  No battery or temperature (owner, 19/12, item 5). */
 @Composable
-private fun ConsoleScreen(label: String, title: String, detail: String?, k: Float, modifier: Modifier = Modifier) {
+private fun ConsoleScreen(label: String, title: String, detail: String?, k: Float, modifier: Modifier = Modifier, progress: Float? = null) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -868,7 +878,29 @@ private fun ConsoleScreen(label: String, title: String, detail: String?, k: Floa
                     modifier = Modifier.fillMaxWidth().height((size * (if (size >= 24) 1.15f else 1.2f) * lines * k).dp).wrapContentHeight(unbounded = true))
                 if (detail != null) Text(detail, fontSize = (13 * k).sp, lineHeight = (16 * k).sp, color = ScreenSoft, maxLines = 1, fontFamily = face,
                     modifier = Modifier.height(16.dp * k).wrapContentHeight(unbounded = true))
+                if (progress != null) ProgressLights(progress, Modifier.padding(top = 9.dp * k).fillMaxWidth().height(5.dp * k))
             }
         }
+    }
+}
+
+/** How far a game is, as a row of small lights set in the panel (Conquistas, owner 23/12). All lit and white when it is
+ *  complete; at least one lit once it has begun, and never all of them before the end. */
+@Composable
+internal fun ProgressLights(progress: Float, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val d = 1.dp.toPx()
+        val n = maxOf(8, (size.width / (11f * d)).toInt())
+        val gap = 2f * d
+        val w = (size.width - gap * (n - 1)) / n
+        val lit = when { progress >= 1f -> n; progress <= 0f -> 0; else -> (progress * n).toInt().coerceIn(1, n - 1) }
+        drawRoundRect(Color(0xFF03070F), Offset(-2f * d, -2f * d), Size(size.width + 4f * d, size.height + 4f * d), CornerRadius(size.height / 2f + 1.6f * d))
+        drawRect(Color(0xFF8CC0FF).copy(alpha = 0.14f), Offset(2f * d, size.height + 2f * d), Size(size.width - 4f * d, 0.7f * d))
+        val on = if (progress >= 1f) Color(0xFFEAF2FF) else Color(0xFF8CC0FF)
+        for (i in 0 until n) drawRoundRect(if (i < lit) on else Color(0xFF1E2C50), Offset(i * (w + gap), 0f), Size(w, size.height), CornerRadius(1.2f * d))
+        if (lit > 0) drawRect(
+            Brush.verticalGradient(0f to Color.Transparent, 0.5f to Color(0xFF3C8CFF).copy(alpha = 0.36f), 1f to Color.Transparent, startY = -5f * d, endY = size.height + 5f * d),
+            Offset(0f, -5f * d), Size(lit * (w + gap) - gap, size.height + 10f * d), blendMode = androidx.compose.ui.graphics.BlendMode.Screen,
+        )
     }
 }

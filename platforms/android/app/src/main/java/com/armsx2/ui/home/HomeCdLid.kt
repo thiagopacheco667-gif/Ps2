@@ -158,7 +158,7 @@ internal fun CdLidMotion(lid: CdLid, reduced: Boolean) {
 
 /** The tray with the disc and the lid. [disc] is drawn between the cavity and the disc's edge. */
 @Composable
-internal fun LidTray(game: GameInfo, size: Dp, lid: CdLid, angle: () -> Float, modifier: Modifier = Modifier) {
+internal fun LidTray(game: GameInfo?, size: Dp, lid: CdLid, angle: () -> Float, modifier: Modifier = Modifier) {
     val res = LocalContext.current.resources
     val under = ImageBitmap.imageResource(R.drawable.home_cd_under)
     val over = ImageBitmap.imageResource(R.drawable.home_cd_over)
@@ -181,7 +181,7 @@ internal fun LidTray(game: GameInfo, size: Dp, lid: CdLid, angle: () -> Float, m
         contentAlignment = Alignment.Center,
     ) {
         Canvas(box.offset(dx, dy)) { drawLayer(under) }
-        com.armsx2.ui.nexus.NexusDisc(game, size - 6.dp, angle, trayStyle = true)
+        if (game != null) com.armsx2.ui.nexus.NexusDisc(game, size - 6.dp, angle, trayStyle = true)
         Canvas(
             box.offset(dx, dy).pointerInput(lid) {
                 // Only the drawn parts answer (owner, 18/12): the lid, the hinge and the disc.
@@ -195,7 +195,7 @@ internal fun LidTray(game: GameInfo, size: Dp, lid: CdLid, angle: () -> Float, m
                 }
             },
         ) {
-            drawLayer(over)
+            if (game != null) drawLayer(over)
             drawLayer(hinge)
             drawLayer(LidFrameCache.get(res, lid.frame))
         }
