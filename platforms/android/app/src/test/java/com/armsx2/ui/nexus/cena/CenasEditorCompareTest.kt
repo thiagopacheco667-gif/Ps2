@@ -77,11 +77,35 @@ class CenasEditorCompareTest {
 
     @Test fun troca() {
         prepara()
-        val pe = Pecas(app, 3.4f); val d1 = disco(1); val d2 = disco(2)
-        val falas = Falas("Trocando disco", "Saindo do leitor", "Entrando no leitor", "Lendo disco")
-        for (ms in listOf(400, 700, 1000, 1500, 1760, 2500)) foto("troca_%04d".format(ms), TW, TH_) { p ->
-            p.fundoTroca(Quadro(TW, TH_), TW, TH_); p.troca(pe, ms.toFloat(), d1, d2, "ROGUE GALAXY", "BULLY", falas)
+        val pe = Pecas(app, 3.75f); val d1 = disco(1); val d2 = disco(2)
+        val falas = Falas("Escolhido", "Trocando disco", "Entrando no leitor", "Lendo disco", "Colocar no leitor")
+        val ficha = Ficha("BULLY", "2006 · Ação", hex(0xFF4D5E), "EUA"); val p0 = Partida(5, 1, 12f, "No leitor", true) { if (it % 2 == 0) d1 else d2 }
+        for (ms in listOf(0, 300, 460, 780, 1100, 1420, 2400)) foto("troca_%04d".format(ms), TW, TH_) { p ->
+            p.fundoTroca(Quadro(TW, TH_), TW, TH_); p.troca(pe, ms.toFloat(), p0, d1, d2, ficha, falas)
         }
+    }
+
+    /** The Home's row of cases: at rest, between two, and its last one ("Ver todos"). */
+    @Test fun casos() {
+        val lombada = Bitmap.createBitmap(70, 900, Bitmap.Config.ARGB_8888).also { it.eraseColor(hex(0x2A4A9A)) }
+        val a = listOf("capa1", "capa2").map { ArteCaso(FrenteCaso.de(arte(it)), LombadaCaso.de(lombada)) }
+        for (pos in listOf(0f, 0.45f, 2f)) foto("casos_%03d".format((pos * 100).toInt()), 407f, 440f) { p ->
+            p.c.translate(203.5f, 316f); p.chaoCasos(407f)
+            for (i in listOf(-2, 3, -1, 2, 1, 0).sortedByDescending { kotlin.math.abs(it - pos) }) p.caso(a[Math.floorMod(i, 2)], i - pos, 0f, 900f, true)
+        }
+    }
+
+    /** The front case faces straight and is the biggest; those beside it stand back, higher and turned (owner's 39 dp and 37°). */
+    @Test fun aCapaDoMeioFicaDeFrente() {
+        assertEquals(0f, lugarCaso(0f, 0f, 1234f).gira, 1e-4f)
+        val l = lugarCaso(1f, 0f, 0f); assertEquals(37f, l.gira, 1e-3f); assertEquals(0.80f, l.esc, 1e-3f)
+        assertEquals(39f, l.x - CASO_W / 2f - CASO_W / 2f * l.esc * kotlin.math.cos(rad(37f)), 1f)
+    }
+
+    /** The chosen disc leaves from its own place at its own angle, and the lid is shut when the sound hits. */
+    @Test fun oDiscoSaiDeOndeEstava() {
+        assertEquals(200f, giroAte(200f, 40f, 0f, 1000f), 1e-3f); assertEquals(360f, giroAte(200f, 40f, 1f, 1000f), 1e-3f)
+        assertEquals(50f, tampaTroca(0f), 1e-3f); assertEquals(0f, tampaTroca(Troca.TRAVA), 0.5f)
     }
 
     @Test fun mergulho() {
@@ -99,7 +123,7 @@ class CenasEditorCompareTest {
     }
 
     @Test fun listaNaTela() = lista(1f, "lista")
-    /** The last case in the middle: none of those on the left may stand on the panel (owner's video, 22/12). */
+    /** The last case in the middle: nothing to its right. */
     @Test fun listaNoFim() = lista(4f, "lista_fim")
     @Test fun listaAndando() = lista(3.5f, "lista_meio")
 
@@ -130,7 +154,7 @@ class CenasEditorCompareTest {
         assertEquals(1f, Mergulho.escala(330f), 1e-4f); assertEquals(39f, Mergulho.escala(980f), 1e-3f)
         assertEquals(2000f, Mergulho.giro(0f, 700f).second, 0.01f)
         // The latch of the lid in the swap, and the sound that hits on it 430 ms after it starts.
-        assertEquals(listOf(180f, 470f, 1260f, 1690f), Troca.SONS.map { it.first })
+        assertEquals(listOf(70f, 290f, 1130f, 1560f), Troca.SONS.map { it.first })
         assertTrue(MolaTampa.angulo(Mergulho.IMP) < 0.8f)
     }
 

@@ -167,6 +167,13 @@ internal class Pena(val c: Canvas, val letras: Letras?) {
     /** The light that stays put while the disc turns: painted with the canvas's "screen". */
     fun tela(x: Float, y: Float, w: Float, h: Float, s: Shader) { c.drawRect(x, y, x + w, y + h, prep(s, false).also { it.xfermode = TELA }) }
 
+    /** A picture of light over what is there, with the canvas's "screen". */
+    fun brilho(b: Bitmap, x: Float, y: Float, rx: Float, ry: Float, a: Float) {
+        if (a <= 0f || b.isRecycled) return
+        rect.set(x - rx, y - ry, x + rx, y + ry)
+        c.drawBitmap(b, null, rect, reset().also { it.alpha = (cl(ga * a) * 255f + 0.5f).toInt(); it.xfermode = TELA })
+    }
+
     companion object {
         val SOMA = PorterDuffXfermode(PorterDuff.Mode.ADD)
         val TELA = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
@@ -337,7 +344,7 @@ internal fun Pena.disco(arte: DiscoArte, x: Float, y: Float, d: Float, ang: Floa
  *  in tray units, of the hole opening in the middle. */
 internal class Bandeja(val arte: DiscoArte?, val ang: Float = 0f, val w: Float = 0f, val lid: Float? = null, val z: Float = 0f, val rim: Float = 0f, val furo: Float = 0f)
 
-private fun Pena.camada(b: Bitmap?, u: Float) { if (b != null) img(b, (-4f - 49.5f) * u, (-10f - 49.5f) * u, 108f * u, 118f * u) }
+internal fun Pena.camada(b: Bitmap?, u: Float) { if (b != null) img(b, (-4f - 49.5f) * u, (-10f - 49.5f) * u, 108f * u, 118f * u) }
 
 internal fun Pena.tampa(pe: Pecas, u: Float, ang: Float) {
     if (ang <= 50f) { camada(pe.tampa(Math.round(cl(ang, 0f, 50f) / 2f)), u); return }
@@ -370,7 +377,7 @@ internal class Leitura(val label: String, val title: String, val foot: String? =
 /** The screen: from [a] to [b] as [m] goes 0..1; [lit] brightens it. */
 internal class Visor(val b: Leitura, val a: Leitura? = null, val m: Float = 1f, val lit: Float = 0f)
 
-private fun Pena.casca(x: Float, y: Float, w: Float, h: Float, r: Float) {
+internal fun Pena.casca(x: Float, y: Float, w: Float, h: Float, r: Float) {
     rr(x, y, w, h, r, hex(0x0A1430), Sombra(rgba(0, 0.6f), 18f, 9f))
     save {
         clipRr(x, y, w, h, r)

@@ -72,8 +72,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -110,6 +108,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.armsx2.ui.nexus.cena.CenaArte
+import com.armsx2.ui.nexus.cena.caso
+import com.armsx2.ui.nexus.cena.chaoCasos
 
 // "PS2 clássico" (approved preview): night blue, blue glass, white type, nearly square corners.
 private val Violet = Color(0xFFC8DCFF)
@@ -787,8 +792,6 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     // How far it may turn: right until "Ver todos" (index maxRight), left until it again (-maxLeft).
     val maxRight = order.indexOf(null)
     val maxLeft = if (count <= 1) 0 else count - maxRight
-    // A few more covers behind "Ver todos", blurred and dark so they read as "more games", not which.
-    val extras = remember(all) { all.drop(HOME_CAROUSEL_LIMIT).take(3) }
     val scope = rememberCoroutineScope()
     val pos = remember(games) { androidx.compose.animation.core.Animatable(startAt.toFloat()) }
     // A ring (owner's request, 11/12): the covers loop, so there are covers on the left from the
@@ -819,12 +822,28 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
         scope.launch { pos.animateTo(t.toFloat(), settle) }
     }
     val tracker = remember { androidx.compose.ui.input.pointer.util.VelocityTracker() }
-    // Owner's choice (editor 5ZhNKg97GGc8mYZED7pNsz, "Proposta 1ª rodada", perspectiva suave), drawn with the
-    // editor's own numbers, measured in the editor's units (its phone is 390 wide; e = width / 390):
-    // stage 250 tall with the covers 132 wide at 18 from its top; each side cover moved 0.33 W (then 0.1485 W
-    // more per step), lowered 14, pushed back 60 (perspective 900), scaled 1 − 0.3k (then −0.08 per step),
-    // turned 26°, darkened 0.42k; a reflection under each (46 % tall, 18 %, cut by the stage) and a soft
-    // contact shadow; a faint glow of floor. The name and "PlayStation 2 · year" under the row.
+    // The cases' pictures, the front one first: the official front, then the spine as it comes. A game with no cover yet
+    // shows a plain case with its name.
+    val ctx = LocalContext.current
+    val versao = com.armsx2.CustomCovers.version.value
+    val artes = remember(games, versao) {
+        androidx.compose.runtime.mutableStateMapOf<String, com.armsx2.ui.nexus.cena.ArteCaso>().also { m -> for (g in games) CenaArte.casoPronto(g)?.let { m[g.uri.toString()] = it } }
+    }
+    LaunchedEffect(games, versao) {
+        for (g in order.filterNotNull().sortedBy { kotlin.math.abs(ringOffset(order.indexOf(it), pos.value)) }) launch {
+            val id = g.uri.toString()
+            val espera = launch { kotlinx.coroutines.delay(500); if (artes[id] == null) artes[id] = CenaArte.casoVazio(ctx, g) }
+            val frente = CenaArte.frente(ctx, g); espera.cancel()
+            artes[id] = com.armsx2.ui.nexus.cena.ArteCaso(frente, artes[id]?.lombada)
+            artes[id] = com.armsx2.ui.nexus.cena.ArteCaso(frente, CenaArte.lombada(ctx, g))
+        }
+    }
+    val verTodos = str("nexus.home.seeAll"); val conta = str("nexus.home.library.count").replace("{n}", all.size.toString()).uppercase()
+    val todos by androidx.compose.runtime.produceState<com.armsx2.ui.nexus.cena.ArteCaso?>(null, all, versao, verTodos, conta) { value = CenaArte.casoTodos(ctx, all, verTodos, conta) }
+    // The clock of the floating and of the light over the front case; still with the phone's reduced animations.
+    val still = rememberReducedMotion()
+    val relogio = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(still) { if (!still) { var ini = -1L; while (true) androidx.compose.runtime.withFrameNanos { n -> if (ini < 0L) ini = n; relogio.floatValue = (n - ini) / 1e6f } } }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val u = LocalHomeU.current
         val titleH = if (!showTitle) 0.dp else if (titleLines > 1) 54.dp * u else 38.dp * u
@@ -848,20 +867,6 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
             Box(
                 // Not clipped: the reflection fades out on its own (a clip cut it in a hard line, owner 12/12).
                 Modifier.fillMaxWidth().height(stageH)
-                    // "Chão de vidro" (owner's choice): a soft blue glow on the floor from the covers' base.
-                    .drawBehind {
-                        val cy = topOffPx + coverHPx
-                        // Floor (owner, 16/12: no drawn ring): a soft glow under the front case…
-                        val rx = 150f / 192f * (coverHPx * 0.7f)
-                        withTransform({ scale(1f, 0.18f, pivot = Offset(size.width / 2f, cy)) }) {
-                            drawCircle(Brush.radialGradient(0f to Color(0xFF8CC0FF).copy(alpha = 0.10f), 0.5f to Color(0xFF8CC0FF).copy(alpha = 0.04f), 1f to Color.Transparent,
-                                center = Offset(size.width / 2f, cy), radius = rx), radius = rx, center = Offset(size.width / 2f, cy))
-                        }
-                        // …and a faint horizon band where the far cases stand.
-                        val hy = cy + ringProj(2f, coverHPx * 0.7f).y
-                        drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color(0xFF0A1430).copy(alpha = 0.55f), 1f to Color.Transparent,
-                            startY = hy - 30f * ePx, endY = hy + 10f * ePx), Offset(0f, hy - 30f * ePx), androidx.compose.ui.geometry.Size(size.width, 40f * ePx))
-                    }
                     .pointerInput(count) {
                         detectHorizontalDragGestures(
                             onDragStart = { tracker.resetTracking() },
@@ -878,94 +883,45 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
                         }
                     },
             ) {
-                val shape = RoundedCornerShape(e * 6f)
-                for (slot in 0 until count) {
-                    val i = slot
-                    val k = ringOffset(slot, pos.value)
-                    if (k < -3.2f || k > 3.2f) continue
-                    val isAll = order[i] == null
-                    val ak = kotlin.math.abs(k)
-                    val sgn = kotlin.math.sign(k)
-                    // Past "Ver todos" (owner's choice, editor AWCzifXR8owtcCJpJYUiwV): the covers beyond the stop
-                    // blur and darken with how far past it they sit — out of reach, not selectable.
-                    val at = pos.value + k
-                    val beyond = maxOf(at - maxRight, -maxLeft - at, 0f).coerceAtMost(1f)
-                    // Haze by distance (design review): darker as they go back, a night-blue veil past one place.
-                    val dim = ((1f - maxOf(0.4f, 1f - 0.34f * ak)) * 0.9f + 0.3f * maxOf(0f, ak - 1f) + 0.45f * beyond).coerceIn(0f, 0.85f)
-                    Box(
-                        Modifier.zIndex(100f - ak * 20f).align(Alignment.TopCenter).offset(y = topOff)
-                            .width(itemW).height(coverH + e * 4f + reflH)
-                            .graphicsLayer {
-                                // CSS: translate3d(tx, 14·min(k,1), −60k) rotateY(−26°·k) scale(s), seen through
-                                // perspective 900 from the stage's centre: z shrinks and pulls toward the centre.
-                                // A real carousel (owner's editor v98, after the design review): the cases stand on a ring
-                                // (R 340, 36° a case, camera 420, in the editor's 192-wide case units) seen from slightly
-                                // above; one projection for every case, all on the same floor, the far ones higher and
-                                // smaller; the side cases turn outward with the ring.
-                                val wPx = size.width
-                                val p = ringProj(k, wPx)
-                                translationX = p.x
-                                translationY = p.y
-                                val sc = p.p * (1f - 0.18f * minOf(ak, 2.2f))
-                                scaleX = sc; scaleY = sc
-                                rotationY = minOf(maxOf(k, -2.2f), 2.2f) * 25f
-                                cameraDistance = 420f / 192f * wPx / 72f
-                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, coverHPx / size.height)
-                                // The far ones fade (their slivers sat in Android's back-gesture edge), never above 60 %.
-                                alpha = (if (ak > 1.5f) minOf(0.6f, (2f - ak) * 2f) else 1f).coerceIn(0f, 1f)
-                            },
-                    ) {
-                        // Contact shadow like the Library's (owner, 17/12, cq4): one light, soft ellipse under the base.
-                        val shA = (1f - 0.4f * ak).coerceIn(0f, 1f)
-                        val cu = coverH / 274f
-                        Box(
-                            Modifier.align(Alignment.TopCenter).offset(y = cu * 268f).fillMaxWidth(0.86f).height(cu * 12f)
-                                .graphicsLayer { alpha = shA }
-                                .drawBehind { softShadow(0f, 0f, size.width, size.height, size.height / 2f, 5.dp.toPx(), Color(0xFF01030A).copy(alpha = 0.32f)) },
-                        )
-                        if (beyond < 0.5f) // "Chão de vidro" reflection: 2 under the cover, 34 % of its height, 13 %, squashed to 85 %
-                        // and fading to nothing by 85 % of its height — no hard edge anywhere.
-                        Box(
-                            Modifier.align(Alignment.TopCenter).offset(y = coverH + e * 2f).fillMaxWidth().height(reflH)
-                                .clip(shape)
-                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen; alpha = 0.18f * (1f - 0.5f * ak).coerceIn(0f, 1f) }
-                                .drawWithContent {
-                                    drawContent()
-                                    drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.9f), 0.25f to Color.Black.copy(alpha = 0.35f), 0.70f to Color.Transparent), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-                                },
-                        ) {
-                            // The face mirrored at its base and squashed to 85 %: its bottom edge meets the floor.
-                            Box(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(coverH)
-                                .graphicsLayer { scaleY = -0.85f; translationY = coverHPx * 0.85f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f) }) {
-                                CarouselFace(order[i], all, e, glint = false) // the reflection shows no glint (editor)
+                // The whole row is one drawing (owner, editor 22/12, "Mais profundo": real cases with the official front and
+                // spine, floating over a lit floor); the boxes over it only answer to the finger and to the pad.
+                val f = with(dens) { itemW.toPx() } / com.armsx2.ui.nexus.cena.CASO_W
+                fun alem(k: Float): Float { val at = pos.value + k; return maxOf(at - maxRight, -maxLeft - at, 0f).coerceAtMost(1f) }
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                    val ms = relogio.floatValue
+                    drawIntoCanvas { cv ->
+                        val p = com.armsx2.ui.nexus.cena.Pena(cv.nativeCanvas, null)
+                        p.save {
+                            p.c.translate(size.width / 2f, topOffPx + coverHPx); p.c.scale(f, f)
+                            p.chaoCasos(widthPx / f)
+                            for (slot in (0 until count).sortedByDescending { kotlin.math.abs(ringOffset(it, pos.value)) }) {
+                                val k = ringOffset(slot, pos.value); val arte = (order[slot]?.let { artes[it.uri.toString()] } ?: if (order[slot] == null) todos else null) ?: continue
+                                p.caso(arte, k, alem(k), ms, brilha = order[slot] != null && !still)
                             }
                         }
-                        Box(
-                            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(coverH)
-                                // The case's delicate shadow, the Library's (cq4); a fine light edge, a little brighter in front.
-                                .drawBehind {
-                                    val d = 1.dp.toPx(); val rr = 6f * e.toPx(); val front = (1f - ak * 2f).coerceIn(0f, 1f)
-                                    softShadow(0f, d, size.width, size.height + d, rr, 2f * d, Color.Black.copy(alpha = 0.35f))
-                                    softShadow(8f * d, 16f * d, size.width - 8f * d, size.height, rr, 14f * d, Color.Black.copy(alpha = 0.30f))
-                                    if (front > 0f) softShadow(0f, 0f, size.width, size.height, rr, 22f * d, Color(0xFF8CC0FF).copy(alpha = 0.08f * front))
-                                    drawRoundRect(androidx.compose.ui.graphics.lerp(Color(0xFFC8DCFF).copy(alpha = 0.20f), Color(0xFFC8DCFF).copy(alpha = 0.34f), front),
-                                        Offset(-0.25f * d, -0.25f * d), androidx.compose.ui.geometry.Size(size.width + 0.5f * d, size.height + 0.5f * d),
-                                        androidx.compose.ui.geometry.CornerRadius(rr + 0.25f * d), style = androidx.compose.ui.graphics.drawscope.Stroke(0.5f * d))
-                                }
-                                .padFocusRing(shape)
-                                .clip(shape)
-                                .clickable {
-                                    if (i != centre) goTo(i)
-                                    else if (isAll) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.selectTab(com.armsx2.navigation.MainTab.Library) }
-                                    else { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.openFrom(AppRoute.GameDetail(order[i]!!)) }
-                                },
-                        ) {
-                            // Unbounded: the blur fades into nothing at the edges (the default clamps the cover's last row of pixels
-                            // and smears it into a thin light line at the bottom).
-                            Box(Modifier.fillMaxSize().then(if (beyond > 0.01f) Modifier.blur(4.dp * beyond, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded) else Modifier)) { CarouselFace(order[i], all, e, glint = i == centre) }
-                            if (dim > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFF0A1430).copy(alpha = dim)))
-                        }
                     }
+                }
+                val shape = RoundedCornerShape(e * 3f)
+                for (i in 0 until count) {
+                    val k = ringOffset(i, pos.value); val ak = kotlin.math.abs(k)
+                    if (ak > 1.6f) continue
+                    val nome = order[i]?.displayTitle(forceEn) ?: str("nexus.home.seeAll")
+                    Box(
+                        Modifier.zIndex(100f - ak * 20f).align(Alignment.TopCenter).offset(y = topOff).width(itemW).height(coverH)
+                            .graphicsLayer {
+                                val l = com.armsx2.ui.nexus.cena.lugarCaso(k, 0f, relogio.floatValue)
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                                translationX = l.x * f; translationY = -l.sobe * f; scaleX = l.esc; scaleY = l.esc
+                                rotationZ = l.inclina
+                            }
+                            .semantics { contentDescription = nome }
+                            .padFocusRing(shape).clip(shape)
+                            .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {
+                                if (i != centre) goTo(i)
+                                else if (order[i] == null) { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.selectTab(com.armsx2.navigation.MainTab.Library) }
+                                else { com.armsx2.MenuSfx.play(com.armsx2.MenuSfx.Event.SELECT); UiNavigator.openFrom(AppRoute.GameDetail(order[i]!!)) }
+                            },
+                    )
                 }
             }
             if (showTitle) Column(
@@ -989,118 +945,6 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
             }
         }
     }
-}
-
-/** A carousel face: the game's whole cover, or "Ver todos" as the editor drew it — a 3×3 grid of the
- *  library's covers with "Ver todos" and the real count over a dark fade at the bottom. */
-@Composable
-private fun CarouselFace(game: GameInfo?, all: List<GameInfo>, e: androidx.compose.ui.unit.Dp, glint: Boolean = false) {
-    if (game != null) {
-        // The case sits inside a thin clear glass (owner, editor v73): a ~4 dp rim, nearly colourless so the background
-        // shows through, lit unevenly like real glass (brighter at the top-left), a fine outer edge, a small specular
-        // spot at the corner, and now and then a faint glint running across the rim — one of three movements per game,
-        // each on its own rhythm, so they never flash together. The floor reflection draws this same face, so the
-        // glass and its glint are mirrored too.
-        val period = 7000
-        val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "glass")
-        val clock = tr.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(tween(period, easing = androidx.compose.animation.core.LinearEasing)), label = "glint")
-        // Glass integrated into the case (owner, editor v89–93): one block — no separate rim, no gap, no dark plates.
-        // The art sits inside; the narrow clear strips at the sides (3 and 5 editor px) are part of the same glass and
-        // show the blurred background behind; the sheen, the fine edges and the glint run over the whole block.
-        val ctx = androidx.compose.ui.platform.LocalContext.current
-        val flat = remember(game.uri, com.armsx2.CustomCovers.version.value) {
-            runCatching { com.armsx2.CustomCovers.fileFor(ctx, game) }.getOrNull() ?: game.flatCoverUrl
-        }
-        var flatFailed by remember(flat) { mutableStateOf(flat == null) }
-        Box(
-            Modifier.fillMaxSize()
-                .drawBehind {
-                    val ex = e.toPx(); val w = size.width; val h = size.height; val cr = androidx.compose.ui.geometry.CornerRadius(6f * ex)
-                    // Clear side strips, tinted; brighter at the outer edge.
-                    clipPath(androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, cr)) }) {
-                        drawRect(Brush.horizontalGradient(listOf(Color(0xFFEAF2FF).copy(alpha = 0.22f), Color(0xFFC8DCFF).copy(alpha = 0.08f)), startX = 0f, endX = 3f * ex),
-                            size = androidx.compose.ui.geometry.Size(3f * ex, h))
-                        drawRect(Brush.horizontalGradient(listOf(Color(0xFFC8DCFF).copy(alpha = 0.06f), Color(0xFFEAF2FF).copy(alpha = 0.20f)), startX = w - 5f * ex, endX = w),
-                            topLeft = Offset(w - 5f * ex, 0f), size = androidx.compose.ui.geometry.Size(5f * ex, h))
-                    }
-                }
-                .drawWithContent {
-                    drawContent()
-                    val ex = e.toPx(); val w = size.width; val h = size.height; val cr = androidx.compose.ui.geometry.CornerRadius(6f * ex)
-                    val block = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, w, h, cr)) }
-                    clipPath(block) {
-                        // The film, the Library's (owner, 17/12, cq2): a short top light and one sharp line at 118° instead of a haze.
-                        drawCoverFilm()
-                        // Fine edges of the glass block: a lit top lip, a faint line all round, a soft lower lip.
-                        drawRect(Color.White.copy(alpha = 0.28f), size = androidx.compose.ui.geometry.Size(w, ex))
-                        drawRect(Color.White.copy(alpha = 0.06f), Offset(0f, h - ex), androidx.compose.ui.geometry.Size(w, ex))
-                        // The glint, only on the case in front (cq3): a sharp line along the panel's light (118°) crosses the
-                        // block once every 7 s (idle ~4.5 s, a ~1.5 s pass), fading in and out.
-                        if (glint) {
-                            val v = ((clock.value * 7000f - 300f) / 7000f).let { it - kotlin.math.floor(it) }
-                            if (v in 0.64f..0.86f) {
-                                val q = (v - 0.64f) / 0.22f
-                                val p = if (q < 0.5f) 2f * q * q else 1f - (-2f * q + 2f).let { it * it } / 2f
-                                val env = when { v < 0.69f -> (v - 0.64f) / 0.05f; v > 0.81f -> (0.86f - v) / 0.05f; else -> 1f } * 0.55f
-                                val w3 = 3f * w
-                                val sx = 0.8829f; val sy = 0.4695f
-                                val half = (w3 * sx + h * sy) / 2f
-                                val cx = -2f * w + 2f * w * p + w3 / 2f; val cy = h / 2f
-                                drawRect(Brush.linearGradient(0.43f to Color.Transparent, 0.465f to Color.White.copy(alpha = 0.10f * env), 0.475f to Color.White.copy(alpha = 0.26f * env),
-                                    0.485f to Color.White.copy(alpha = 0.10f * env), 0.52f to Color.Transparent,
-                                    start = Offset(cx - sx * half, cy - sy * half), end = Offset(cx + sx * half, cy + sy * half)))
-                            }
-                        }
-                    }
-                    // One fine edge only (owner, 16/12: two lines on the same edge added up, ~1.35× the editor's light).
-                    drawRoundRect(Color(0xFFC8DCFF).copy(alpha = 0.14f), cornerRadius = cr, style = androidx.compose.ui.graphics.drawscope.Stroke(ex * 0.75f))
-                }
-                .padding(start = e * 3f, top = e * 2f, end = e * 5f, bottom = e * 2f)
-                .clip(RoundedCornerShape(e * 2f)),
-        ) {
-            // The flat front scan, filling its place edge to edge; a custom cover first; the usual art if it fails.
-            if (flatFailed) GameCoverArt(game, Modifier.fillMaxSize(), whole = true)
-            else coil.compose.AsyncImage(model = flat, contentDescription = game.title, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                onError = { flatFailed = true }, modifier = Modifier.fillMaxSize())
-        }
-        return
-    }
-    Box(Modifier.fillMaxSize().background(Color(0xFF0A1430))) {
-        val nine = if (all.isEmpty()) emptyList() else List(9) { all[it % all.size] }
-        Column(Modifier.fillMaxSize().padding(e * 6f), verticalArrangement = Arrangement.spacedBy(e * 3f)) {
-            for (r in 0..2) Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(e * 3f)) {
-                for (c in 0..2) {
-                    val g = nine.getOrNull(r * 3 + c)
-                    Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(e * 2f)).background(Color(0xFF1E2C50))) {
-                        if (g != null) GameCoverArt(g, Modifier.fillMaxSize(), whole = false)
-                    }
-                }
-            }
-        }
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Brush.verticalGradient(0f to Color.Transparent, 0.45f to Color(0xFF050B1C).copy(alpha = 0.95f)))
-                .padding(start = e * 10f, end = e * 10f, top = e * 22f, bottom = e * 10f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            val fs = with(androidx.compose.ui.platform.LocalDensity.current) { (e * 14f).toSp() }
-            val fs2 = with(androidx.compose.ui.platform.LocalDensity.current) { (e * 10f).toSp() }
-            Text(str("nexus.home.seeAll"), fontSize = fs, fontWeight = FontWeight.SemiBold, color = Color(0xFFEAF2FF), maxLines = 1)
-            Text(str("nexus.home.library.count").replace("{n}", all.size.toString()).uppercase(), fontSize = fs2, letterSpacing = fs2 * 0.06f,
-                color = Color(0xFFA9BBDA), maxLines = 1, textAlign = TextAlign.Center)
-        }
-    }
-}
-
-/** One point of the carousel's ring (design review, 16/12), for a case [k] places from the front, in px of a case
- *  [caseW] wide: R 340, 36° a case, camera 420 (editor units of a 192-wide case). [y] is negative (higher) behind. */
-private class RingPoint(val x: Float, val y: Float, val p: Float)
-private fun ringProj(k: Float, caseW: Float): RingPoint {
-    val u = caseW / 192f
-    val th = k * 36f * (Math.PI.toFloat() / 180f)
-    val d = 340f * (1f - kotlin.math.cos(th))
-    val p = 420f / (420f + d)
-    return RingPoint(340f * u * kotlin.math.sin(th) * p, -56f * u * (1f - kotlin.math.cos(th)) * p, p)
 }
 
 /** The carousel stage's height per cover width: 8 + cover (1/0.7) + 34 of reflection, in editor units of 132. */

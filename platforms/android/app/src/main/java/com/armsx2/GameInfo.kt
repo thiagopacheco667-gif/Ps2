@@ -453,6 +453,13 @@ data class GameInfo(
         }
     }
 
+    /** The picture of the whole PS2 case, spine included, whatever the 3D-cover setting says: the Home's cases take the
+     *  spine out of it. Null for what has no such case (PS1 and arcade). */
+    val caseUrl: String? get() = serial?.takeIf { platform == GamePlatform.PS2 }?.let { rawSerial ->
+        val s = CoverRegionIndex.coverSerialFor(rawSerial) ?: rawSerial
+        if (arcadeCoverUrl(s) != null) null else "https://raw.githubusercontent.com/xlenore/ps2-covers/main/covers/3d/$s.png"
+    }
+
     private fun coverUrlFor(s: String): String {
         arcadeCoverUrl(s)?.let { return it }
         val repo = when (platform) {

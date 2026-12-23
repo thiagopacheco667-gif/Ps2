@@ -886,7 +886,7 @@ private fun Modifier.cssLine(h: androidx.compose.ui.unit.Dp): Modifier = this.la
 }
 
 /** The region as a fixed three-letter code for the panel badge (editor v105). */
-private fun regionCode(region: String): String = when (region.replace(" ", "")) {
+internal fun regionCode(region: String): String = when (region.replace(" ", "")) {
     "USA" -> "EUA"; "Europe" -> "EUR"; "Japan" -> "JPN"; "Korea" -> "KOR"; "India" -> "IND"
     "China" -> "CHN"; "HongKong" -> "HKG"; "Asia" -> "ASI"; else -> region.take(3).uppercase()
 }
