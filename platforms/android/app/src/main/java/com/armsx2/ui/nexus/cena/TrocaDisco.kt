@@ -22,58 +22,56 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.sign
 import kotlin.math.sin
 
 /*
- * The swap disc screen and its animation (owner, editor "Nexus 2: carrossel e entrada do CD", 22/12, "Da Biblioteca"): the
- * Library's console below, low and short, with the discs of the library standing on it; they roll as the finger moves
- * them. On "Colocar no leitor" the chosen disc itself leaves its place, and in one movement flies to the tray while the
- * old one goes and the picture comes nearer: it is never drawn twice nor fades. In the editor's 904 × 407 dp phone.
+ * The swap disc screen and its animation (owner, editor "Nexus 2: trocar disco, Vitrine de vidro", 23/12, "Refinada"): the
+ * discs in the glass box ([vitrineDiscos] and the rest of VitrineCds.kt) beside the drive's panel, which shows the chosen
+ * game's cover and name and has the one key. On "Colocar no leitor" the chosen disc itself is lifted out of the box and
+ * goes to the tray in one movement while the old one leaves: it is never drawn twice nor fades. In the editor's 904 × 407 dp.
  */
 
 internal const val TW = 904f
 internal const val TH_ = 407f
-/** The console, its tray (middle and size) and its key. */
-internal const val PX = 212f
-internal const val PY = 262f
-internal const val PW = 480f
-internal const val PH = 128f
-private const val BX = 276f
-private const val BY = 326f
-private const val BD = 98f
-internal const val KX = 528f
-internal const val KY = 303f
-internal const val KW = 146f
-internal const val KH = 48f
-/** The middle of the row of discs, and one place of a drag. */
-internal const val FILA_X = 452f
-internal const val PASSO = 148f
-/** Diameter, distance from the middle and veil of a disc by how many places away it stands. */
-private val FD = floatArrayOf(172f, 102f, 66f, 48f)
-private val FX = floatArrayOf(0f, PASSO, 238f, 296f)
-private val FV = floatArrayOf(0f, 0.12f, 0.28f, 0.45f)
-internal val CD = FD[0]
+/** The panel, its tray (middle and size) and its key, before the panel's own scale (see [Quadro]). */
+internal const val PX = 548f
+internal const val PY = 34f
+internal const val PW = 270f
+internal const val PH = 342f
+private const val BX = 683f
+private const val BY = 138f
+private const val BD = 174f
+internal const val KX = 571f
+internal const val KY = 316f
+internal const val KW = 224f
+internal const val KH = 44f
 
-/** Where the editor's box sits on a screen: [s] px per dp, from ([x], [y]). Upright, only the console's width is shown. */
+/** Where the editor's box sits on a screen: [s] px per dp, from ([x], [y]). Upright, the panel goes below the discs, bigger. */
 internal class Quadro(w: Float, h: Float) {
     val emPe = w < h
-    val x0 = if (emPe) 196f else 0f
-    val largura = if (emPe) 512f else TW
-    val s = min(w / largura, h / TH_)
-    val x = (w - largura * s) / 2f - x0 * s
-    val y = (h - TH_ * s) / 2f
-    /** The title's left and the closing button's middle. */
-    val esq = if (emPe) 212f else 30f
-    val fim = if (emPe) 672f else 860f
+    val largura = if (emPe) 540f else TW
+    val altura = if (emPe) 1140f else TH_
+    val s = min(w / largura, h / altura)
+    val x = (w - largura * s) / 2f
+    val y = (h - altura * s) / 2f
+    /** How far down the discs go, and the panel's own scale and place. */
+    val sobe = if (emPe) 190f else 0f
+    val pk = if (emPe) 1.5f else 1f
+    val pdx = if (emPe) -754.5f else 0f
+    val pdy = if (emPe) 549f else 0f
+    /** The closing button's middle. */
+    val fim = if (emPe) 500f else 860f
     fun px(v: Float) = x + v * s
     fun py(v: Float) = y + v * s
+    fun painelX(v: Float) = pdx + v * pk
+    fun painelY(v: Float) = pdy + v * pk
 }
 
+/** Draws in the panel's own units. */
+internal fun Pena.noPainel(q: Quadro, f: () -> Unit) = save { c.translate(q.pdx, q.pdy); c.scale(q.pk, q.pk); f() }
 internal fun Pena.quadro(q: Quadro, f: () -> Unit) = save { c.translate(q.x, q.y); c.scale(q.s, q.s); f() }
 
 /** The night behind it, over the whole screen ([w] × [h] px). */
@@ -90,17 +88,16 @@ internal fun Pena.fechar(x: Float, y: Float) {
     linha(x + 5f, y - 5f, x - 5f, y + 5f, 1.8f, hex(0xD9E6FF), round = true)
 }
 
-/** The title, the line under it and the closing button. */
-internal fun Pena.cabecalho(q: Quadro, titulo: String, sobre: String) {
+/** The title, in the thin spaced capitals of the other screens, and the closing button. */
+internal fun Pena.cabecalho(q: Quadro, titulo: String) {
     val l = letras ?: return
-    txt(titulo, q.esq, 46f, 26f, l.sairaL, hex(0xEAF2FF), ls = 0.6f)
-    txt(cabe(sobre, 13.5f, l.plexR, 330f), q.esq, 68f, 13.5f, l.plexR, hex(0x9FB0D2))
+    txt(titulo.uppercase(), 30f, 45f, 19f, l.sairaL, hex(0xEAF2FF), ls = 5.4f, luz = lg(0f, 30f, 0f, 46f, 0f to hex(0xF2F6FF), 1f to hex(0x8CC0FF)))
     fechar(q.fim, 36f)
 }
 /** "Procurar arquivo", where the screen's own button stands, for the moment it takes to go. */
 internal val PROCURA_W = 128f
-internal fun Quadro.procuraX() = if (emPe) 212f else 28f
-internal fun Quadro.procuraY() = if (emPe) 412f else 350f
+internal fun Quadro.procuraX() = if (emPe) 336f else 400f
+internal fun Quadro.procuraY() = 20f
 private fun Pena.procura(q: Quadro, t: String) {
     val l = letras ?: return; val x = q.procuraX(); val y = q.procuraY()
     rr(x, y, PROCURA_W, 32f, 16f, rgba(0xFFFFFF, 0.045f)); rrTraco(x + 0.5f, y + 0.5f, PROCURA_W - 1f, 31f, 15.5f, 1f, rgba(0x8CC0FF, 0.22f))
@@ -110,7 +107,7 @@ private fun Pena.procura(q: Quadro, t: String) {
 /* ---------- the discs ---------- */
 
 /** What stays still over a disc while its label turns: the light, the clear rim and the metal hub, worked out once. */
-private object BrilhoCd {
+internal object BrilhoCd {
     private const val N = 520
     private const val R = N / 2f
     private fun faz(f: (Pena) -> Unit) = android.graphics.Bitmap.createBitmap(N, N, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
@@ -153,7 +150,7 @@ private object BrilhoCd {
     }
     fun prepara() { luz; aro; cubo; Manchas.mancha; Manchas.macia; Manchas.firme }
 }
-internal fun preparaCds() = BrilhoCd.prepara()
+internal fun preparaCds() { BrilhoCd.prepara(); preparaVitrine() }
 
 /** A loose disc. [ty] flattens it, [tx]/[th] show its edge aside/below, [w] = its speed (the smear), [cubo] = the hub's opacity. */
 internal fun Pena.cd(arte: DiscoArte?, x: Float, y: Float, d: Float, ang: Float, ty: Float = 1f, lean: Float = 0f, tx: Float = 0f, th: Float = 0f, veu: Float = 0f, w: Float = 0f, cubo: Float = 1f) = save {
@@ -179,66 +176,37 @@ private fun Pena.rotulo(arte: DiscoArte, d: Float, w: Float) {
     if (i < b.size) em(b[i], (ex - lo) / (DiscoArte.ARCOS[i] - lo))
 }
 
-/** Where the disc [d] places from the middle stands on the console. */
-internal class LugarCd(val x: Float, val d: Float, val veu: Float, val alfa: Float, val perto: Float) { val y get() = PY - d / 2f }
-internal fun lugarCd(d: Float): LugarCd { val ad = abs(d); return LugarCd(FILA_X + sign(d) * cur(FX, ad), cur(FD, ad), cur(FV, ad), cl((2.55f - ad) / 0.45f), cl(1f - ad)) }
-/** A disc's angle from having rolled to its place, and the turning of the one in the middle. */
-private fun rola(l: LugarCd, giro: Float) = (l.x - FILA_X) * 57.3f / 66f + giro * l.perto * l.perto * (3f - 2f * l.perto)
+/* ---------- the panel ---------- */
 
-private fun Pena.sombraDeitada(x: Float, r: Float, y: Float, dy: Float) {
-    mancha(Manchas.mancha, x, PY + 3f, r * 0.98f, 9f, 0.8f); mancha(Manchas.mancha, x, PY + 0.5f, r * 0.42f, 3.2f, 0.95f)
-    mancha(Manchas.macia, x, y + dy, r * 1.12f, r * 1.12f, 0.32f)
-}
-
-/**
- * The discs standing on the console. [parte]: 0 all, 1 all but the middle one, 2 only the middle one — while the row rests
- * only the turning disc is drawn again. [sai] 0..1 = they roll away; [menos] is not drawn.
- */
-internal fun Pena.fila(n: Int, sel: Float, noLeitor: String, giro: Float = 0f, parte: Int = 0, sai: Float = 0f, menos: Int = -1, discoDe: (Int) -> DiscoArte?) {
-    val meio = Math.round(sel)
-    val perto = (max(0, floor(sel - 2.6f).toInt())..min(n - 1, floor(sel + 3.6f).toInt())).sortedByDescending { abs(it - sel) }
-    for (i in perto) {
-        if (i == menos || parte == 1 && i == meio || parte == 2 && i != meio) continue
-        val l = lugarCd(i - sel); var a = l.alfa; var x = l.x; val r = l.d / 2f; val ang0 = rola(l, giro); var ang = ang0
-        if (sai > 0f) { val st = cl(sai * 1.3f); x += (if (l.x < FILA_X) -1f else 1f) * (ei(st) * 320f + st * 24f); a *= 1f - cl((sai - 0.5f) / 0.5f); ang = ang0 + (x - l.x) * 57.3f / 66f }
-        if (a <= 0f) continue
-        save { ga *= a; sombraDeitada(x, r, l.y, 4f); cd(discoDe(i), x, l.y, l.d, ang, tx = l.d * 0.012f, veu = l.veu) }
-        if (i == 0 && noLeitor.isNotEmpty()) letras?.let { f ->
-            save {
-                val z = max(0.72f, l.d / 150f); ga *= a * (1f - sai)
-                val m = largura(noLeitor, 12f * z, f.plexM) + 22f * z; val y = PY - 3f - 14f * z
-                rr(x - m / 2f, y, m, 18f * z, 9f * z, rgba(0x050B1C, 0.88f))
-                circ(x - m / 2f + 9f * z, y + 9f * z, 2.6f * z, hex(0x3EDB6A))
-                txt(noLeitor, x - m / 2f + 15f * z, y + 13f * z, 12f * z, f.plexM, hex(0xC8DCFF))
-            }
-        }
-    }
-}
-
-/* ---------- the console ---------- */
-
-/** What the console says of a game: its name, "2006 · Esporte" with the genre's colour, and the region. */
+/** What the panel says of a game: its name, "2006 · Esporte" with the genre's colour, and the region. */
 internal class Ficha(val nome: String, val fatos: String, val cor: Int, val regiao: String)
 
-/** The console's shell, still. */
-internal fun Pena.console(pe: Pecas) = img(pe.figura("console", PW, PH) { q ->
-    q.casca(0f, 0f, PW, PH, 18f); q.rect(16f, 0.5f, PW - 32f, 1f, rgba(0x8CC0FF, 0.16f))
+/** The panel's shell, still. */
+internal fun Pena.painelTroca(pe: Pecas) = img(pe.figura("painelTroca", PW, PH) { q ->
+    q.casca(0f, 0f, PW, PH, 20f); q.rect(12f, 202f, 246f, 1f, lg(12f, 0f, 258f, 0f, 0f to rgba(0x8CC0FF, 0f), 0.5f to rgba(0x8CC0FF, 0.28f), 1f to rgba(0x8CC0FF, 0f)))
 }, PX - 30f, PY - 30f, PW + 60f, PH + 60f)
 
-/** The words beside the tray: [aNome] and [aEstado] = their opacity. */
-internal fun Pena.ficha(f: Ficha, estado: String, aNome: Float, aEstado: Float) {
-    val l = letras ?: return; val x = 338f; val w = 180f
+/** The chosen game under the tray: its cover, its name in up to two lines, year and genre, region. */
+internal fun Pena.fichaTroca(f: Ficha, capa: android.graphics.Bitmap?, a: Float) {
+    val l = letras ?: return; val x = 622f; val w = 182f; val y = 263f
+    if (a <= 0f) return
     fun quebra(z: Float): List<String> {
-        val li = ArrayList<String>(); var a = ""
-        for (k in f.nome.split(' ')) { val t = if (a.isEmpty()) k else "$a $k"; if (a.isNotEmpty() && largura(t, z, l.plexM, 0.9f) > w) { li.add(a); a = k } else a = t }
-        li.add(a); return li
+        val li = ArrayList<String>(); var t0 = ""
+        for (k in f.nome.split(' ')) { val t = if (t0.isEmpty()) k else "$t0 $k"; if (t0.isNotEmpty() && largura(t, z, l.plexM, 0.9f) > w) { li.add(t0); t0 = k } else t0 = t }
+        li.add(t0); return li
     }
-    var z = 17f; var li = quebra(z)
+    var z = 16f; var li = quebra(z)
     while ((li.size > 2 || li.any { largura(it, z, l.plexM, 0.9f) > w }) && z > 13f) { z -= 0.5f; li = quebra(z) }
     if (li.size > 2) li = listOf(li[0], cabe(li.drop(1).joinToString(" "), z, l.plexM, w, 0.9f))
-    val y = BY - if (li.size > 1) 20f else 9f; var y2 = y + (li.size - 1) * z * 1.16f + 20f
+    val y2 = y + (li.size - 1) * z * 1.16f + 20f
     save {
-        ga *= aNome
+        ga *= a
+        if (capa != null) {
+            val cx = 569f; val cy = 246f; val h = 57f; val cw = h * 0.7f
+            estojo(capa, cx, cy, cw, h, 2.5f, Sombra(rgba(0, 0.55f), 9f, 4f))
+            rect(cx, cy, cw, h, lg(cx, cy, cx + cw, cy + h, 0f to rgba(0xFFFFFF, 0.20f), 0.4f to rgba(0xFFFFFF, 0.03f), 0.41f to rgba(0xFFFFFF, 0f), 1f to rgba(0xFFFFFF, 0f)))
+            rrTraco(cx, cy, cw, h, 2.5f, 0.8f, rgba(0xC8DCFF, 0.30f))
+        }
         li.forEachIndexed { i, s -> txt(cabe(s, z, l.plexM, w, 0.9f), x, y + i * z * 1.16f, z, l.plexM, hex(0xEAF2FF), ls = 0.9f) }
         var m = x
         if (f.fatos.isNotEmpty()) { circ(x + 4f, y2 - 4.2f, 3.5f, f.cor); txt(f.fatos, x + 14f, y2, 13f, l.plexR, hex(0xA9BBDA)); m = x + 22f + largura(f.fatos, 13f, l.plexR) }
@@ -246,9 +214,7 @@ internal fun Pena.ficha(f: Ficha, estado: String, aNome: Float, aEstado: Float) 
             val rw = largura(f.regiao, 12f, l.plexSB, 0.8f) + 10f
             if (m + rw <= x + w + 6f) { rrTraco(m + 0.5f, y2 - 12.5f, rw, 16f, 4f, 1f, rgba(0x8CC0FF, 0.3f)); txt(f.regiao, m + 5.5f, y2 - 0.2f, 12f, l.plexSB, hex(0xA9BBDA), ls = 0.8f) }
         }
-        if (f.fatos.isEmpty() && f.regiao.isEmpty()) y2 -= 20f
     }
-    save { ga *= aEstado; txt(estado, x, y2 + 20f, 13f, l.plexR, hex(0x7FA6E8)) }
 }
 
 /** [s] cut with "…" to fit [w]. */
@@ -271,22 +237,13 @@ internal fun Pena.bandejaCd(pe: Pecas, arte: DiscoArte?, tem: Boolean, ang: Floa
     camada(pe.hinge, u); tampa(pe, u, tampa)
 }
 
-/** The console's key; dimmed while the swap runs. */
-internal fun Pena.teclaTroca(rotulo: String, press: Float, a: Float = 1f) = save { ga *= a; tecla(KX, KY, KW, KH, 0.82f, rotulo, press) }
+/** The panel's key. */
+internal fun Pena.teclaTroca(rotulo: String, press: Float, a: Float = 1f) = save { ga *= a; tecla(KX, KY, KW, KH, 0.86f, rotulo, press) }
 
 /* ---------- the swap ---------- */
 
-/** The words of the console during the swap. */
-internal class Falas(val escolhido: String, val trocando: String, val entrando: String, val lendo: String, val tecla: String)
-
 private fun sm(t: Float) = t * t * t * (t * (t * 6f - 15f) + 10f)
 private fun ss(t: Float) = t * t * (3f - 2f * t)
-
-/** A turning disc coming to stand upright: it leaves at its own speed [v0] and stops with no jolt. */
-internal fun giroAte(a0: Float, v0: Float, q: Float, ms: Float): Float {
-    val t = cl(q); val a = ((a0 % 360f) + 360f) % 360f; val alvo = if (a > 270f) 720f else 360f; val m = v0 * ms / 1000f; val t2 = t * t; val t3 = t2 * t
-    return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * m + (-2 * t3 + 3 * t2) * alvo
-}
 
 /** The lid: opens, and falls with weight once the disc is in, with a small bounce. */
 internal fun tampaTroca(ms: Float): Float {
@@ -296,59 +253,66 @@ internal fun tampaTroca(ms: Float): Float {
     val b = ms - Troca.TRAVA; return if (b < 150f) 2.6f * sin(b / 150f * PIf) else 0f
 }
 
-private fun Pena.sombraVoo(x: Float, y: Float, d: Float, h: Float) {
-    val r = d / 2f * (1.10f + h * 0.16f); mancha(if (h > 0.45f) Manchas.macia else Manchas.firme, x + h * 10f, y + 5f + h * 34f, r, r, 0.62f - 0.24f * h)
-}
+/** What the scene needs to go on from the picture the box left: how many games, the chosen place, the light's sway, the discs. */
+internal class Partida(val n: Int, val sel: Int, val giro: Float, val marcas: FloatArray, val velho: Boolean, val luzDe: (Int) -> LuzCapa?, val discoDe: (Int) -> DiscoArte?)
 
-/** What the scene needs to go on from the picture the row left: the discs, the chosen one's place in it and its angle. */
-internal class Partida(val n: Int, val sel: Int, val giro: Float, val noLeitor: String, val velho: Boolean, val discoDe: (Int) -> DiscoArte?)
-
-/** The swap, [ms] after the tap, from the very picture of the row to the disc being read. [perto] = how near it comes. */
-internal fun Pena.troca(pe: Pecas, ms: Float, p: Partida, velho: DiscoArte?, novo: DiscoArte?, ficha: Ficha, falas: Falas, perto: Float = 1.25f) {
-    val e0 = Troca.ASSENTA; val lk = Troca.TRAVA; val imp = ms - lk
-    val g = sm(seg(ms, 0f, 860f)); val zo = eio(seg(ms, Troca.SAI, Troca.FIM)); val z = mix(1f, perto, g) * (1f + 0.09f * zo)
-    val push = if (imp > 0f) exp(-imp / 90f) * sin(imp / 38f) * 2.4f else 0f
+/** The swap, [ms] after the tap, from the very picture of the box to the disc being read. */
+internal fun Pena.troca(pe: Pecas, q: Quadro, ms: Float, p: Partida, velho: DiscoArte?, novo: DiscoArte?, ficha: Ficha, capa: android.graphics.Bitmap?, tecla: String) {
+    val e0 = Troca.ASSENTA; val lk = Troca.TRAVA; val imp = ms - lk; val sel = p.sel.toFloat()
+    val g = sm(seg(ms, 260f, 1080f)); val zo = eio(seg(ms, Troca.SAI, Troca.FIM))
+    val push = if (imp > 0f) exp(-imp / 90f) * sin(imp / 38f) * 2f else 0f
+    val tx = q.painelX(BX); val ty = q.painelY(BY); val dd = 93f / 99f * BD * q.pk; val dentro = ms >= e0
     save {
-        // The whole console stays in sight, a little to the middle of the screen.
-        c.translate(mix(BX, if (perto > 1f) 232f else BX, g), mix(BY, if (perto > 1f) 226f else BY - 60f, g) + push); c.scale(z, z); c.translate(-BX, -BY)
-        console(pe)
-        val fala = floatArrayOf(0f, 160f, lk - 380f, lk + 520f); val dito = arrayOf(falas.escolhido, falas.trocando, falas.entrando, falas.lendo)
-        var i = 0; while (i < 3 && ms >= fala[i + 1]) i++
-        ficha(ficha, dito[i], 1f, min(if (i > 0) ss(seg(ms, fala[i], fala[i] + 130f)) else 1f, if (i < 3) 1f - ss(seg(ms, fala[i + 1] - 130f, fala[i + 1])) else 1f))
-        teclaTroca(falas.tecla, 1f - seg(ms, 40f, 160f), 1f - 0.6f * ss(seg(ms, 60f, 420f)))
-        val o0 = 270f; val temVelho = p.velho && ms < o0; val dentro = ms >= e0; val up = seg(ms, lk, lk + 1000f)
-        bandejaCd(
-            pe, if (dentro) novo else velho, temVelho || dentro, if (dentro) (if (ms > lk) 375f * up.pow(4) + max(0f, ms - lk - 1000f) * 1.5f else 0f) else p.giro,
-            w = if (ms > lk) 1500f * ei(up) else 0f, z = if (dentro) -1.7f * exp(-(ms - e0) / 70f) * sin((ms - e0) / 36f) else 0f,
-            solto = if (dentro) 1f - seg(ms, e0, e0 + 170f) else seg(ms, 120f, o0), rim = if (imp > 0f) max(0.3f, exp(-imp / 260f)) else 0f, tampa = tampaTroca(ms),
-        )
-        if (ms < 700f) fila(p.n, p.sel.toFloat(), p.noLeitor, sai = max(0.0001f, seg(ms, 0f, 620f)), menos = p.sel, discoDe = p.discoDe)
-        val dd = 93f / 99f * BD
-        if (p.velho && ms >= o0 && ms < 900f) {
-            val q = seg(ms, o0, 900f); val h = ss(cl(q * 2f)); val e = q.pow(2.3f); val x = BX - e * 560f - 6f * h; val y = BY - h * 22f - e * 51f; val d = dd * (1f + 0.22f * ss(q) + 0.05f * h)
-            sombraVoo(x, y, d, h); cd(velho, x, y, d, giroAte(p.giro, 40f, 0f, 900f) - 34f * e, ty = 1f - 0.12f * h * (1f - e * 0.4f), lean = -0.16f * e, th = 2f * h)
+        // The picture comes nearer to the drive.
+        val mx = q.largura / 2f; val my = q.altura / 2f + 0.5f; val z = mix(1f, if (q.emPe) 1.1f else 1.22f, g) * (1f + 0.6f * zo)
+        c.translate(mx, my); c.scale(z, z); c.translate(-mix(mx, tx, g), -(mix(my, ty + (if (q.emPe) 110f else 50f), g) + push))
+        val o0 = 440f; val temVelho = p.velho && ms < o0; val up = seg(ms, lk, lk + 1000f)
+        noPainel(q) {
+            painelTroca(pe)
+            bandejaCd(
+                pe, if (dentro) novo else velho, temVelho || dentro, if (dentro && ms > lk) 375f * up.pow(4) + max(0f, ms - lk - 1000f) * 1.5f else 0f,
+                w = if (ms > lk) 1500f * ei(up) else 0f, z = if (dentro) -1.7f * exp(-(ms - e0) / 70f) * sin((ms - e0) / 36f) else 0f,
+                solto = if (dentro) 1f - seg(ms, e0, e0 + 170f) else seg(ms, 180f, o0), rim = if (imp > 0f) max(0.3f, exp(-imp / 260f)) else 0f, tampa = tampaTroca(ms),
+            )
+            fichaTroca(ficha, capa, 1f)
         }
-        if (ms < e0) {
-            val l = lugarCd(0f); val e = sm(seg(ms, 0f, e0 - 80f)); val cai = seg(ms, e0 - 250f, e0); val h = ss(seg(ms, 0f, 360f)) * (1f - cai * cai)
-            val d = mix(l.d, dd, ss(seg(ms, 60f, e0 - 160f))) * (1f + 0.13f * h); val arco = sin(PIf * e); val x = mix(l.x, BX, e); val y = mix(l.y, BY, e) - arco * 18f - h * 12f
-            val voa = ss(seg(ms, 0f, 170f))
-            if (voa < 1f) save { ga *= 1f - voa; sombraDeitada(x, l.d / 2f, y, 4f) }
-            save { ga *= voa; sombraVoo(x, y, d, h) }
-            cd(novo, x, y, d, giroAte(p.giro, 40f, seg(ms, 0f, e0 - 120f), e0 - 120f), ty = 1f - 0.16f * arco * h, tx = d * 0.012f * (1f - seg(ms, 0f, 260f)), th = (1f + 1.6f * arco) * h * d / 104f)
+        // The chosen disc is lifted straight out of the box, and only then goes to the drive.
+        val l = lugarCd(0f); val i0 = if (p.n >= CICLO) Math.floorMod(p.sel, p.n) else p.sel
+        val sobe = ss(seg(ms, 0f, 360f)) * 66f; val e = sm(seg(ms, 330f, e0 - 80f)); val cai = seg(ms, e0 - 250f, e0); val h = ss(seg(ms, 40f, 460f)) * (1f - cai * cai)
+        val x = mix(l.x, tx, e); val y = mix(l.y + q.sobe - sobe, ty, e) - sin(PIf * e) * 14f; val d = mix(l.d, dd, ss(seg(ms, 330f, e0 - 120f))) * (1f + 0.07f * h)
+        val solta = ms >= 330f || y - q.sobe + d / 2f < 279f
+        fun disco() {
+            val b = ss(seg(ms, 0f, 240f)); val r = d / 2f * 1.13f
+            if (b < 1f) anelCd(x, y, d, 1f - b)
+            mancha(Manchas.macia, x + 7f + h * 8f, y + 4f + h * 20f, r, r, 0.62f)
+            cdVitrine(novo, x, y, d, mix(anguloCd(i0), 0f, ss(seg(ms, 80f, e0 - 160f))), 0.55f * (1f - ss(seg(ms, e0 - 300f, e0))), balanco(p.giro), sel, 1f - 0.13f * h * sin(PIf * seg(ms, 330f, e0 - 80f)), d * 0.017f * (1f - 0.6f * h), 1.2f + 1.8f * h)
         }
+        val fora = ms < 900f; val anda = ei(seg(ms, 330f, 900f)) * -720f
+        if (fora) save { c.translate(anda, q.sobe); vitrineFundo(pe, LuzCapa.cor(p.luzDe(p.sel), null, 0f)); vitrineDiscos(p.n, sel, menos = p.sel, anel = false, discoDe = p.discoDe) }
+        if (!dentro && !solta) { mancha(Manchas.mancha, l.x, l.fl + 1f + q.sobe, l.d * 0.31f, 5f, 0.9f * (1f - sobe / 66f)); disco() }
+        if (fora) save { c.translate(anda, q.sobe); vitrineFrente(pe, p.n, sel, p.marcas) }
+        if (p.velho && ms >= o0 && ms < 1040f) {
+            val u = seg(ms, o0, 1040f); val a = ss(cl(u * 2f)); val k = u.pow(2.2f); val vx = tx + k * 460f
+            mancha(Manchas.macia, vx, ty + 8f - a * 20f - k * 60f, dd * 0.6215f, dd * 0.6215f, 0.5f)
+            cd(velho, vx, ty - a * 20f - k * 70f, dd * (1f + 0.2f * u), 34f * k, ty = 1f - 0.12f * a, lean = 0.16f * k, th = 2f * a)
+        }
+        if (!dentro && solta) disco()
+        val at = 1f - ss(seg(ms, 60f, 360f)); if (at > 0f) noPainel(q) { teclaTroca(tecla, 1f - seg(ms, 40f, 160f), at) }
     }
 }
 
 /** One swap being shown, over the whole app; it only draws and sounds, the swap itself runs at the same time. */
 internal object Troca {
     /** The new disc seats, the lid latches, the scene starts to clear and is over. */
-    const val ASSENTA = 1130f
+    const val ASSENTA = 1220f
     const val TRAVA = ASSENTA + 430f
-    const val SAI = 2740f
-    const val FIM = 3180f
+    const val SAI = 2700f
+    const val FIM = 3160f
 
-    /** [discos] = the row as it was, [sel] = the chosen one, [giro] = its angle at the tap. */
-    class Cena(val velho: GameInfo?, val novo: GameInfo, val discos: List<GameInfo>, val sel: Int, val noLeitor: String, val giro: Float, val ficha: Ficha, val titulo: String, val sobre: String, val procura: String)
+    /** [discos] = the row as it was, [sel] = the chosen place in it, [giro] = the sway of its light at the tap. */
+    class Cena(val velho: GameInfo?, val novo: GameInfo, val discos: List<GameInfo>, val sel: Int, val giro: Float, val ficha: Ficha, val titulo: String, val procura: String) {
+        fun em(i: Int): GameInfo? = if (discos.size >= CICLO) discos[Math.floorMod(i, discos.size)] else discos.getOrNull(i)
+    }
     val cena = mutableStateOf<Cena?>(null)
 
     /** With the phone's reduced animations nothing is shown and the game's own start makes the sound. */
@@ -360,21 +324,18 @@ internal object Troca {
 
     /** What sounds at each moment, as in the editor: the sound of entering starts as the disc seats and hits as the lid latches. */
     val SONS: List<Pair<Float, () -> Unit>> = listOf(
-        70f to { NexusSons.tampa(true) }, 290f to { NexusSons.discoSolta() },
+        70f to { NexusSons.tampa(true) }, 330f to { NexusSons.discoSolta() },
         ASSENTA to { NexusSons.discoEncaixa(); NexusSons.entrar() }, TRAVA to { NexusSons.trava(1f) },
     )
 }
 
 @Composable
-internal fun falasTroca() = Falas(str("nexus.discs.chosen"), str("nexus.discs.swapping"), str("nexus.discs.entering"), str("nexus.discs.readingDisc"), str("nexus.discs.insert"))
-
-@Composable
 internal fun TrocaOverlay() {
     val cena = Troca.cena.value ?: return
     val ctx = LocalContext.current; val dens = LocalDensity.current.density
-    val pe = remember { Pecas(ctx, dens * 1.25f) }; val letras = remember { Letras(ctx) }; val falas = falasTroca()
+    val pe = remember { Pecas(ctx, dens * 1.1f) }; val letras = remember { Letras(ctx) }; val tecla = str("nexus.discs.insert")
     val ms = remember(cena) { mutableFloatStateOf(0f) }
-    val partida = remember(cena) { Partida(cena.discos.size, cena.sel, cena.giro, cena.noLeitor, cena.velho != null) { CenaArte.soltoPronto(cena.discos[it]) } }
+    val partida = remember(cena) { Partida(cena.discos.size, cena.sel, cena.giro, marcasDaLuz(cena.discos.map { it.title }), cena.velho != null, { i -> cena.em(i)?.let { CenaArte.luzPronta(it) } }) { CenaArte.soltoPronto(cena.discos[it]) } }
     val velho = remember(cena) { mutableStateOf(cena.velho?.let { CenaArte.soltoPronto(it) ?: CenaArte.provisorio(it) }) }
     val novo = remember(cena) { mutableStateOf(CenaArte.soltoPronto(cena.novo) ?: CenaArte.provisorio(cena.novo)) }
     LaunchedEffect(cena) {
@@ -394,14 +355,15 @@ internal fun TrocaOverlay() {
     androidx.compose.foundation.Canvas(
         Modifier.fillMaxSize()
             .pointerInput(cena) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { if (ms.floatValue < Troca.SAI) it.consume() } } }
-            .graphicsLayer { alpha = 1f - eio(seg(ms.floatValue, Troca.SAI, Troca.FIM)) },
+            .graphicsLayer { alpha = 1f - ss(seg(ms.floatValue, Troca.SAI, Troca.FIM)) },
     ) {
         val t = ms.floatValue; val q = Quadro(size.width, size.height)
         drawIntoCanvas { cv ->
             val p = Pena(cv.nativeCanvas, letras)
             p.fundoTroca(q, size.width, size.height)
-            if (t < 200f) p.quadro(q) { p.save { val a = t / 200f; p.ga *= 1f - a * a * (3f - 2f * a); p.cabecalho(q, cena.titulo, cena.sobre); p.procura(q, cena.procura) } }
-            p.quadro(q) { p.troca(pe, t, partida, velho.value, novo.value, cena.ficha, falas, if (q.emPe) 1f else 1.25f) }
+            p.luzVitrine(q, size.width, size.height, partida.sel.toFloat(), 1f - 0.5f * ss(seg(t, 200f, 900f)), 1f - ss(seg(t, 200f, 760f)), partida.luzDe)
+            p.quadro(q) { p.troca(pe, q, t, partida, velho.value, novo.value, cena.ficha, CenaArte.capaPronta(cena.novo), tecla) }
+            if (t < 260f) p.quadro(q) { p.ga *= 1f - ss(t / 260f); p.cabecalho(q, cena.titulo); p.procura(q, cena.procura) }
         }
     }
 }

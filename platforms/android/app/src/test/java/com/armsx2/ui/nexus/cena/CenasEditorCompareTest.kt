@@ -25,6 +25,9 @@ import com.armsx2.ui.emulation.EmulationMenuScreen
 import com.armsx2.ui.emulation.EmulationMenuTab
 import com.armsx2.ui.emulation.EmulationMenuViewModel
 import com.armsx2.ui.emulation.SwapDiscShelf
+import com.armsx2.ui.emulation.passoDaLuz
+import com.armsx2.ui.emulation.prende
+import com.armsx2.ui.emulation.soltaEm
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -49,7 +52,7 @@ class CenasEditorCompareTest {
     @get:Rule val compose = createComposeRule()
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
-    private val jogos = listOf("Rogue Galaxy", "Bully", "Kuon", "Okami", "God of War").mapIndexed { i, t -> GameInfo(Uri.parse("content://nexus2.test/cena$i.iso"), t, null) }
+    private val jogos = listOf("Rogue Galaxy", "Bully", "Kuon", "Okami", "God of War", "Ico", "Jak II").mapIndexed { i, t -> GameInfo(Uri.parse("content://nexus2.test/cena$i.iso"), t, null) }
 
     private fun arte(n: String): Bitmap = javaClass.getResourceAsStream("/cenas/$n.png")!!.use { BitmapFactory.decodeStream(it)!! }
     private fun disco(n: Int) = DiscoArte(arte("disco$n")).also { it.prepara() }
@@ -77,11 +80,11 @@ class CenasEditorCompareTest {
 
     @Test fun troca() {
         prepara()
-        val pe = Pecas(app, 3.75f); val d1 = disco(1); val d2 = disco(2)
-        val falas = Falas("Escolhido", "Trocando disco", "Entrando no leitor", "Lendo disco", "Colocar no leitor")
-        val ficha = Ficha("BULLY", "2006 · Ação", hex(0xFF4D5E), "EUA"); val p0 = Partida(5, 1, 12f, "No leitor", true) { if (it % 2 == 0) d1 else d2 }
-        for (ms in listOf(0, 300, 460, 780, 1100, 1420, 2400)) foto("troca_%04d".format(ms), TW, TH_) { p ->
-            p.fundoTroca(Quadro(TW, TH_), TW, TH_); p.troca(pe, ms.toFloat(), p0, d1, d2, ficha, falas)
+        val pe = Pecas(app, 3.3f); val d1 = disco(1); val d2 = disco(2); val capa = arte("capa1"); val luz = LuzCapa.de(capa); val q = Quadro(TW, TH_)
+        val p0 = Partida(8, 1, 12f, marcasDaLuz(List(8) { "Jogo $it" }), true, { luz }) { if (it % 2 == 0) d1 else d2 }
+        for (ms in listOf(0, 280, 560, 860, 1160, 1500, 2400)) foto("troca_%04d".format(ms), TW, TH_) { p ->
+            p.fundoTroca(q, TW, TH_); p.luzVitrine(q, TW, TH_, 1f, 1f, if (ms < 700) 1f else 0f) { luz }
+            p.troca(pe, q, ms.toFloat(), p0, d1, d2, Ficha("BULLY", "2006 · Ação", hex(0xFF4D5E), "EUA"), capa, "Colocar no leitor")
         }
     }
 
@@ -102,10 +105,28 @@ class CenasEditorCompareTest {
         assertEquals(39f, l.x - CASO_W / 2f - CASO_W / 2f * l.esc * kotlin.math.cos(rad(37f)), 1f)
     }
 
-    /** The chosen disc leaves from its own place at its own angle, and the lid is shut when the sound hits. */
-    @Test fun oDiscoSaiDeOndeEstava() {
-        assertEquals(200f, giroAte(200f, 40f, 0f, 1000f), 1e-3f); assertEquals(360f, giroAte(200f, 40f, 1f, 1000f), 1e-3f)
-        assertEquals(50f, tampaTroca(0f), 1e-3f); assertEquals(0f, tampaTroca(Troca.TRAVA), 0.5f)
+    /** The lid opens from where it rests and is shut when the sound hits. */
+    @Test fun aTampaFechaNaHoraDoSom() { assertEquals(50f, tampaTroca(0f), 1e-3f); assertEquals(0f, tampaTroca(Troca.TRAVA), 0.5f) }
+
+    /** Owner, 23/12: "o deslizar tá muito sensível". A short swipe is one game, however fast; a touch that barely moves is none. */
+    @Test fun umDeslizeCurtoPassaUmCdSo() {
+        assertEquals(4, soltaEm(4f, 0.1f, 0.3f)); assertEquals(5, soltaEm(4f, 0.25f, 0f)); assertEquals(3, soltaEm(4f, -0.25f, 0f))
+        assertEquals(5, soltaEm(4f, 0.3f, 14f)); assertEquals(3, soltaEm(4f, -0.05f, -9f)); assertEquals(6, soltaEm(4f, 2.1f, 9f))
+        assertEquals(4f, prende(4f), 0f); assertTrue(prende(4.2f) < 4.15f); assertEquals(4.5f, prende(4.5f), 1e-4f)
+    }
+
+    /** The row goes round only when no disc would show twice, and every game of a small library is in sight. */
+    @Test fun nenhumCdApareceDuasVezes() {
+        for (n in 1..12) for (sel in listOf(0f, 0.4f, 0.99f, n - 1f)) { val v = discosEmVista(n, sel).map { it.first }; assertEquals("$n $sel", v.distinct(), v); assertTrue(v.all { it in 0 until n }) }
+        for (n in 1..5) assertEquals(n, discosEmVista(n, 0f).count { lugarCd(it.second).alfa > 0.99f })
+        assertEquals(listOf(5, 4, 3, 2, 1, 0), discosEmVista(6, 0f).map { it.first }); assertEquals(5, discosEmVista(6, -1f).last().first)
+    }
+
+    /** The whole library in one pass of the finger along the light, with a stroke for each letter when it is big. */
+    @Test fun aLuzVaiDeUmaPontaAOutra() {
+        for (n in listOf(2, 6, 40, 200)) assertTrue("$n", passoDaLuz(n) * (n - 1) <= 420f)
+        assertEquals(6, marcasDaLuz(List(6) { "Jogo $it" }).size); assertEquals(4, marcasDaLuz(List(100) { "ABCD"[it / 25].toString() }).size)
+        assertEquals("#", letraDe("24 - The Game")); assertEquals("G", letraDe("god of war"))
     }
 
     @Test fun mergulho() {
@@ -123,8 +144,8 @@ class CenasEditorCompareTest {
     }
 
     @Test fun listaNaTela() = lista(1f, "lista")
-    /** The last case in the middle: nothing to its right. */
-    @Test fun listaNoFim() = lista(4f, "lista_fim")
+    /** The last disc chosen: the first ones come behind it. */
+    @Test fun listaNoFim() = lista(5f, "lista_fim")
     @Test fun listaAndando() = lista(3.5f, "lista_meio")
 
     private fun lista(lugar: Float, nome: String) {
@@ -133,7 +154,7 @@ class CenasEditorCompareTest {
         // The cache keeps four discs: the one in the tray goes in last.
         CenaArte.poe(jogos[0], arte("capa1"), arte("disco1"))
         compose.mainClock.autoAdvance = false
-        compose.setContent { com.armsx2.ui.theme.Armsx2Theme { Box(Modifier.size(904.dp, 407.dp).background(Color.Black)) { SwapDiscShelf(jogos, jogos[0], {}, {}, parado = lugar) } } }
+        compose.setContent { com.armsx2.ui.theme.Armsx2Theme { Box(Modifier.size(904.dp, 407.dp).background(Color.Black)) { SwapDiscShelf(jogos.drop(1), jogos[0], {}, {}, parado = lugar) } } }
         compose.mainClock.advanceTimeBy(300)
         compose.onRoot().captureRoboImage("build/outputs/cenas/$nome.png")
     }
@@ -154,7 +175,7 @@ class CenasEditorCompareTest {
         assertEquals(1f, Mergulho.escala(330f), 1e-4f); assertEquals(39f, Mergulho.escala(980f), 1e-3f)
         assertEquals(2000f, Mergulho.giro(0f, 700f).second, 0.01f)
         // The latch of the lid in the swap, and the sound that hits on it 430 ms after it starts.
-        assertEquals(listOf(70f, 290f, 1130f, 1560f), Troca.SONS.map { it.first })
+        assertEquals(listOf(70f, 330f, 1220f, 1650f), Troca.SONS.map { it.first })
         assertTrue(MolaTampa.angulo(Mergulho.IMP) < 0.8f)
     }
 

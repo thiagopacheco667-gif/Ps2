@@ -85,6 +85,11 @@ internal object CenaArte {
     /** The loose discs of "Trocar disco": the sharp picture only, no smears, at most [DISCO] px (1 MB each). */
     private val soltos = LruCache<String, DiscoArte>(9)
 
+    /** The light each cover throws on "Trocar disco" (under 100 KB each). */
+    private val luzes = LruCache<String, LuzCapa>(8)
+    fun luzPronta(g: GameInfo): LuzCapa? = luzes.get(chave(g))
+    suspend fun luz(ctx: Context, g: GameInfo): LuzCapa = luzPronta(g) ?: capa(ctx, g).let { c -> withContext(Dispatchers.Default) { LuzCapa.de(c) }.also { if (capaPronta(g) != null) luzes.put(chave(g), it) } }
+
     private fun chave(g: GameInfo) = "${g.uri}#${CustomCovers.version.value}"
     fun capaPronta(g: GameInfo): Bitmap? = capas.get(chave(g))
     fun discoPronto(g: GameInfo): DiscoArte? = discos.get(chave(g)) ?: recortados.get(chave(g))
@@ -103,7 +108,7 @@ internal object CenaArte {
     internal fun poeCaso(g: GameInfo, frente: Bitmap, lombada: Bitmap) { frentes.put(chave(g), FrenteCaso.de(frente)); lombadas.put(chave(g), LombadaCaso.de(lombada)) }
     /** Puts pictures in place of the ones fetched (tests). */
     internal fun poe(g: GameInfo, capa: Bitmap?, disco: Bitmap?) {
-        if (capa != null) capas.put(chave(g), capa)
+        if (capa != null) { capas.put(chave(g), capa); luzes.put(chave(g), LuzCapa.de(capa)) }
         if (disco != null) DiscoArte(disco).also { it.prepara() }.let { discos.put(chave(g), it); soltos.put(chave(g), it) }
     }
 
@@ -204,6 +209,6 @@ internal object CenaArte {
     }
 
     /** The shelf is gone: its loose discs leave the memory to the game. */
-    fun soltaEstante() { soltos.evictAll() }
-    fun solta() { capas.evictAll(); discos.evictAll(); recortados.evictAll(); soltos.evictAll(); frentes.evictAll(); lombadas.evictAll() }
+    fun soltaEstante() { soltos.evictAll(); luzes.evictAll() }
+    fun solta() { capas.evictAll(); discos.evictAll(); recortados.evictAll(); soltos.evictAll(); frentes.evictAll(); lombadas.evictAll(); luzes.evictAll() }
 }

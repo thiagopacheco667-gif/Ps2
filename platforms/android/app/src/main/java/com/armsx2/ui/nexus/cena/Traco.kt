@@ -135,6 +135,10 @@ internal class Pena(val c: Canvas, val letras: Letras?) {
         rect.set(x - rx, y - ry, x + rx, y + ry)
         c.drawArc(rect, a0 * 180f / PIf, (a1 - a0) * 180f / PIf, false, prep(color, null, false).traco(lw))
     }
+    fun arco(x: Float, y: Float, rx: Float, ry: Float, a0: Float, a1: Float, lw: Float, s: Shader) {
+        rect.set(x - rx, y - ry, x + rx, y + ry)
+        c.drawArc(rect, a0 * 180f / PIf, (a1 - a0) * 180f / PIf, false, prep(s, false).traco(lw))
+    }
     fun oval(x: Float, y: Float, rx: Float, ry: Float, color: Int) { rect.set(x - rx, y - ry, x + rx, y + ry); c.drawOval(rect, prep(color, null, false)) }
     fun linha(x0: Float, y0: Float, x1: Float, y1: Float, lw: Float, color: Int, round: Boolean = false) { c.drawLine(x0, y0, x1, y1, prep(color, null, false).traco(lw, round)) }
 
@@ -156,9 +160,9 @@ internal class Pena(val c: Canvas, val letras: Letras?) {
 
     fun largura(s: String, size: Float, face: Typeface, ls: Float = 0f): Float = reset().run { typeface = face; textSize = size; letterSpacing = ls / size; measureText(s) }
 
-    /** [al] 0 left, 1 centre, 2 right; [y] is the baseline. */
-    fun txt(s: String, x: Float, y: Float, size: Float, face: Typeface, color: Int, ls: Float = 0f, al: Int = 0, glow: Int = 0, gb: Float = 3f) {
-        val q = prep(color, if (glow != 0) Sombra(glow, gb, 0f) else null, false)
+    /** [al] 0 left, 1 centre, 2 right; [y] is the baseline; [luz] paints it instead of [color]. */
+    fun txt(s: String, x: Float, y: Float, size: Float, face: Typeface, color: Int, ls: Float = 0f, al: Int = 0, glow: Int = 0, gb: Float = 3f, luz: Shader? = null) {
+        val q = prep(color, if (glow != 0) Sombra(glow, gb, 0f) else null, false); if (luz != null) tint(q, luz)
         q.typeface = face; q.textSize = size; q.letterSpacing = ls / size
         q.textAlign = when (al) { 1 -> Paint.Align.CENTER; 2 -> Paint.Align.RIGHT; else -> Paint.Align.LEFT }
         c.drawText(s, x, y, q)
@@ -227,6 +231,8 @@ internal fun cg(a: Float, x: Float, y: Float, vararg st: Pair<Float, Int>): Shad
 internal class DiscoArte(val nitido: Bitmap) {
     @Volatile var borrados: List<Bitmap> = emptyList()
         private set
+    /** Its foot's reflection on the glass box's base, and the angle it was made for. */
+    var naBase: Pair<Float, Bitmap>? = null
 
     fun prepara() {
         if (borrados.isNotEmpty()) return
