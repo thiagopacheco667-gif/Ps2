@@ -133,6 +133,8 @@ internal fun LibraryShowcase(
     onYear: (Int?) -> Unit = {},
     onSearch: () -> Unit = {},
     onSort: () -> Unit = {},
+    removedCount: Int = 0,
+    onRemoved: () -> Unit = {},
 ) {
     if (games.isEmpty()) return
     val context = LocalContext.current
@@ -161,7 +163,7 @@ internal fun LibraryShowcase(
             }
         } else {
             // The approved phone layout (owner, 16/12): year rail, three-column grid, console panel.
-            DesignText { YearGridLibrary(games, sel, years, hasNoYear, yearFilter, poolCount, stopCounts, sort, onYear, onSelect, onOpen, onPlay, onDetails, onSearch, onSort) }
+            DesignText { YearGridLibrary(games, sel, years, hasNoYear, yearFilter, poolCount, stopCounts, sort, onYear, onSelect, onOpen, onPlay, onDetails, onSearch, onSort, removedCount = removedCount, onRemoved = onRemoved) }
 
         }
     }
@@ -645,6 +647,8 @@ internal fun YearGridLibrary(
     onSearch: () -> Unit,
     onSort: () -> Unit,
     modifier: Modifier = Modifier,
+    removedCount: Int = 0,
+    onRemoved: () -> Unit = {},
 ) {
     val stops = remember(years, hasNoYear) {
         listOf<Int?>(STOP_RECENT, STOP_FAVORITES, null) + years + (if (hasNoYear) listOf<Int?>(0) else emptyList())
@@ -783,6 +787,10 @@ internal fun YearGridLibrary(
                 items(games.size, key = { games[it].uri.toString() }) { i ->
                     val g = games[i]
                     LibraryCase(g, i == sel, onClick = { com.armsx2.NexusSons.estojo(); if (i == sel) onOpen(g) else onSelect(i) }, onLongClick = { onDetails(g) })
+                }
+                // Nexus2 (owner, 23/12): the way back for a removed game, after the last one.
+                if (removedCount > 0 && yearFilter == null) item(key = "removed", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    RemovedGamesKey(removedCount, onRemoved)
                 }
             }
         }

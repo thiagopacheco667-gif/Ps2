@@ -430,6 +430,7 @@ private fun sameDestination(current: AppRoute, target: AppRoute): Boolean = when
     AppRoute.Arcade -> current is AppRoute.Arcade
     AppRoute.Achievements -> current is AppRoute.Achievements
     AppRoute.AchievementsOptions -> current is AppRoute.AchievementsOptions
+    AppRoute.RemovedGames -> current is AppRoute.RemovedGames
     AppRoute.Language -> current is AppRoute.Language
     AppRoute.News -> current is AppRoute.News
     AppRoute.Friends -> current is AppRoute.Friends

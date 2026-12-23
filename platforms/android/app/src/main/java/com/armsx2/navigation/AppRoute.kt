@@ -41,6 +41,8 @@ sealed interface AppRoute {
     data object Achievements : AppRoute
     /** Nexus2 (owner, 23/12): the RetroAchievements account and its options, from Ajustes and from Conquistas. */
     data object AchievementsOptions : AppRoute
+    /** Nexus2 (owner, 23/12): the games taken out of the library, to put them back. From the library's end and from Ajustes. */
+    data object RemovedGames : AppRoute
     data object Language : AppRoute
     data object News : AppRoute
     data object Friends : AppRoute

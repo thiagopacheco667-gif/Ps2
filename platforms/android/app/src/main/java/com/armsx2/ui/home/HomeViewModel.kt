@@ -208,7 +208,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         state.value = buildState(state.value)
     }
 
-    /** Toggle whether hidden games are shown (so they can be un-hidden). */
     /** Nexus2: the chip row (All / PS2 / Favourites / Recent). */
     fun setFilter(value: LibraryFilter) {
         state.value = buildState(state.value.copy(filter = value, regionFilter = null))
@@ -265,11 +264,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         state.value = buildState(state.value)
     }
 
-    fun setShowHidden(value: Boolean) {
-        com.armsx2.HiddenGames.setShowHidden(value)
-        state.value = buildState(state.value)
-    }
-
     /** The ⋮ menu's "Arcade games only" toggle. */
     fun setArcadeOnly(value: Boolean) {
         com.armsx2.ArcadeOnly.set(value)
@@ -316,8 +310,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             (!base.duplicatesOnly || game.uri.toString() in duplicateKeys) &&
             (members == null || game.settingsKey?.let { it in members } == true) &&
             com.armsx2.ArcadeOnly.shows(game) &&
-            // Exclude games the user marked hidden (long-press → Hide), unless "Show hidden" is on.
-            (com.armsx2.HiddenGames.showHidden.value || !com.armsx2.HiddenGames.isHidden(game)) &&
+            // Exclude games the user took out of the library (RemovedGamesScreen lists them).
+            !com.armsx2.HiddenGames.isHidden(game) &&
                 (query.isBlank() ||
                     // Match BOTH names regardless of which is displayed: someone typing
                     // "Katakamuna" should find a game listed as 片神名, and vice versa.
