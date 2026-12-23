@@ -28,8 +28,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.KeyEventType
@@ -52,6 +54,16 @@ fun ControllerManagerScreen(onBack: () -> Unit, viewModel: ControllerManagerView
     val state = viewModel.state.value
     LaunchedEffect(Unit) { viewModel.refresh() }
     DisposableEffect(viewModel) { onDispose(viewModel::cancelCapture) }
+    var confirmReset by remember { mutableStateOf(false) }
+    if (confirmReset) com.armsx2.ui.common.ConfirmOverlay(
+        title = str("nexus.confirm.resetPad"),
+        message = str("nexus.confirm.resetPadBody").replace("{player}", str(if (state.player == 0) "pad.player1" else "pad.player2")),
+        confirmLabel = str("action.reset"),
+        destructive = true,
+        idPrefix = "controls-reset",
+        onConfirm = { viewModel.resetPlayer(); confirmReset = false },
+        onDismiss = { confirmReset = false },
+    )
 
     ArmsBackdrop {
         Column(
@@ -68,7 +80,7 @@ fun ControllerManagerScreen(onBack: () -> Unit, viewModel: ControllerManagerView
                 title = str("tab.controls"),
                 subtitle = str("pad.editing.description"),
                 leading = { RoundAction("←", str("action.back"), onBack) },
-                actions = { RoundAction("↺", str("action.reset"), viewModel::resetPlayer) },
+                actions = { RoundAction("↺", str("action.reset"), { confirmReset = true }) },
             )
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val compact = maxWidth < 840.dp

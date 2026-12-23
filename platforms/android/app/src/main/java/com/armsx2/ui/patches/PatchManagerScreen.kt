@@ -569,6 +569,18 @@ private fun PatchFiles(state: PatchManagerUiState, viewModel: PatchManagerViewMo
     // The whole installed list folds away. A pnach pulled from the downloader can carry hundreds of
     // codes, and with the list open there was no way past it to the rest of the screen.
     var listOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }
+    var deleteTarget by remember { mutableStateOf<File?>(null) }
+    deleteTarget?.let { file ->
+        com.armsx2.ui.common.ConfirmOverlay(
+            title = str("nexus.confirm.deletePatch"),
+            message = str("nexus.confirm.deleteBody").replace("{name}", file.name),
+            confirmLabel = str("action.delete"),
+            destructive = true,
+            idPrefix = "patches-delete",
+            onConfirm = { viewModel.delete(file); deleteTarget = null },
+            onDismiss = { deleteTarget = null },
+        )
+    }
     Column(modifier) {
         Row(
             modifier = Modifier
@@ -613,7 +625,7 @@ private fun PatchFiles(state: PatchManagerUiState, viewModel: PatchManagerViewMo
                         onToggleCheat = viewModel::toggleLocalCheat,
                         onSetAllCheats = viewModel::setAllLocalCheats,
                         onEdit = { viewModel.openEditor(file) },
-                        onDelete = { viewModel.delete(file) },
+                        onDelete = { deleteTarget = file },
                     )
                 }
             }

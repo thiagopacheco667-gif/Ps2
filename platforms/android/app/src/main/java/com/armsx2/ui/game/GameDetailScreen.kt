@@ -78,7 +78,11 @@ import java.io.File
  * three per-game tools, then one block of information. Sub-screens come back here.
  */
 @Composable
-fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewModel = viewModel()) {
+fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewModel = viewModel()) =
+    com.armsx2.ui.theme.OnDarkScreen { GamePage(game, onBack, viewModel) }
+
+@Composable
+private fun GamePage(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewModel) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val forceEn = EnglishTitles.enabled.value
@@ -390,7 +394,8 @@ fun GameDetailScreen(game: GameInfo, onBack: () -> Unit, viewModel: HomeViewMode
                         str("nexus.game.achievements.value").replace("{n}", ach.softcore.toString()).replace("{total}", ach.total.toString()),
                         fontSize = 14.sp, color = colors.onSurface,
                     )
-                    else -> Text(str("nexus.game.noAchShort"), fontSize = 13.sp, color = colors.onSurfaceVariant)
+                    // Nothing recorded yet is not "no achievements": the game may simply not have been opened with the account.
+                    else -> Text(str("nexus.game.noAch"), fontSize = 13.sp, lineHeight = 18.sp, color = colors.onSurfaceVariant)
                 }
 
                 // Technical facts as quiet tags.
