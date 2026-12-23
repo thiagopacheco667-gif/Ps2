@@ -35,11 +35,12 @@ enum class ThemeMode { System, MaterialYou, Rgb, Custom, Light, Blue, Purple, Pi
     val requiresDynamicColor: Boolean get() = this == MaterialYou
 
     /**
-     * True when this theme leaves light/dark to the OS instead of committing to one. Both
-     * System and MaterialYou do — Material You follows the system setting as well as the
-     * wallpaper — which is what the system-bar contrast logic keys off.
+     * True when this theme leaves light/dark to the OS instead of committing to one: Material You,
+     * which follows the system setting as well as the wallpaper. The system-bar contrast logic keys
+     * off it. Nexus2 (owner, 23/12): System, the default, is dark like the app's main screens; on a
+     * phone in light mode the inner screens turned white and parts of the game page unreadable.
      */
-    val followsSystemDarkMode: Boolean get() = this == System || this == MaterialYou
+    val followsSystemDarkMode: Boolean get() = this == MaterialYou
 }
 
 /**
@@ -536,11 +537,24 @@ private fun customScheme(argb: Int): ColorScheme {
 private const val RgbCycleMillis = 14_000
 private const val RgbHueStep = 4f
 
+/** For a screen whose own background is always dark: under a light theme its texts and tiles take the dark colours. */
+@Composable
+fun OnDarkScreen(content: @Composable () -> Unit) {
+    val current = MaterialTheme.colorScheme
+    val scheme = if (current.isDarkScheme()) current else NightScheme
+    MaterialTheme(colorScheme = scheme, shapes = MaterialTheme.shapes, typography = MaterialTheme.typography) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.material3.LocalContentColor provides scheme.onBackground,
+            content = content,
+        )
+    }
+}
+
 @Composable
 fun Armsx2Theme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val scheme = when (ThemePreferences.mode.value) {
-        ThemeMode.System -> if (isSystemInDarkTheme()) NightScheme else DayScheme
+        ThemeMode.System -> NightScheme
         // Wallpaper-derived palette. Falls back rather than crashing if the preference somehow
         // arrives on a pre-Android-12 device (restored backup, sideloaded prefs) — the picker
         // hides the option there, so this is belt-and-braces.

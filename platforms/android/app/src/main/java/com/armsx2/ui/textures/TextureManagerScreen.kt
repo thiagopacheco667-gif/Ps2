@@ -32,6 +32,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,6 +166,18 @@ private fun TextureOptions(state: TextureManagerUiState, viewModel: TextureManag
 
 @Composable
 private fun TexturePacks(state: TextureManagerUiState, viewModel: TextureManagerViewModel, modifier: Modifier, onBack: () -> Unit) {
+    var deleteTarget by remember { mutableStateOf<TexturePackItem?>(null) }
+    deleteTarget?.let { pack ->
+        com.armsx2.ui.common.ConfirmOverlay(
+            title = str("nexus.confirm.deleteTextures"),
+            message = str("nexus.confirm.deleteBody").replace("{name}", "${pack.gameTitle ?: pack.serial} (${humanSize(pack.size)})"),
+            confirmLabel = str("action.delete"),
+            destructive = true,
+            idPrefix = "textures-delete",
+            onConfirm = { viewModel.delete(pack); deleteTarget = null },
+            onDismiss = { deleteTarget = null },
+        )
+    }
     Column(modifier) {
         SectionTitle(str("renderer.section.texturePacks"), state.packs.size.toString())
         // A pack is thousands of files over SAF, so show the running count next to the
@@ -202,7 +218,7 @@ private fun TexturePacks(state: TextureManagerUiState, viewModel: TextureManager
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.packs.forEach { pack -> TexturePackRow(pack) { viewModel.delete(pack) } }
+                state.packs.forEach { pack -> TexturePackRow(pack) { deleteTarget = pack } }
             }
         }
         // The replacement map is only built in GSTextureReplacements::Initialize / GameChanged

@@ -191,9 +191,7 @@ fun AppNavigation() {
                 AppRoute.Arcade -> ArcadeScreen(onBack = UiNavigator::up)
                 AppRoute.Achievements -> com.armsx2.ui.achievements.ConquistasScreen()
                 AppRoute.AchievementsOptions -> com.armsx2.ui.achievements.AchievementsOptionsScreen(onBack = UiNavigator::up)
-                AppRoute.Language -> LanguageScreen(
-                    onBack = { UiNavigator.navigate(AppRoute.Settings(SettingsCategory.General)) },
-                )
+                AppRoute.Language -> LanguageScreen(onBack = UiNavigator::up)
                 // Back goes to the library, like every other drawer destination (Memory Cards,
                 // Controls, Patches...). It used to return to the Settings tab, which was already
                 // odd and became simply wrong once About moved out of the settings tab strip and

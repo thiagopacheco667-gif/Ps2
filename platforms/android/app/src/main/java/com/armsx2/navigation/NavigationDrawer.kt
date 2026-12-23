@@ -231,12 +231,13 @@ private fun DrawerContent(selected: AppRoute, onNavigate: (AppRoute) -> Unit, on
         DrawerItem("nexus.drawer.armsSite", "🌐", iconRes = com.armsx2.R.drawable.ic_link_out,
             onAction = { openExternalUrl(context, WebsiteUrl); onDismiss() }),
     )
-    val about = listOf(
+    val about = listOfNotNull(
         // In-app release notes. A destination rather than a link-out because the point is to read
         // what changed without leaving for a browser — the GitHub row above is still there for
         // anyone who wants the repo itself.
         DrawerItem("news.title", "📰", AppRoute.News),
-        DrawerItem("friends.title", "👥", AppRoute.Friends, friendsBadge = true),
+        // Nexus2: only in a build that has the Discord SDK; without it the page can only say so.
+        DrawerItem("friends.title", "👥", AppRoute.Friends, friendsBadge = true).takeIf { com.armsx2.DiscordPresence.available() },
         DrawerItem("remoteplay.title", "📡", AppRoute.RemotePlay),
         // About left the settings tab strip: it is a read-only page, not a setting, and it sat in
         // the tab row costing a slot on every settings visit.

@@ -781,7 +781,7 @@ private fun TextureManagerRow() {
         if (com.armsx2.ui.WindowImpl.inGameScreen.value != null)
             com.armsx2.ui.WindowImpl.openInGameScreen(com.armsx2.ui.InGameScreen.Textures)
         else
-            com.armsx2.navigation.UiNavigator.navigate(com.armsx2.navigation.AppRoute.TextureManager)
+            com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.TextureManager)
     }
     Box(
         Modifier

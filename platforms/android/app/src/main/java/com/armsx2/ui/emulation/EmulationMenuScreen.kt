@@ -419,7 +419,7 @@ fun EmulationMenuScreen(viewModel: EmulationMenuViewModel = viewModel()) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                str("friends.title"),
+                                str(if (com.armsx2.DiscordPresence.available()) "friends.title" else "remoteplay.title"),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                             )

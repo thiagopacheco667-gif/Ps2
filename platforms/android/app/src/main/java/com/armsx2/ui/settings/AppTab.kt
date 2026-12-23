@@ -71,9 +71,9 @@ fun AppTab() {
             com.armsx2.update.UpdaterEntry()
         }
         Surface(
-            onClick = { UiNavigator.navigate(AppRoute.Language) },
+            onClick = { UiNavigator.openFrom(AppRoute.Language) },
             modifier = Modifier.fillMaxWidth()
-                .controllerFocusable("app.language", RoundedCornerShape(20.dp), onConfirm = { UiNavigator.navigate(AppRoute.Language) }),
+                .controllerFocusable("app.language", RoundedCornerShape(20.dp), onConfirm = { UiNavigator.openFrom(AppRoute.Language) }),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.46f)),
