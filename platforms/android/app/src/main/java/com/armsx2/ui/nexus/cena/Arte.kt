@@ -34,6 +34,13 @@ internal class Pecas(ctx: Context, private val escala: Float) {
     fun tampa(i: Int): Bitmap? { val n = i.coerceIn(0, TAMPAS.size - 1); return tampas[n] ?: abre(TAMPAS[n]).also { tampas[n] = it } }
 
     private var casca: Bitmap? = null
+    private val outras = HashMap<String, Bitmap>()
+    /** A still picture of [w] × [h] units with 30 more around, kept until its [chave] changes. */
+    fun figura(chave: String, w: Float, h: Float, desenha: (Pena) -> Unit): Bitmap = outras.getOrPut(chave) {
+        val b = Bitmap.createBitmap(((w + 60f) * escala).toInt().coerceAtLeast(1), ((h + 60f) * escala).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val c = Canvas(b); c.scale(b.width / (w + 60f), b.height / (h + 60f)); c.translate(30f, 30f); desenha(Pena(c, null)); b
+    }
+
     /** The panel's shell with its shadow's room (30 units around), drawn once at the size it is shown. */
     fun casca(letras: Letras?, desenha: (Pena) -> Unit): Bitmap = casca ?: run {
         val w = SW + 60f; val h = SH + 60f
@@ -92,16 +99,46 @@ internal object CenaArte {
             DiscoArte(b).also { soltos.put(chave(g), it) }
         }
     }
+    /** Puts a front and a spine in place of the ones fetched (tests). */
+    internal fun poeCaso(g: GameInfo, frente: Bitmap, lombada: Bitmap) { frentes.put(chave(g), FrenteCaso.de(frente)); lombadas.put(chave(g), LombadaCaso.de(lombada)) }
     /** Puts pictures in place of the ones fetched (tests). */
     internal fun poe(g: GameInfo, capa: Bitmap?, disco: Bitmap?) {
         if (capa != null) capas.put(chave(g), capa)
         if (disco != null) DiscoArte(disco).also { it.prepara() }.let { discos.put(chave(g), it); soltos.put(chave(g), it) }
     }
 
-    private suspend fun busca(ctx: Context, dado: Any?): Bitmap? {
+    /** The Home's cases: front and spine ready to draw. Two files a game, both by its serial. */
+    private val frentes = LruCache<String, FrenteCaso>(8)
+    private val lombadas = LruCache<String, LombadaCaso>(8)
+    fun casoPronto(g: GameInfo): ArteCaso? = frentes.get(chave(g))?.let { ArteCaso(it, lombadas.get(chave(g))) }
+
+    /** The official front at its full size (the player's own cover first), in the case. */
+    suspend fun frente(ctx: Context, g: GameInfo): FrenteCaso = frentes.get(chave(g)) ?: withContext(Dispatchers.IO) {
+        var src = busca(ctx, runCatching { CustomCovers.fileFor(ctx, g) }.getOrNull())
+        if (src == null) for (u in listOf(g.flatCoverUrl, g.coverUrl, g.discCoverUrl).distinct()) { src = busca(ctx, u); if (src != null) break }
+        // The empty case is not kept: the cover may come next time.
+        FrenteCaso.de(src ?: vazia(ctx, g.title)).also { if (src != null) frentes.put(chave(g), it) }
+    }
+
+    /** A plain case with the game's name, while its cover has not come. */
+    suspend fun casoVazio(ctx: Context, g: GameInfo): ArteCaso = withContext(Dispatchers.Default) { ArteCaso(FrenteCaso.de(vazia(ctx, g.title)), LombadaCaso.comNome(g.title.uppercase(), Letras(ctx))) }
+
+    /** "Ver todos", with nine covers of the library. */
+    suspend fun casoTodos(ctx: Context, jogos: List<GameInfo>, rotulo: String, conta: String): ArteCaso = withContext(Dispatchers.IO) {
+        val nove = jogos.take(9).map { g -> busca(ctx, runCatching { CustomCovers.fileFor(ctx, g) }.getOrNull(), 128) ?: busca(ctx, g.flatCoverUrl, 128) }
+        ArteCaso(FrenteCaso.todos(if (nove.isEmpty()) nove else List(9) { nove[it % nove.size] }, Letras(ctx), rotulo, conta), LombadaCaso.comNome("", Letras(ctx)))
+    }
+
+    /** The official spine, out of the cover source's picture of the whole case; the game's name on black when there is none. */
+    suspend fun lombada(ctx: Context, g: GameInfo): LombadaCaso = lombadas.get(chave(g)) ?: withContext(Dispatchers.IO) {
+        val arte = busca(ctx, g.caseUrl)?.let { runCatching { LombadaCaso.doEstojo(it) }.getOrNull() }
+        if (arte != null) LombadaCaso.de(arte).also { lombadas.put(chave(g), it) } else LombadaCaso.comNome(g.title.uppercase(), Letras(ctx))
+    }
+
+    private suspend fun busca(ctx: Context, dado: Any?, lado: Int = 0): Bitmap? {
         if (dado == null) return null
         return runCatching {
-            val r = ctx.imageLoader.execute(ImageRequest.Builder(ctx).data(dado).allowHardware(false).build())
+            val r = ctx.imageLoader.execute(ImageRequest.Builder(ctx).data(dado).allowHardware(false).apply { if (lado > 0) size(lado) }.build())
             (r as? SuccessResult)?.drawable?.toBitmap()
         }.getOrNull()
     }
@@ -168,5 +205,5 @@ internal object CenaArte {
 
     /** The shelf is gone: its loose discs leave the memory to the game. */
     fun soltaEstante() { soltos.evictAll() }
-    fun solta() { capas.evictAll(); discos.evictAll(); recortados.evictAll(); soltos.evictAll() }
+    fun solta() { capas.evictAll(); discos.evictAll(); recortados.evictAll(); soltos.evictAll(); frentes.evictAll(); lombadas.evictAll() }
 }
