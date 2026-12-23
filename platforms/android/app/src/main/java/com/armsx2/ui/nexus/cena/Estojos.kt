@@ -106,7 +106,7 @@ private fun reflexo(im: Bitmap): Bitmap {
 }
 
 /** The lively mean colour of a cover, for the light it throws on the floor. */
-private fun corViva(b: Bitmap): Int {
+internal fun corViva(b: Bitmap): Int {
     val s = Bitmap.createScaledBitmap(b, 12, 12, true); var r = 0f; var g = 0f; var a = 0f; var w = 0f
     for (y in 0 until 12) for (x in 0 until 12) {
         val v = s.getPixel(x, y); val vr = v shr 16 and 255; val vg = v shr 8 and 255; val vb = v and 255
