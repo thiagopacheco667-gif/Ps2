@@ -234,6 +234,9 @@ fun HomeScreen(
     // Search: both the controller (A on the Search zone) AND a touch tap open the app's own D-pad +
     // touch keyboard (LibraryKeyboard). The search bar is no longer an editable TextField, so the
     // Android system IME never appears. (Registered once the library has loaded.)
+    // Nexus2 (owner, 23/12): games taken out of the library and the way to put them back.
+    val removedCount = state.allGames.count(com.armsx2.HiddenGames::isHidden)
+    val openRemoved = { com.armsx2.navigation.UiNavigator.openFrom(com.armsx2.navigation.AppRoute.RemovedGames) }
     // The Showcase has no search (owner's request, 11/12): its collection is the whole library.
     val showSearch = LibraryChromePreferences.showSearch.value && state.layout != LibraryLayout.Showcase
     // …and no filter chips either, so a filter left on from another layout must not hide games there.
@@ -464,7 +467,7 @@ fun HomeScreen(
                                 showGridNames = GridLabels.show.value,
                                 customNames = com.armsx2.CustomNames.enabled.value,
                                 englishTitles = EnglishTitles.enabled.value,
-                                showHidden = com.armsx2.HiddenGames.showHidden.value,
+                                removedCount = removedCount,
                                 arcadeOnly = com.armsx2.ArcadeOnly.enabled.value,
                                 favoritesOnly = state.favoritesOnly,
                                 duplicatesOnly = state.duplicatesOnly,
@@ -479,7 +482,7 @@ fun HomeScreen(
                                 onToggleGridNames = { GridLabels.set(!GridLabels.show.value) },
                                 onToggleCustomNames = { com.armsx2.CustomNames.set(!com.armsx2.CustomNames.enabled.value) },
                                 onToggleEnglishTitles = { EnglishTitles.set(!EnglishTitles.enabled.value) },
-                                onToggleShowHidden = { viewModel.setShowHidden(!com.armsx2.HiddenGames.showHidden.value) },
+                                onOpenRemoved = openRemoved,
                                 onToggleArcadeOnly = { viewModel.setArcadeOnly(!com.armsx2.ArcadeOnly.enabled.value) },
                                 onChooseBackground = { backgroundPicker.launch(arrayOf("image/*")) },
                                 onClearBackground = LibraryBackground::clear,
@@ -590,6 +593,8 @@ fun HomeScreen(
                             val cycle = listOf(HomeSort.Title, HomeSort.RecentlyPlayed, HomeSort.PlayTime)
                             viewModel.setSort(cycle[(cycle.indexOf(viewModel.state.value.sort) + 1).mod(cycle.size)])
                         },
+                        removedCount = removedCount,
+                        onRemoved = openRemoved,
                     )
                 }
             } else {
@@ -951,6 +956,8 @@ fun HomeScreen(
                             else -> EmptyLibraryReason.NoGames
                         }
                         emptyLibrary(reason)
+                        // Every game may have been taken out: the way back shows here too.
+                        if (removedCount > 0 && state.query.isBlank()) item(span = { GridItemSpan(maxLineSpan) }) { RemovedGamesKey(removedCount, openRemoved) }
                     }
                 } else if (state.layout == LibraryLayout.Shelf) {
                     // Fill each plank: chunk by how many covers fit the shelf width.
@@ -1152,7 +1159,7 @@ fun HomeScreen(
                     openGame(game)
                 }
                 // Nexus2: "Remove from library" = the existing hide flag. The file on disk is never
-                // touched; ⋮ → Show hidden brings it back ("Return to library").
+                // touched; "Jogos removidos" (the end of the library, or Ajustes) brings it back.
                 val hidden = com.armsx2.HiddenGames.isHidden(game)
                 GameMenuAction(if (hidden) "↩" else "✕", str(if (hidden) "nexus.lib.menu.restore" else "nexus.lib.menu.remove"), "game-menu.hide") {
                     viewModel.setHidden(game, !hidden)
@@ -1680,7 +1687,7 @@ private fun LibraryOverflowMenu(
     showGridNames: Boolean,
     customNames: Boolean,
     englishTitles: Boolean,
-    showHidden: Boolean,
+    removedCount: Int,
     arcadeOnly: Boolean,
     favoritesOnly: Boolean,
     duplicatesOnly: Boolean,
@@ -1695,7 +1702,7 @@ private fun LibraryOverflowMenu(
     onToggleGridNames: () -> Unit,
     onToggleCustomNames: () -> Unit,
     onToggleEnglishTitles: () -> Unit,
-    onToggleShowHidden: () -> Unit,
+    onOpenRemoved: () -> Unit,
     onToggleArcadeOnly: () -> Unit,
     onChooseBackground: () -> Unit,
     onClearBackground: () -> Unit,
@@ -1813,10 +1820,10 @@ private fun LibraryOverflowMenu(
             }
             LibraryOverflowItem(
                 glyph = "◍",
-                label = str("games.overflow.showHidden"),
-                trailing = if (showHidden) str("common.on") else str("common.off"),
+                label = str("nexus.removed.title"),
+                trailing = removedCount.toString(),
             ) {
-                closeThen(onToggleShowHidden)
+                closeThen(onOpenRemoved)
             }
             // Only the arcade games (Namco System 246/256), or every game; the drawer's red arcade logo,
             // in its own colour.

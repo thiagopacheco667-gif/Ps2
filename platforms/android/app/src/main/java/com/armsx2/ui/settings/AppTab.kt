@@ -46,13 +46,11 @@ import com.armsx2.ui.theme.BootLogoPreferences
 import com.armsx2.ui.theme.ThemeMode
 import com.armsx2.ui.theme.ThemePreferences
 import com.armsx2.ui.theme.LauncherOrientationPreferences
-import com.armsx2.ui.theme.ToolbarPositionPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.graphics.Brush
 import com.armsx2.ui.theme.LibraryBackgroundColorPreferences
-import com.armsx2.ui.theme.LibraryChromePreferences
 import java.io.File
 
 @Composable
@@ -1027,13 +1025,6 @@ fun AppTab() {
             }
         }
 
-        SegmentedRow(
-            label = str("app.toolbarPosition"),
-            options = listOf(str("app.toolbarPosition.top"), str("app.toolbarPosition.bottom")),
-            selectedIndex = if (ToolbarPositionPreferences.atBottom.value) 1 else 0,
-            onChange = { ToolbarPositionPreferences.set(it == 1) },
-        )
-
         // Launcher/library rotation — independent of the per-game renderer rotation (Renderer tab).
         SegmentedRow(
             label = str("app.launcherRotation"),
@@ -1051,13 +1042,6 @@ fun AppTab() {
             },
         )
 
-        ToggleRow(
-            label = str("app.library.search"),
-            value = LibraryChromePreferences.showSearch.value,
-            description = str("app.library.search.desc"),
-            onChange = LibraryChromePreferences::setShowSearch,
-        )
-
         // Text entry: our own on-screen keyboard (default, gamepad-navigable) vs the Android IME.
         // Seeded via refreshUseSystemIme() because this row can compose before the keyboard has
         // ever been opened, which is the only other place the preference gets read.
@@ -1071,39 +1055,31 @@ fun AppTab() {
             )
         }
 
-        ToggleRow(
-            label = str("app.library.recents"),
-            value = LibraryChromePreferences.showRecents.value,
-            description = str("app.library.recents.desc"),
-            onChange = LibraryChromePreferences::setShowRecents,
-        )
-
-        // Moved off the library overflow menu, where it was the odd one out: every other
-        // library-appearance preference already lives here beside cover size and opacity.
-        ToggleRow(
-            label = str("games.overflow.gridNames"),
-            value = com.armsx2.GridLabels.show.value,
-            description = str("app.library.gridNames.desc"),
-            onChange = { com.armsx2.GridLabels.set(it) },
-        )
-
-        IntSliderRow(
-            label = str("app.library.coverSize"),
-            value = (com.armsx2.ui.UiScale.coverScale.value * 100f).toInt().coerceIn(75, 250),
-            min = 75,
-            max = 250,
-            valueFormatter = { "$it%" },
-            onChange = { com.armsx2.ui.UiScale.setCoverScale(it / 100f) },
-        )
-
-        IntSliderRow(
-            label = str("app.library.opacity"),
-            value = LibraryChromePreferences.libraryOpacity.value,
-            min = 20,
-            max = 100,
-            valueFormatter = { "$it%" },
-            onChange = LibraryChromePreferences::setLibraryOpacity,
-        )
+        // Nexus2 (owner, 23/12): the bar position, search, recents, cover names, cover size and opacity options left here:
+        // they belonged to the library views retired on 11/12 and changed nothing on screen.
+        Surface(
+            onClick = { UiNavigator.openFrom(AppRoute.RemovedGames) },
+            modifier = Modifier.fillMaxWidth()
+                .controllerFocusable("app.removedGames", RoundedCornerShape(20.dp), onConfirm = { UiNavigator.openFrom(AppRoute.RemovedGames) }),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.46f)),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(str("nexus.removed.title"), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        str("nexus.removed.row.desc"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text("›", color = MaterialTheme.colorScheme.primary, fontSize = 26.sp)
+            }
+        }
 
         ClearCacheRow()
     }

@@ -131,34 +131,18 @@ object BootLogoPreferences {
     }
 }
 
-/** Whether the library view toolbar is pinned to the bottom of the screen (App
- *  setting). Default false = the toolbar sits at the top. */
+/** The library toolbar's place: always the top. Nexus2 (owner, 23/12): the option left Ajustes (it only left an empty
+ *  strip under the library), so a value saved before it is not read any more. */
 object ToolbarPositionPreferences {
-    private const val PreferenceKey = "ui.toolbarBottom"
-
     val atBottom = mutableStateOf(false)
-
-    fun load() {
-        atBottom.value = MainActivityRuntime.prefs.getBoolean(PreferenceKey, false)
-    }
-
-    fun set(value: Boolean) {
-        atBottom.value = value
-        MainActivityRuntime.prefs.edit { putBoolean(PreferenceKey, value) }
-    }
 }
 
-/** Visibility of optional library-home sections. Both default to visible so
- * existing users keep the current layout until they explicitly opt out. */
+/** Look of the inherited library views and headers. Nexus2 (owner, 23/12): search, recents and opacity left Ajustes, as
+ *  they changed nothing; only the bar colour is still chosen and saved. */
 object LibraryChromePreferences {
-    private const val SearchKey = "ui.library.showSearch"
-    private const val RecentsKey = "ui.library.showRecents"
-    private const val OpacityKey = "ui.library.opacity"
     private const val BarColorKey = "ui.library.barColor"
 
-    // Nexus2: on by default (the library header is built around it); Ajustes → App turns it off.
     val showSearch = mutableStateOf(true)
-    val showRecents = mutableStateOf(true)
 
     /** Custom colour for the top BAR itself (the rounded pill every screen's header sits in).
      *  0 = follow the theme, which is the default and what it always did.
@@ -185,26 +169,7 @@ object LibraryChromePreferences {
     val libraryOpacity = mutableStateOf(100)
 
     fun load() {
-        showSearch.value = MainActivityRuntime.prefs.getBoolean(SearchKey, true)
-        showRecents.value = MainActivityRuntime.prefs.getBoolean(RecentsKey, true)
-        libraryOpacity.value = MainActivityRuntime.prefs.getInt(OpacityKey, 100).coerceIn(20, 100)
         barColor.value = MainActivityRuntime.prefs.getInt(BarColorKey, 0)
-    }
-
-    fun setShowSearch(value: Boolean) {
-        showSearch.value = value
-        MainActivityRuntime.prefs.edit { putBoolean(SearchKey, value) }
-    }
-
-    fun setShowRecents(value: Boolean) {
-        showRecents.value = value
-        MainActivityRuntime.prefs.edit { putBoolean(RecentsKey, value) }
-    }
-
-    fun setLibraryOpacity(value: Int) {
-        val v = value.coerceIn(20, 100)
-        libraryOpacity.value = v
-        MainActivityRuntime.prefs.edit { putInt(OpacityKey, v) }
     }
 }
 
