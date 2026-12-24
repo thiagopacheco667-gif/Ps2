@@ -70,10 +70,12 @@ class RemovedGamesTest {
         compose.onAllNodesWithText("Devolver").onFirst().performClick()
         compose.mainClock.advanceTimeBy(500)
         assertEquals(listOf("Shadow of the Colossus", "Kuon"), games.filter(HiddenGames::isHidden).map { it.title })
+        shot("um_devolvido")
         compose.onNodeWithText("Devolver todos").performClick()
         compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithText("Nenhum jogo removido").assertIsDisplayed()
+        shot("vazio")
         assertEquals(0, games.count(HiddenGames::isHidden))
+        compose.onNodeWithText("Nenhum jogo removido").assertIsDisplayed()
     }
 
     @Test
