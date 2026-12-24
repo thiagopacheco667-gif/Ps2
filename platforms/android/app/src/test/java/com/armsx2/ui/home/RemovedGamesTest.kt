@@ -56,6 +56,13 @@ class RemovedGamesTest {
 
     private fun shot(name: String) = compose.onRoot().captureRoboImage("build/outputs/ajustes/removidos_$name.png")
 
+    /** With the clock held, a state written by a tap reaches the screen only once it is announced: without this the
+     *  picture was one step behind (the game was back, its row still there). */
+    private fun settle() {
+        compose.runOnIdle { androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
+        compose.mainClock.advanceTimeBy(500)
+    }
+
     @Test
     fun removedGamesComeBack() {
         prepare()
@@ -68,11 +75,12 @@ class RemovedGamesTest {
         compose.mainClock.advanceTimeBy(800)
         shot("lista")
         compose.onAllNodesWithText("Devolver").onFirst().performClick()
-        compose.mainClock.advanceTimeBy(500)
+        settle()
         assertEquals(listOf("Shadow of the Colossus", "Kuon"), games.filter(HiddenGames::isHidden).map { it.title })
+        compose.onNodeWithText("Bully").assertDoesNotExist()
         shot("um_devolvido")
         compose.onNodeWithText("Devolver todos").performClick()
-        compose.mainClock.advanceTimeBy(500)
+        settle()
         shot("vazio")
         assertEquals(0, games.count(HiddenGames::isHidden))
         compose.onNodeWithText("Nenhum jogo removido").assertIsDisplayed()
