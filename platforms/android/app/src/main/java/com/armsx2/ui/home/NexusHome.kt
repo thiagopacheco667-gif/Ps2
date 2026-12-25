@@ -146,7 +146,8 @@ internal fun NexusHome(
     firstFocus: FocusRequester,
 ) {
     val last = recents.firstOrNull()
-    // Carousel: the recently played first (most recent first), then the rest of the library.
+    // Carousel: the recently played first (most recent first), then the rest of the library. The covers themselves are
+    // only the played ones (owner, 25/12); the whole list still feeds "Ver todos" (its shelf and count).
     val carousel = remember(shown, recents) {
         (recents + shown.sortedBy { it.sortKey(forceEn) }).distinctBy { it.uri.toString() }.take(30)
     }
@@ -188,7 +189,7 @@ internal fun NexusHome(
                         }
                     }
                     BoxWithConstraints(Modifier.weight(0.58f).fillMaxHeight().entrance(2, Enter.Zoom), contentAlignment = Alignment.Center) {
-                        if (carousel.isNotEmpty()) CoverCarousel(carousel, forceEn, height = maxHeight, showTitle = true) { centred = it; centreKnown = true }
+                        if (carousel.isNotEmpty()) CoverCarousel(carousel, forceEn, height = maxHeight, showTitle = true, played = recents) { centred = it; centreKnown = true }
                     }
                 }
                 androidx.compose.runtime.CompositionLocalProvider(LocalWideHome provides true) {
@@ -225,7 +226,7 @@ internal fun NexusHome(
                             val lift = minOf(40.dp * k, (maxHeight - (floor - e * 20f) - stageH).coerceAtLeast(0.dp))
                             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = floor - e * 20f).offset(y = -lift).entrance(2, Enter.Zoom)) {
                                 // A clear gap between the covers (owner, 13/12): the side cases stand apart from the centre one.
-                                CoverCarousel(carousel, forceEn, height = stageH, showTitle = false, maxItemW = itemW, near = 0.42f, step = 0.16f) {
+                                CoverCarousel(carousel, forceEn, height = stageH, showTitle = false, played = recents, maxItemW = itemW, near = 0.42f, step = 0.16f) {
                                     centred = it; centreKnown = true
                                 }
                             }
@@ -776,11 +777,12 @@ private fun EmptyPanel(libraryEmpty: Boolean, focus: Modifier, wide: Boolean = f
  * through the app's image cache.
  */
 @Composable
-private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1, maxItemW: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Infinity, near: Float = 0.33f, step: Float = 0.1485f, onCentre: (GameInfo?) -> Unit = {}) {
+private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: androidx.compose.ui.unit.Dp, showTitle: Boolean, titleLines: Int = 1, maxItemW: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Infinity, near: Float = 0.33f, step: Float = 0.1485f, played: List<GameInfo> = emptyList(), onCentre: (GameInfo?) -> Unit = {}) {
     // Owner's design (11/12): the covers come from behind, in depth, like a corridor — the front one
     // big, the next ones smaller, darker and further up behind it. Five games at most; the last card
     // is "Ver todos", which opens the library where every game is.
-    val games = remember(all) { all.take(HOME_CAROUSEL_LIMIT) }
+    // Before anything was played, the library.
+    val games = remember(all, played) { played.ifEmpty { all }.take(HOME_CAROUSEL_LIMIT) }
     // A circle that stops (owner's request, 12/12): the games and a single "Ver todos" sit round one
     // ring; the last game played starts in front, two more to its right, the rest to its left, and
     // "Ver todos" at the back. Turning either way stops when "Ver todos" comes to the front.
@@ -797,7 +799,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
     // A ring (owner's request, 11/12): the covers loop, so there are covers on the left from the
     // start and the line never ends — "Ver todos" sits between the last game and the first.
     // Ends at "Ver todos", the last cover (owner's request, 11/12): no loop.
-    val centre by remember(count) { derivedStateOf { Math.floorMod(pos.value.roundToInt(), count) } }
+    val centre by remember(count, pos) { derivedStateOf { Math.floorMod(pos.value.roundToInt(), count) } }
     // Where slot [i] is from the front, the short way round the ring (in -count/2 .. count/2).
     fun ringOffset(i: Int, at: Float): Float {
         var k = (i - at) % count
@@ -806,7 +808,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
         return k
     }
     var lastCentre by remember { mutableStateOf(-1) }
-    LaunchedEffect(centre) {
+    LaunchedEffect(centre, games) {
         // Capas passando (approved 18/12): the editor's speed is covers per frame at 60 Hz.
         if (lastCentre >= 0 && centre != lastCentre) com.armsx2.NexusSons.capas(pos.velocity / 60f)
         lastCentre = centre
@@ -867,7 +869,7 @@ private fun CoverCarousel(all: List<GameInfo>, forceEn: Boolean, height: android
             Box(
                 // Not clipped: the reflection fades out on its own (a clip cut it in a hard line, owner 12/12).
                 Modifier.fillMaxWidth().height(stageH)
-                    .pointerInput(count) {
+                    .pointerInput(count, pos) {
                         detectHorizontalDragGestures(
                             onDragStart = { tracker.resetTracking() },
                             onDragEnd = {

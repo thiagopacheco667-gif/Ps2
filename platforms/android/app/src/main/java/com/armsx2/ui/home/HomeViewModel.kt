@@ -270,6 +270,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         state.value = buildState(state.value.copy(selectedIndex = 0))
     }
 
+    /** Nexus2: a session ended, however the game was launched: read the played games again. */
+    fun refreshRecents() {
+        state.value = buildState(state.value)
+    }
+
     /** Drop one game from Recently Played (it returns when next launched). */
     fun removeFromRecent(game: GameInfo) {
         repository.removeFromRecent(game)

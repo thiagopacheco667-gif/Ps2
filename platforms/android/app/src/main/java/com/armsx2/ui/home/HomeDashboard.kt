@@ -105,7 +105,8 @@ fun HomeDashboard(viewModel: HomeViewModel = viewModel()) {
 
     val colors = MaterialTheme.colorScheme
     val forceEn = EnglishTitles.enabled.value
-    PlayTime.revision.value // re-read play time when a session ends
+    val played = PlayTime.revision.value // re-read play time when a session ends
+    LaunchedEffect(played) { viewModel.refreshRecents() }
     val shown = state.allGames.filter { !com.armsx2.HiddenGames.isHidden(it) && com.armsx2.ArcadeOnly.shows(it) }
     val recents = state.recentGames.filter { !com.armsx2.HiddenGames.isHidden(it) }
     val last = recents.firstOrNull()
