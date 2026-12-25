@@ -34,12 +34,6 @@ class GameLibraryRepository(private val context: Context) {
     private val exportScope = CoroutineScope(Dispatchers.IO)
     private val exportLock = Any()
 
-    private companion object {
-        const val RECENT_AT = "recentAt."
-        const val RECENT_REMOVED_AT = "recentRemovedAt."
-        const val RECENT_CLEARED_AT = "recentClearedAt"
-    }
-
     /** What a cached library was scanned from: its folders, which of them left out their subfolders,
      *  and the rules it was scanned by ([SCAN_RULES]), so a library cached under older rules or other
      *  subfolder choices is scanned again, once. */
@@ -486,5 +480,10 @@ class GameLibraryRepository(private val context: Context) {
 
         const val MaxScanDepth = 12
         val probeExtensions = setOf("iso", "bin", "chd", "gz", "img", "mdf", "nrg", "dump")
+
+        /** Nexus2: when a game was launched, taken out of Recently Played, or the list emptied. */
+        const val RECENT_AT = "recentAt."
+        const val RECENT_REMOVED_AT = "recentRemovedAt."
+        const val RECENT_CLEARED_AT = "recentClearedAt"
     }
 }
