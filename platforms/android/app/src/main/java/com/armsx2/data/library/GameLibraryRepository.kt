@@ -103,14 +103,24 @@ class GameLibraryRepository(private val context: Context) {
         collected.values.sortedBy { it.title.lowercase() }.also { saveCache(directories, withoutSubfolders, it) }
     }
 
+    /**
+     * Nexus2: the games actually played, most recent first. The saved list only learns of a launch made from the Home or
+     * the Library; [PlayTime] stamps every session by serial (disc swap, Save Manager, external frontend too), so both
+     * are read: that also brings back what was played before this.
+     */
     fun recentGames(allGames: List<GameInfo>): List<GameInfo> {
-        val raw = MainActivityRuntime.prefs.getString("recentGameUris", null) ?: return emptyList()
-        val order = runCatching {
-            val array = JSONArray(raw)
-            List(array.length()) { array.getString(it) }
-        }.getOrDefault(emptyList())
-        val byUri = allGames.associateBy { it.uri.toString() }
-        return order.mapNotNull(byUri::get)
+        val prefs = MainActivityRuntime.prefs
+        val listed = prefs.getString("recentGameUris", null)?.let { raw ->
+            runCatching { JSONArray(raw).let { a -> List(a.length()) { a.getString(it) } } }.getOrNull()
+        }.orEmpty()
+        val cleared = prefs.getLong(RECENT_CLEARED_AT, 0L)
+        return RecentOrder.order(
+            allGames.filterNot(com.armsx2.HiddenGames::isHidden), listed,
+            key = { it.uri.toString() },
+            serial = { it.serial },
+            playedAt = { maxOf(com.armsx2.PlayTime.lastPlayedMillis(it.serial), prefs.getLong(RECENT_AT + it.uri, 0L)) },
+            removedAt = { maxOf(cleared, prefs.getLong(RECENT_REMOVED_AT + it.uri, 0L)) },
+        )
     }
 
     fun markPlayed(game: GameInfo) {
@@ -128,6 +138,7 @@ class GameLibraryRepository(private val context: Context) {
                 "recentGameUris",
                 JSONArray(current).toString()
             )
+            putLong(RECENT_AT + uri, System.currentTimeMillis())
         }
         val snapshot = current.toList()
         exportScope.launch { exportRecentGamesPublic(snapshot, game) }
@@ -144,9 +155,11 @@ class GameLibraryRepository(private val context: Context) {
             MainActivityRuntime.prefs.getString("recentGameUris", null)?.let(::JSONArray)?.let { array ->
                 MutableList(array.length()) { array.getString(it) }
             }
-        }.getOrNull() ?: return
-        if (!current.remove(uri)) return
+        }.getOrNull() ?: mutableListOf()
+        current.remove(uri)
         MainActivityRuntime.prefs.edit {
+            remove(RECENT_AT + uri)
+            putLong(RECENT_REMOVED_AT + uri, System.currentTimeMillis())
             putString(
                 "recentGameUris",
                 JSONArray(current).toString()
@@ -163,7 +176,10 @@ class GameLibraryRepository(private val context: Context) {
      * the exported copy.
      */
     fun clearRecent() {
-        MainActivityRuntime.prefs.edit { remove("recentGameUris") }
+        MainActivityRuntime.prefs.edit {
+            remove("recentGameUris")
+            putLong(RECENT_CLEARED_AT, System.currentTimeMillis())
+        }
         exportScope.launch { exportRecentGamesPublic(emptyList()) }
     }
 
@@ -464,5 +480,10 @@ class GameLibraryRepository(private val context: Context) {
 
         const val MaxScanDepth = 12
         val probeExtensions = setOf("iso", "bin", "chd", "gz", "img", "mdf", "nrg", "dump")
+
+        /** Nexus2: when a game was launched, taken out of Recently Played, or the list emptied. */
+        const val RECENT_AT = "recentAt."
+        const val RECENT_REMOVED_AT = "recentRemovedAt."
+        const val RECENT_CLEARED_AT = "recentClearedAt"
     }
 }

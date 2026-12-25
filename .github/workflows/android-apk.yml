@@ -28,7 +28,10 @@ jobs:
 
       - name: Free disk space
         working-directory: .
-        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+        # O Java que já vem na máquina fica: sem ele o "Set up JDK" baixa da Adoptium, que saiu do ar em 25/12.
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost || true
+          sudo find "$AGENT_TOOLSDIRECTORY" -mindepth 1 -maxdepth 1 ! -name 'Java_*' -exec rm -rf {} + || true
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
