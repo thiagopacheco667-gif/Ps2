@@ -34,13 +34,13 @@ jobs:
           sudo find "$AGENT_TOOLSDIRECTORY" -mindepth 1 -maxdepth 1 ! -name 'Java_*' -exec rm -rf {} + || true
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
 
@@ -59,7 +59,7 @@ jobs:
         run: sudo apt-get install -y -qq ccache >/dev/null
 
       - name: Restore compile cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ccache
           key: ccache-arm64-${{ github.run_id }}
@@ -68,7 +68,7 @@ jobs:
       - name: Cache Gradle downloads
         # Nexus2: every run downloaded all of Gradle's dependencies from Maven Central again, and Central
         # now answers runners with 429 (Too Many Requests), failing builds before they start. Keep them.
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches/modules-2
